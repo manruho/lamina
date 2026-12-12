@@ -1,3 +1,14 @@
+import { Masters, masterFields } from "./MasterDialog";
+import {
+  background,
+  compose,
+  composed,
+  field,
+  insertPages,
+  resizePage,
+  subset,
+} from "./masters";
+import { PanelsLeftBottom, Hash, LetterText, Check, Eye } from "lucide-react";
 import { SearchDialog } from "./Search";
 import { Sorter } from "./Sorter";
 import { Search, LayoutGrid } from "lucide-react";
@@ -126,8 +137,12 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
   const pptFile = useRef<HTMLInputElement>(null);
   const [reading, loading] = useState(false);
   const [snap, update] = useState<Snap>({ d: initial, n: 0 });
+  const [masterId, setMaster] = useState("");
+  const [ghost, see] = useState(true);
   const { d, n } = snap,
-    s = d.slides[n],
+    master = d.masters?.find((m) => m.id === masterId),
+    page = d.slides[n],
+    s = master ?? page,
     W = d.width;
   const [ids, select] = useState<string[]>([]),
     chosen = s.items.filter((e) => ids.includes(e.id)),
@@ -245,7 +260,20 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     clear();
     update({ d, n: clamp(index, 0, d.slides.length - 1) });
   }
+  function exitMaster() {
+    clear();
+    setMaster("");
+  }
   function change(a: Partial<Slide>, tag = "") {
+    if (master)
+      return commit(
+        {
+          ...d,
+          masters: d.masters?.map((m) => (m === master ? { ...m, ...a } : m)),
+        },
+        n,
+        tag,
+      );
     commit(
       { ...d, slides: d.slides.map((v, i) => (i === n ? { ...v, ...a } : v)) },
       n,
@@ -326,14 +354,14 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       last.current.tag = "";
     }
   }
-  function addSlide(v = slide()) {
+  function addSlide(v = slide(), copy = false) {
     const slides = d.slides.slice();
-    slides.splice(n + 1, 0, v);
+    slides.splice(n + 1, 0, copy ? v : { ...v, masterId: d.defaultMaster });
     commit({ ...d, slides }, n + 1);
     clear();
   }
   function duplicate() {
-    addSlide({ ...s, id: uid(), items: cloneSet(s.items) });
+    addSlide({ ...page, id: uid(), items: cloneSet(page.items) }, true);
   }
   function removeSlide() {
     if (d.slides.length === 1) return;
@@ -417,6 +445,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
   const session = useRef(0);
   const saving = useRef(false);
   function newDeck(v: Deck, l: Link | null = null, existing?: DocumentRef) {
+    setMaster("");
     writer.current = new Writer(existing);
     session.current++;
     folder(null);
@@ -431,25 +460,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
   function importDeck(data: Deck, insert: boolean) {
     preview(undefined);
     if (!insert) return newDeck(data);
-    const factor = Math.min(1, W / data.width);
-    const slides = d.slides.slice();
-    slides.splice(
-      n + 1,
-      0,
-      ...data.slides.map((v) => ({
-        ...v,
-        items: v.items.map((t) => ({
-          ...t,
-          x: t.x * factor + (W - data.width * factor) / 2,
-          y: t.y * factor + 360 * (1 - factor),
-          w: t.w * factor,
-          h: t.h * factor,
-          size: t.size * factor,
-          runs: t.runs?.map((r) => ({ ...r, size: r.size * factor })),
-        })),
-      })),
-    );
-    commit({ ...d, slides }, n + 1);
+    commit(insertPages(d, n, data), n + 1);
     clear();
     show("");
   }
@@ -585,8 +596,8 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     }, 10000);
     return () => clearTimeout(timer);
   }, [backup, d]);
-  const latest = useRef({ snap, commit, add });
-  latest.current = { snap, commit, add };
+  const latest = useRef({ snap, commit, add, master });
+  latest.current = { snap, commit, add, master };
   function picture(file?: File) {
     const token = session.current;
     if (!file) return;
@@ -603,7 +614,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         const live = latest.current;
         const current = live.snap.d;
         const target = current.slides.findIndex((v) => v.id === s.id);
-        if (target < 0) return;
+        if (!master && target < 0) return;
         const image = item(
           "image",
           (current.width - w) / 2,
@@ -612,7 +623,18 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
           h,
           img.src,
         );
-        if (target === live.snap.n) live.add(image);
+        if (master) {
+          const m = current.masters?.find((v) => v.id === master.id);
+          if (!m) return;
+          if (live.master === m) live.add(image);
+          else
+            live.commit({
+              ...current,
+              masters: current.masters?.map((v) =>
+                v === m ? { ...m, items: [...m.items, image] } : v,
+              ),
+            });
+        } else if (target === live.snap.n && !live.master) live.add(image);
         else
           live.commit({
             ...current,
@@ -716,7 +738,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       ) &&
       !!ev.clipboardData;
     function copy(ev: ClipboardEvent) {
-      if (!canHandle(ev)) return;
+      if (!canHandle(ev) || (master && !e)) return;
       const page = e ? { ...slide(), items: chosen } : s;
       const text = page.items
         .filter(
@@ -727,7 +749,12 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         .join("\n");
       ev.clipboardData!.setData(
         type,
-        JSON.stringify({ page, width: W, whole: !e }),
+        JSON.stringify({
+          page,
+          width: W,
+          whole: !e,
+          masters: e ? undefined : subset(d, [page]).masters,
+        }),
       );
       ev.clipboardData!.setData("text/plain", text || d.title);
       ev.preventDefault();
@@ -742,8 +769,9 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       const original = data.getData(type);
       if (original) {
         try {
-          const { page, width, whole } = JSON.parse(original);
-          const deck = { ...blank(), width, slides: [page] };
+          const { page, width, whole, masters } = JSON.parse(original);
+          if (whole && master) return;
+          const deck = { ...blank(), width, slides: [page], masters };
           if (!valid(deck)) return;
           if (whole)
             importDeck(
@@ -807,6 +835,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       if (present) return;
       if (cmd && k === "f") {
         ev.preventDefault();
+        exitMaster();
         show("search");
         return;
       }
@@ -816,6 +845,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         return;
       }
       if (k === "escape") {
+        if (master && !ids.length && !editing) setMaster("");
         clear();
         (document.activeElement as HTMLElement)?.blur();
         return;
@@ -836,11 +866,12 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         else if (k === "b" && e) modify({ bold: !e.bold });
         else if (k === "i" && e) modify({ italic: !e.italic });
         else if (k === "u" && e) modify({ underline: !e.underline });
-        else if (k === "m") addSlide();
-        else if (k === "d") e ? paste(chosen) : duplicate();
+        else if (k === "m") {
+          if (!master) addSlide();
+        } else if (k === "d") e ? paste(chosen) : !master && duplicate();
         else return;
       } else if (k === "delete" || k === "backspace")
-        e ? remove() : removeSlide();
+        e ? remove() : !master && removeSlide();
       else if (k === "f5") start();
       else if (k.startsWith("arrow")) {
         const step = ev.shiftKey ? 10 : 1;
@@ -906,7 +937,9 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       future.current = [];
       a.moved = true;
     }
-    const original = a.start.d.slides[n].items;
+    const original = (
+      a.start.d.masters?.find((m) => m.id === master?.id) ?? a.start.d.slides[n]
+    ).items;
     if (!a.mode && a.ids.length) {
       const r = bounds(
         original.filter((t) => a.ids.includes(t.id)).map(rotated),
@@ -972,10 +1005,17 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     });
     update({
       n,
-      d: {
-        ...d,
-        slides: d.slides.map((v, i) => (i === n ? { ...v, items } : v)),
-      },
+      d: master
+        ? {
+            ...d,
+            masters: d.masters?.map((m) =>
+              m === master ? { ...m, items } : m,
+            ),
+          }
+        : {
+            ...d,
+            slides: d.slides.map((v, i) => (i === n ? { ...v, items } : v)),
+          },
     });
   }
   function drop(id: string, button: ReactNode, children: ReactNode, cls = "") {
@@ -1088,90 +1128,145 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         }}
       />
       <main inert={present || !!modal || busy}>
-        <header>
-          <button className="brand" title="ライブラリ" onClick={recent}>
-            <img width={33} src="./logo.svg" />
-            Lamina
-          </button>
-          <i />
-          {drop(
-            "files",
-            "ファイル",
-            <>
-              {action("新規作成", <FilePlus />, () => newDeck(blank()))}
-              {action("開く", <FolderOpen />, open, "Ctrl O")}
-              {action("PowerPoint を取り込む", <Import />, () =>
-                pptFile.current?.click(),
-              )}
-              {action("検索と置換", <Search />, () => show("search"), "Ctrl F")}
-              {action("この端末の資料", <HardDrive />, recent)}
-              {action("変更履歴", <History />, () => show("versions"))}
-              <hr />
-              {action("保存", <Save />, () => save(), "Ctrl S")}
-              {action(
-                "名前を付けて保存",
-                <Copy />,
-                () => save(true),
-                "Ctrl Shift S",
-              )}
-              {action("同期フォルダを使う", <FolderSync />, () => show("sync"))}
-              <hr />
-              {action("サンプルを開く", <Monitor />, () => newDeck(example()))}
-            </>,
-          )}
-          <input
-            aria-label="資料名"
-            className="title"
-            style={{
-              width: Math.min(380, Math.max(110, d.title.length * 15 + 24)),
-            }}
-            value={d.title}
-            onChange={(a) =>
-              commit({ ...d, title: a.target.value }, n, "title")
-            }
-          />
-          <button
-            title="ブラウザ内の資料"
-            className={"saved " + (saved.includes("失敗") ? "error" : "")}
-            onClick={recent}
-          >
-            <CheckCheck />
-            {saved}
-          </button>
-          <b />
-          {backup && (
-            <button title={backupStatus} onClick={() => show("sync")}>
-              <CloudCheck />
-              {backupStatus}
+        {master ? (
+          <header className="masterHeader">
+            <button title="マスター一覧" onClick={() => show("masters")}>
+              <PanelsLeftBottom />
             </button>
-          )}
-          {drop(
-            "export",
-            <>
-              <Download />
-              <span>書き出し</span>
-            </>,
-            <>
-              {action("Lamina ファイル", <Save />, () =>
-                download(pack(d), d.title + ".lamina"),
-              )}
-              {action("PDF / 印刷", <FileDown />, () => window.print())}
-              {action("PowerPoint（編集可能）", <Monitor />, () => ppt(true))}
-              {action("PowerPoint（画像）", <Monitor />, () => ppt())}
-              {action("PNG", <Picture />, () =>
-                exportImage(d, n).catch(problem),
-              )}
-            </>,
-            "export",
-          )}
-          <button title="発表者ツール" onClick={() => start(true)}>
-            <MonitorPlay />
-          </button>
-          <button className="primary" onClick={() => start()}>
-            <Play size={16} fill="currentColor" />
-            発表
-          </button>
-        </header>
+            <strong>マスター</strong>
+            <input
+              aria-label="マスター名"
+              value={master.name}
+              onChange={(ev) => change({ name: ev.target.value }, "masterName")}
+            />
+            <small>
+              {d.slides.filter((v) => v.masterId === master.id).length} 枚
+            </small>
+            <b />
+            <button
+              title="資料名を挿入"
+              onClick={() => add(masterFields(d)[0])}
+            >
+              <LetterText />
+              <span>資料名</span>
+            </button>
+            <button
+              title="ページ番号を挿入"
+              onClick={() => add(masterFields(d)[1])}
+            >
+              <Hash />
+              <span>ページ番号</span>
+            </button>
+            <button
+              title="本文を透かして表示"
+              className={ghost ? "active" : ""}
+              onClick={() => see(!ghost)}
+            >
+              <Eye />
+            </button>
+            <button className="primary" onClick={exitMaster}>
+              <Check />
+              完了
+            </button>
+          </header>
+        ) : (
+          <header>
+            <button className="brand" title="ライブラリ" onClick={recent}>
+              <img width={33} src="./logo.svg" />
+              Lamina
+            </button>
+            <i />
+            {drop(
+              "files",
+              "ファイル",
+              <>
+                {action("新規作成", <FilePlus />, () => newDeck(blank()))}
+                {action("開く", <FolderOpen />, open, "Ctrl O")}
+                {action("PowerPoint を取り込む", <Import />, () =>
+                  pptFile.current?.click(),
+                )}
+                {action("スライドマスター", <PanelsLeftBottom />, () =>
+                  show("masters"),
+                )}
+                {action(
+                  "検索と置換",
+                  <Search />,
+                  () => show("search"),
+                  "Ctrl F",
+                )}
+                {action("この端末の資料", <HardDrive />, recent)}
+                {action("変更履歴", <History />, () => show("versions"))}
+                <hr />
+                {action("保存", <Save />, () => save(), "Ctrl S")}
+                {action(
+                  "名前を付けて保存",
+                  <Copy />,
+                  () => save(true),
+                  "Ctrl Shift S",
+                )}
+                {action("同期フォルダを使う", <FolderSync />, () =>
+                  show("sync"),
+                )}
+                <hr />
+                {action("サンプルを開く", <Monitor />, () =>
+                  newDeck(example()),
+                )}
+              </>,
+            )}
+            <input
+              aria-label="資料名"
+              className="title"
+              style={{
+                width: Math.min(380, Math.max(110, d.title.length * 15 + 24)),
+              }}
+              value={d.title}
+              onChange={(a) =>
+                commit({ ...d, title: a.target.value }, n, "title")
+              }
+            />
+            <button
+              title="ブラウザ内の資料"
+              className={"saved " + (saved.includes("失敗") ? "error" : "")}
+              onClick={recent}
+            >
+              <CheckCheck />
+              {saved}
+            </button>
+            <b />
+            {backup && (
+              <button title={backupStatus} onClick={() => show("sync")}>
+                <CloudCheck />
+                {backupStatus}
+              </button>
+            )}
+            {drop(
+              "export",
+              <>
+                <Download />
+                <span>書き出し</span>
+              </>,
+              <>
+                {action("Lamina ファイル", <Save />, () =>
+                  download(pack(d), d.title + ".lamina"),
+                )}
+                {action("PDF / 印刷", <FileDown />, () => window.print())}
+                {action("PowerPoint（編集可能）", <Monitor />, () => ppt(true))}
+                {action("PowerPoint（画像）", <Monitor />, () => ppt())}
+                {action("PNG", <Picture />, () =>
+                  exportImage(d, n).catch(problem),
+                )}
+              </>,
+              "export",
+            )}
+            <button title="発表者ツール" onClick={() => start(true)}>
+              <MonitorPlay />
+            </button>
+            <button className="primary" onClick={() => start()}>
+              <Play size={16} fill="currentColor" />
+              発表
+            </button>
+          </header>
+        )}
         <nav>
           <button
             title="元に戻す"
@@ -1192,10 +1287,17 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
             <MousePointer2 fill="currentColor" />
           </button>
           <i />
-          <button onClick={() => show("gallery")}>
-            <PanelsTopLeft />
-            テンプレート
-          </button>
+          {master ? (
+            <button title="マスター一覧" onClick={() => show("masters")}>
+              <PanelsLeftBottom />
+              マスター
+            </button>
+          ) : (
+            <button onClick={() => show("gallery")}>
+              <PanelsTopLeft />
+              テンプレート
+            </button>
+          )}
           <button onClick={() => insert("text", "テキスト")}>
             <Type />
             テキスト
@@ -1314,7 +1416,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                         transform: "scale(calc(100cqw / " + W + "px))",
                       }}
                     >
-                      <Render s={v} />
+                      <Render s={compose(d, j)} />
                     </div>
                   </div>
                 </button>
@@ -1333,7 +1435,10 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
               onDrop={(a) => {
                 a.preventDefault();
                 const f = a.dataTransfer.files[0];
-                if (f) /\.(lamina|pptx)$/i.test(f.name) ? load(f) : picture(f);
+                if (f)
+                  /\.(lamina|pptx)$/i.test(f.name)
+                    ? !master && load(f)
+                    : picture(f);
               }}
             >
               <div className="sheet" style={{ width: W * Z, height: 720 * Z }}>
@@ -1341,11 +1446,16 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                   ref={paper}
                   className={"paper " + (grid ? "grid" : "")}
                   style={{
-                    backgroundColor: s.bg,
+                    backgroundColor: page.bg,
                     width: W,
                     transform: "scale(" + Z + ")",
                   }}
                 >
+                  {!master && page.masterId && (
+                    <div className="inherited">
+                      <Render s={{ ...page, items: background(d, n) }} />
+                    </div>
+                  )}
                   {s.items
                     .filter((t) => !t.hidden)
                     .map((t) => (
@@ -1387,9 +1497,9 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                             }
                           />
                         ) : (
-                          <Visual e={t} />
+                          <Visual e={master ? field(t, d, n) : t} />
                         )}
-                        {t.animation && (
+                        {!master && t.animation && (
                           <span className="animationOrder">
                             {s.items
                               .filter((x) => !x.hidden && x.animation)
@@ -1419,6 +1529,11 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                           ))}
                       </div>
                     ))}
+                  {master && ghost && (
+                    <div className="inherited ghost">
+                      <Render s={page} />
+                    </div>
+                  )}
                 </div>
                 {guides.x !== undefined && (
                   <div className="guide gx" style={{ left: guides.x * Z }} />
@@ -1465,7 +1580,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                 )}
               </div>
             </div>
-            {notes && (
+            {notes && !master && (
               <textarea
                 className="notes"
                 placeholder="発表者ノートを入力…"
@@ -1477,7 +1592,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
           {side && (
             <aside className="props">
               <h3>
-                {e ? "オブジェクト" : "スライド設定"}
+                {e ? "オブジェクト" : master ? "マスター" : "スライド設定"}
                 <b />
                 <button title="閉じる" onClick={() => panel(false)}>
                   <X size={16} />
@@ -1496,9 +1611,38 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                   }}
                 />
               )}
-              {!e ? (
+              {!e && master ? (
+                <article>
+                  <button
+                    className="masterLink"
+                    onClick={() => show("masters")}
+                  >
+                    <PanelsLeftBottom />
+                    マスター一覧
+                  </button>
+                  <button onClick={() => pic.current?.click()}>
+                    <Picture />
+                    画像を挿入
+                  </button>
+                  <button onClick={() => add(masterFields(d)[0])}>
+                    <LetterText />
+                    資料名
+                  </button>
+                  <button onClick={() => add(masterFields(d)[1])}>
+                    <Hash />
+                    ページ番号
+                  </button>
+                </article>
+              ) : !e ? (
                 <>
                   <article>
+                    <button
+                      className="masterLink"
+                      onClick={() => show("masters")}
+                    >
+                      <PanelsLeftBottom />
+                      スライドマスター
+                    </button>
                     <label>テーマ</label>
                     <div className="themes">
                       {palettes.map((colors, index) => (
@@ -1520,6 +1664,9 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                             commit({
                               ...d,
                               palette: index,
+                              masters: d.masters?.map((v) =>
+                                themed(v, colors, palettes[d.palette ?? 0]),
+                              ),
                               slides: d.slides.map((v) =>
                                 themed(v, colors, palettes[d.palette ?? 0]),
                               ),
@@ -1540,19 +1687,8 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                         commit({
                           ...d,
                           width,
-                          slides: d.slides.map((v) => ({
-                            ...v,
-                            items: v.items.map((t) => ({
-                              ...t,
-                              w: t.w * r,
-                              x: t.x * r,
-                              size: t.size * r,
-                              runs: t.runs?.map((run) => ({
-                                ...run,
-                                size: run.size * r,
-                              })),
-                            })),
-                          })),
+                          slides: d.slides.map((v) => resizePage(v, r)),
+                          masters: d.masters?.map((v) => resizePage(v, r)),
                         });
                       }}
                     >
@@ -1859,23 +1995,27 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                             </label>
                           </>
                         )}
-                        <label>クリックで表示</label>
-                        <select
-                          aria-label="アニメーション"
-                          value={e.animation ?? ""}
-                          onChange={(a) =>
-                            modify({
-                              animation:
-                                (a.target.value as Item["animation"]) ||
-                                undefined,
-                            })
-                          }
-                        >
-                          <option value="">なし</option>
-                          <option value="fade">フェード</option>
-                          <option value="slide">スライド</option>
-                          <option value="zoom">ズーム</option>
-                        </select>
+                        {!master && (
+                          <>
+                            <label>クリックで表示</label>
+                            <select
+                              aria-label="アニメーション"
+                              value={e.animation ?? ""}
+                              onChange={(a) =>
+                                modify({
+                                  animation:
+                                    (a.target.value as Item["animation"]) ||
+                                    undefined,
+                                })
+                              }
+                            >
+                              <option value="">なし</option>
+                              <option value="fade">フェード</option>
+                              <option value="slide">スライド</option>
+                              <option value="zoom">ズーム</option>
+                            </select>
+                          </>
+                        )}
                         {["rect", "ellipse"].includes(e.kind) && (
                           <label>
                             <input
@@ -1962,6 +2102,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
             title="スライド一覧"
             onClick={() => {
               clear();
+              setMaster("");
               show("sorter");
             }}
           >
@@ -1972,7 +2113,10 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
           <i />
           <button
             className={notes ? "active" : ""}
-            onClick={() => note(!notes)}
+            onClick={() => {
+              exitMaster();
+              note(!notes);
+            }}
           >
             <StickyNote size={16} />
             ノート
@@ -2004,17 +2148,23 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         </footer>
       </main>
       {present && (
-        <Presenter desk={desk.current} n={n} deck={d} move={move} stop={stop} />
+        <Presenter
+          desk={desk.current}
+          n={n}
+          deck={composed(d)}
+          move={move}
+          stop={stop}
+        />
       )}
       <style>{"@page{size:" + W + "px 720px;margin:0}"}</style>
       <div className="print">
-        {d.slides.map((v) => (
+        {d.slides.map((v, i) => (
           <div
             key={v.id}
             className="paper"
             style={{ width: W, background: v.bg }}
           >
-            <Render s={v} />
+            <Render s={compose(d, i)} />
           </div>
         ))}
       </div>
@@ -2025,6 +2175,25 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
           apply={(item) => {
             modify(item);
             show("");
+          }}
+        />
+      )}
+      {modal === "masters" && (
+        <Masters
+          d={d}
+          n={n}
+          close={() => show("")}
+          apply={(next, id) => {
+            clear();
+            show("");
+            setMaster(id ?? "");
+            const target =
+              id && next.slides[n].masterId !== id
+                ? next.slides.findIndex((v) => v.masterId === id)
+                : -1;
+            if (next !== d) commit(next, target < 0 ? n : target);
+            else if (target >= 0) move(target);
+            if (innerWidth <= 760) panel(false);
           }}
         />
       )}
@@ -2088,6 +2257,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         modal !== "library" &&
         modal !== "versions" &&
         modal !== "import" &&
+        modal !== "masters" &&
         modal !== "sorter" &&
         modal !== "gallery" &&
         modal !== "data" &&

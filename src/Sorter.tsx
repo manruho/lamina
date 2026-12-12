@@ -1,3 +1,4 @@
+import { compose, subset } from "./masters";
 import { useRef, useState, useLayoutEffect } from "react";
 import {
   ArrowLeft,
@@ -92,6 +93,7 @@ export function Sorter({ deck, page, change, close, undo, redo }: Props) {
         role="dialog"
         aria-label="スライド一覧"
         onKeyDown={(ev) => {
+          if (ev.target instanceof HTMLSelectElement) return;
           const cmd = ev.ctrlKey || ev.metaKey,
             k = ev.key.toLowerCase();
           if (cmd && k === "a") all();
@@ -176,7 +178,7 @@ export function Sorter({ deck, page, change, close, undo, redo }: Props) {
                       transform: "scale(calc(100cqw / " + width + "px))",
                     }}
                   >
-                    <Render s={s} />
+                    <Render s={compose(deck, i)} />
                   </div>
                 </div>
                 <span>{i + 1}</span>
@@ -192,6 +194,41 @@ export function Sorter({ deck, page, change, close, undo, redo }: Props) {
             </div>
           ))}
         </div>
+        {!!deck.masters?.length && (
+          <div className="sortMasters">
+            <label>
+              マスター
+              <select
+                aria-label="選択したスライドのマスター"
+                value={
+                  selected.every((v) => v.masterId === selected[0].masterId)
+                    ? (selected[0].masterId ?? "")
+                    : "mixed"
+                }
+                onChange={(ev) =>
+                  change(
+                    slides.map((v) =>
+                      ids.has(v.id)
+                        ? { ...v, masterId: ev.target.value || undefined }
+                        : v,
+                    ),
+                    first,
+                  )
+                }
+              >
+                <option value="mixed" disabled>
+                  複数のマスター
+                </option>
+                <option value="">なし</option>
+                {deck.masters.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name || "名称未設定"}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        )}
         <div className="sortActions">
           <button title="すべて選択" onClick={all}>
             <ListChecks />
@@ -225,7 +262,7 @@ export function Sorter({ deck, page, change, close, undo, redo }: Props) {
             title="選択したスライドを保存"
             onClick={() =>
               download(
-                pack({ ...deck, id: uid(), slides: selected }),
+                pack(subset(deck, selected)),
                 deck.title + "-抜粋.lamina",
               )
             }

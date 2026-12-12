@@ -1,3 +1,4 @@
+import { composed } from "./masters";
 import { containsMath } from "./Formula";
 import { isPreset } from "./shapes";
 import { writeParagraphs, formulaSource } from "./drawingText";
@@ -76,9 +77,16 @@ export function valid(d: Deck) {
     typeof d.title === "string" &&
     Array.isArray(d.slides) &&
     d.slides.length > 0 &&
-    d.slides.every(
+    (d.masters === undefined ||
+      (Array.isArray(d.masters) &&
+        d.masters.every((m) => typeof m?.name === "string"))) &&
+    (d.defaultMaster === undefined ||
+      d.masters?.some((m) => m.id === d.defaultMaster) === true) &&
+    [...d.slides, ...(d.masters ?? [])].every(
       (s) =>
         typeof s.id === "string" &&
+        (s.masterId === undefined ||
+          d.masters?.some((m) => m.id === s.masterId) === true) &&
         typeof s.notes === "string" &&
         color(s.bg) &&
         Array.isArray(s.items) &&
@@ -124,7 +132,8 @@ export async function powerPoint(d: Deck) {
   await ppt.writeFile({ fileName: d.title + ".pptx" });
 }
 
-export async function editablePptx(d: Deck) {
+export async function editablePptx(deck: Deck) {
+  const d = composed(deck);
   const [{ default: Pptx }, { rowsOf, mode, seriesColors }] = await Promise.all(
     [import("pptxgenjs"), import("./Data")],
   );
