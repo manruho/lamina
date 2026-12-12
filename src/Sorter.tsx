@@ -30,16 +30,20 @@ export function Sorter({ deck, page, change, close, undo, redo }: Props) {
   const [edge, mark] = useState(-1);
   const dragging = useRef(false);
   const ids = new Set(selection);
-  const active = slides.filter((s) => ids.has(s.id));
-  if (active.length !== selection.length)
-    set(active.length ? active.map((s) => s.id) : [slides[page].id]);
-  if (!active.length) ids.add(slides[page].id);
+  if (!slides.some((s) => ids.has(s.id))) ids.add(slides[page].id);
   const grid = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const node = grid.current?.querySelector<HTMLButtonElement>(
       ".sortPage[aria-pressed=true]",
     );
-    node?.focus({ preventScroll: true });
+    // Keep keyboard focus on the active command for repeated moves.
+    const command = document.activeElement;
+    if (
+      !grid.current?.parentElement?.contains(command) ||
+      command?.matches(":disabled")
+    ) {
+      node?.focus({ preventScroll: true });
+    }
     node?.scrollIntoView({ block: "nearest" });
   }, [slides]);
   const selected = slides.filter((s) => ids.has(s.id));
@@ -57,8 +61,9 @@ export function Sorter({ deck, page, change, close, undo, redo }: Props) {
     }
     anchor.current = id;
     if (!multi) set([id]);
-    else if (!ids.has(id)) set([...selection, id]);
-    else if (selection.length > 1) set(selection.filter((x) => x !== id));
+    else if (!ids.has(id)) set([...selected.map((s) => s.id), id]);
+    else if (selected.length > 1)
+      set(selected.filter((s) => s.id !== id).map((s) => s.id));
   }
   function place(at: number, copy = false) {
     const list = copy ? slides.slice() : rest.slice();

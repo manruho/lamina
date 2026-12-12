@@ -13,7 +13,16 @@ const cards = p.locator(".sortPage");
 const titles = () => cards.locator(".mini").allTextContents();
 const original = await titles();
 await cards.nth(2).click({ modifiers: ["Shift"] });
-await click("後ろに移動");
+await p.getByTitle("後ろに移動").focus();
+await p.keyboard.press("Enter");
+await p.keyboard.press("Enter");
+assert.deepEqual(await titles(), [
+  original[3],
+  original[4],
+  ...original.slice(0, 3),
+  original[5],
+]);
+await click("前に移動");
 assert.deepEqual(await titles(), [
   original[3],
   ...original.slice(0, 3),
