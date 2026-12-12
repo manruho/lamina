@@ -95,6 +95,7 @@ export function formulaSource(t: Item) {
         kind,
         ...(kind === "rect" || kind === "ellipse"
           ? {
+              fillOpacity: t.fillOpacity,
               labelColor: t.labelColor,
               valign: t.valign,
               preset: t.preset,
@@ -153,6 +154,7 @@ export function restoreSource(el: Item, alt: string, scale: number) {
   Object.assign(el, {
     ...(kind === "rect" || kind === "ellipse"
       ? {
+          fillOpacity: info.fillOpacity,
           labelColor: info.labelColor,
           valign: info.valign,
           preset: info.preset,

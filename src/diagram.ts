@@ -9,6 +9,7 @@ export function textColor(t: Item) {
   return (
     t.labelColor ??
     (t.noFill ||
+    (t.fillOpacity ?? 1) < 0.45 ||
     (rgb >> 16) * 0.299 + ((rgb >> 8) & 255) * 0.587 + (rgb & 255) * 0.114 > 155
       ? ink
       : "#ffffff")
@@ -30,9 +31,34 @@ function local(t: Item, p: Point) {
       (t.flipY ? -1 : 1),
   };
 }
+function polygon(t: Item) {
+  return shapes[t.preset!][1]
+    .split(" ")
+    .map((pair) => pair.split(",").map((n) => Number(n) / 50 - 1));
+}
 export function hit(t: Item, p: Point) {
   const { x, y } = local(t, p);
-  return isNode(t) && !t.hidden && Math.max(Math.abs(x), Math.abs(y)) <= 1;
+  if (!isNode(t) || t.hidden || Math.max(Math.abs(x), Math.abs(y)) > 1)
+    return false;
+  if (t.kind === "ellipse") return Math.hypot(x, y) <= 1;
+  if (t.preset) {
+    const pts = polygon(t);
+    let inside = false;
+    for (const [i, [a, b]] of pts.entries()) {
+      const [u, v] = pts[(i + 1) % pts.length];
+      if (b > y !== v > y && x < a + ((y - b) * (u - a)) / (v - b))
+        inside = !inside;
+    }
+    return inside;
+  }
+  const r = Math.min(t.radius ?? 0, t.w / 2, t.h / 2);
+  return (
+    r <= 0 ||
+    Math.hypot(
+      Math.max(0, r - ((1 - Math.abs(x)) * t.w) / 2),
+      Math.max(0, r - ((1 - Math.abs(y)) * t.h) / 2),
+    ) <= r
+  );
 }
 // Intersect a ray from the centre with the rotated shape in local coordinates.
 export function edge(t: Item, p: Point) {
@@ -47,10 +73,8 @@ export function edge(t: Item, p: Point) {
         : Math.max(Math.abs(x), Math.abs(y)),
     );
   if (t.preset) {
-    const pts = shapes[t.preset][1]
-      .split(" ")
-      .map((pair) => pair.split(",").map((n) => Number(n) / 50 - 1));
-    let distance = 0;
+    const pts = polygon(t);
+    let distance = -1;
     for (const [i, [a, b]] of pts.entries()) {
       const [u, v] = pts[(i + 1) % pts.length],
         dx = u - a,
@@ -59,10 +83,10 @@ export function edge(t: Item, p: Point) {
       if (Math.abs(det) < 1e-9) continue;
       const r = (a * dy - b * dx) / det,
         s = (a * y - b * x) / det;
-      if (s >= -1e-6 && s <= 1 + 1e-6 && r > 0)
+      if (s >= -1e-6 && s <= 1 + 1e-6 && r >= 0)
         distance = Math.max(distance, r);
     }
-    if (distance) f = distance;
+    if (distance >= 0) f = distance;
   }
   return { x: mid.x + (p.x - mid.x) * f, y: mid.y + (p.y - mid.y) * f };
 }

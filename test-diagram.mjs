@@ -1,6 +1,6 @@
 import { chromium } from "playwright";
 import { readFile, writeFile } from "node:fs/promises";
-import { strFromU8, unzipSync } from "fflate";
+import { strFromU8, unzipSync, zipSync, strToU8 } from "fflate";
 import assert from "node:assert/strict";
 const b = await chromium.launch(),
   p = await b.newPage({ viewport: { width: 1440, height: 900 } });
@@ -67,26 +67,32 @@ const angle = await lines.first().evaluate((el) => el.style.transform);
 assert.notEqual(angle, "rotate(0deg)");
 await sheet.locator(".wireStart").dragTo(node("測定"));
 assert.equal(await lines.count(), 4);
+assert.equal(await p.getByText("位置とサイズ", { exact: true }).count(), 0);
 await p.getByTitle("双方向", { exact: true }).click();
 await p.getByLabel("線種", { exact: true }).selectOption("dash");
 const first = await items();
 assert.equal(first.filter((t) => t.from).length, 4);
 assert.ok(first.some((t) => t.from && t.both && t.dashed));
+await node("解析").click();
+await p.getByLabel("塗りの不透明度").fill("0.2");
 const ppt = await save("PowerPoint（編集可能）");
 await writeFile("/tmp/lamina-diagram.pptx", ppt);
 const xml = strFromU8(unzipSync(ppt)["ppt/slides/slide1.xml"]);
 assert.equal(xml.match(/<p:cxnSp>/g)?.length, 4);
 assert.match(xml, /<a:t>試料<\/a:t>/);
-await p
-  .locator('input[accept=".pptx"]')
-  .setInputFiles({
-    name: "diagram.pptx",
-    mimeType:
-      "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-    buffer: ppt,
-  });
+await p.locator('input[accept=".pptx"]').setInputFiles({
+  name: "diagram.pptx",
+  mimeType:
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  buffer: ppt,
+});
 await click("新しい資料で開く");
 const restored = await items();
+assert.equal(restored.find((t) => t.value === "解析").fillOpacity, 0.2);
+assert.equal(
+  await node("解析").evaluate((el) => getComputedStyle(el).opacity),
+  "1",
+);
 assert.equal(restored.filter((t) => t.from && t.to).length, 4);
 assert.ok(
   restored.some(
@@ -109,6 +115,52 @@ const cloned = new Set(copies.slice(8).map((t) => t.id));
 assert.equal(
   copies.filter((t) => cloned.has(t.from) && cloned.has(t.to)).length,
   4,
+);
+const doc = JSON.parse(
+  strFromU8(unzipSync(await save("Lamina ファイル"))["presentation.json"]),
+);
+const base = restored.find((t) => t.value === "試料");
+const shape = (id, x, y) => ({
+  ...base,
+  x,
+  y,
+  id,
+  value: id,
+  w: 200,
+  h: 150,
+  radius: 0,
+});
+doc.slides[0].items = [
+  { ...shape("source", 80, 320), preset: "rtTriangle" },
+  shape("bottom", 680, 320),
+  { ...shape("top", 680, 320), kind: "ellipse" },
+  {
+    ...shape("overflow", 400, 60),
+    h: 25,
+    value: "実験結果回収\n２行目\n３行目",
+  },
+];
+await p
+  .locator('input[accept=".lamina,.pptx"]')
+  .setInputFiles({
+    name: "overlap.lamina",
+    mimeType: "application/zip",
+    buffer: Buffer.from(
+      zipSync({ "presentation.json": strToU8(JSON.stringify(doc)) }),
+    ),
+  });
+await node("source").click();
+await sheet
+  .locator(".wireStart")
+  .dragTo(node("top"), { targetPosition: { x: 8, y: 8 } });
+const link = (await items()).find((t) => t.from);
+assert.equal(link.to, "bottom");
+assert.equal(link.x, 180);
+assert.equal(
+  await node("３行目")
+    .locator(".nodeLabel")
+    .evaluate((el) => getComputedStyle(el).overflow),
+  "visible",
 );
 assert.deepEqual(errors, []);
 await b.close();

@@ -38,6 +38,10 @@ export function valid(d: Deck) {
       ].includes(e.kind) &&
       [e.x, e.y, e.w, e.h, e.size, e.angle].every(Number.isFinite) &&
       color(e.color) &&
+      (e.fillOpacity === undefined ||
+        (Number.isFinite(e.fillOpacity) &&
+          e.fillOpacity >= 0 &&
+          e.fillOpacity <= 1)) &&
       (e.labelColor === undefined || color(e.labelColor)) &&
       (e.valign === undefined ||
         ["top", "middle", "bottom"].includes(e.valign)) &&
@@ -237,7 +241,14 @@ export async function editablePptx(deck: Deck) {
             rotate,
             flipH: t.flipX,
             flipV: t.flipY,
-            fill: t.noFill ? { type: "none" } : { color, transparency },
+            fill: t.noFill
+              ? { type: "none" }
+              : {
+                  color,
+                  transparency: Math.round(
+                    100 * (1 - (t.opacity ?? 1) * (t.fillOpacity ?? 1)),
+                  ),
+                },
             line: t.stroke
               ? {
                   color: (t.borderColor ?? "#102142").slice(1),

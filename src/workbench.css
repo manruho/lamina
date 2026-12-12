@@ -755,7 +755,10 @@
   display: flex;
   flex-direction: column;
   padding: 0 8px;
-  overflow: hidden;
+  overflow: visible;
+}
+.nodeLabel > div {
+  flex: none;
 }
 .element .nodeLabel textarea {
   height: auto;

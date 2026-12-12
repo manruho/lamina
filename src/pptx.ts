@@ -728,7 +728,9 @@ export async function readPptx(file: File): Promise<ImportResult> {
           t.color = background ?? s.bg;
           const alpha = num(first(fill, "alpha"), "val", 100000);
           t.noFill = !background || alpha === 0;
-          t.opacity = t.noFill ? 1 : alpha / 100000;
+          t.fillOpacity = t.noFill
+            ? 1
+            : Math.max(0, Math.min(1, alpha / 100000));
           if (strokeColor && !child(ln, "noFill")) {
             t.stroke = num(ln, "w", 12700) * scale;
             t.borderColor = strokeColor;
@@ -759,6 +761,18 @@ export async function readPptx(file: File): Promise<ImportResult> {
               const anchor = attr(child(body, "bodyPr"), "anchor");
               t.valign =
                 anchor === "ctr" ? "middle" : anchor === "b" ? "bottom" : "top";
+              const textAlpha =
+                num(first(first(body, "rPr"), "alpha"), "val", 100000) / 100000;
+              if (
+                textAlpha > 0 &&
+                textAlpha <= 1 &&
+                (t.noFill || textAlpha + 0.005 >= (t.fillOpacity ?? 1))
+              ) {
+                t.opacity = textAlpha;
+                t.fillOpacity = t.noFill
+                  ? 1
+                  : Math.min(1, (t.fillOpacity ?? 1) / textAlpha);
+              }
               t.labelColor = text.color;
               const {
                 value,

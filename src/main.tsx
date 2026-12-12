@@ -171,6 +171,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
   const cues = timing(s).byId;
   const [ids, select] = useState<string[]>([]),
     chosen = s.items.filter((e) => ids.includes(e.id)),
+    movable = chosen.filter((t) => !t.from),
     e = chosen.at(-1);
   const [editing, edit] = useState(""),
     [menu, toggle] = useState(""),
@@ -521,7 +522,13 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       return;
 
     change(
-      { items: s.items.map((t) => (ids.includes(t.id) ? patchItem(t, a) : t)) },
+      {
+        items: s.items.map((t) =>
+          ids.includes(t.id) && !(t.from && ("w" in a || "h" in a))
+            ? patchItem(t, a)
+            : t,
+        ),
+      },
       tag,
     );
   }
@@ -1252,6 +1259,10 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         const step = ev.shiftKey ? 10 : 1;
         const x = k === "arrowleft" ? -step : k === "arrowright" ? step : 0,
           y = k === "arrowup" ? -step : k === "arrowdown" ? step : 0;
+        if (e && !movable.length) {
+          ev.preventDefault();
+          return;
+        }
         if (e)
           change(
             {
@@ -1867,23 +1878,23 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     width: cmd(
       "幅を揃える",
       I.MoveHorizontal,
-      () => modify({ w: chosen[0].w }),
+      () => modify({ w: movable[0].w }),
       "",
-      chosen.length < 2,
+      movable.length < 2,
     ),
     height: cmd(
       "高さを揃える",
       I.MoveVertical,
-      () => modify({ h: chosen[0].h }),
+      () => modify({ h: movable[0].h }),
       "",
-      chosen.length < 2,
+      movable.length < 2,
     ),
     equal: cmd(
       "同じサイズ",
       I.Scaling,
-      () => modify({ w: chosen[0].w, h: chosen[0].h }),
+      () => modify({ w: movable[0].w, h: movable[0].h }),
       "",
-      chosen.length < 2,
+      movable.length < 2,
     ),
     rotate: cmd(
       "90° 回転",
@@ -1895,7 +1906,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
           ),
         }),
       "",
-      !e,
+      !movable.length,
     ),
     duplicate: cmd(
       "複製",
@@ -1979,7 +1990,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         alignIcons[i],
         () => change({ items: arrange(s.items, ids, W, i) }),
         "",
-        !e || (i > 5 && ids.length < 3),
+        !movable.length || (i > 5 && movable.length < 3),
       )),
   );
   Object.entries(effects).forEach(
@@ -2825,10 +2836,14 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                 </>
               ) : (
                 <>
-                  <Align
-                    items={chosen}
-                    run={(i) => change({ items: arrange(s.items, ids, W, i) })}
-                  />
+                  {!!movable.length && (
+                    <Align
+                      items={movable}
+                      run={(i) =>
+                        change({ items: arrange(s.items, ids, W, i) })
+                      }
+                    />
+                  )}
                   {e &&
                     ids.length === 1 &&
                     ["chart", "table"].includes(e.kind) && (
@@ -3116,14 +3131,42 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                             />
                           </label>
                         )}
-                        <label>位置とサイズ</label>
-                        <div className="pairs">
-                          {num("x", "X")}
-                          {num("y", "Y")}
-                          {num("w", "幅")}
-                          {num("h", "高さ")}
-                        </div>
-                        {num("angle", "回転 °")}
+                        {isNode(e) && !e.noFill && (
+                          <label className="row">
+                            塗りの不透明度
+                            <input
+                              aria-label="塗りの不透明度"
+                              type="range"
+                              min="0"
+                              max="1"
+                              step=".01"
+                              value={e.fillOpacity ?? 1}
+                              onChange={(ev) =>
+                                modify(
+                                  { fillOpacity: +ev.target.value },
+                                  "fillOpacity",
+                                )
+                              }
+                            />
+                          </label>
+                        )}
+                        {e.from ? (
+                          <button onClick={commands.detach.run}>
+                            <I.Unlink />
+                            接続を解除
+                          </button>
+                        ) : (
+                          <>
+                            <label>位置とサイズ</label>
+                            <div className="pairs">
+                              {num("x", "X")}
+                              {num("y", "Y")}
+                              {num("w", "幅")}
+                              {num("h", "高さ")}
+                            </div>
+                            {num("angle", "回転 °")}
+                          </>
+                        )}
                       </>
                     )}
                   </article>

@@ -30,6 +30,7 @@ export type Item = {
   to?: string;
   dashed?: boolean;
   both?: boolean;
+  fillOpacity?: number;
   labelColor?: string;
   valign?: "top" | "middle" | "bottom";
   panX?: number;

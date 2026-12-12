@@ -147,6 +147,7 @@ function Body({ e }: { e: Item }) {
       >
         <polygon
           points={shapes[e.preset][1]}
+          fillOpacity={e.fillOpacity}
           fill={e.noFill ? "none" : c}
           stroke={e.borderColor ?? "#102142"}
           strokeWidth={
@@ -189,7 +190,14 @@ function Body({ e }: { e: Item }) {
   return (
     <div
       style={{
-        background: e.noFill ? "transparent" : c,
+        background: e.noFill
+          ? "transparent"
+          : e.fillOpacity === undefined
+            ? c
+            : c +
+              Math.round(e.fillOpacity * 255)
+                .toString(16)
+                .padStart(2, "0"),
         width: "100%",
         height: "100%",
         ...decoration,
