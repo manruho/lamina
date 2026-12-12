@@ -1,0 +1,211 @@
+export type Kind =
+  | "text"
+  | "math"
+  | "rect"
+  | "ellipse"
+  | "line"
+  | "arrow"
+  | "image"
+  | "wave"
+  | "chart"
+  | "table";
+export type Item = {
+  id: string;
+  kind: Kind;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  angle: number;
+  value: string;
+  color: string;
+  size: number;
+  bold: boolean;
+  align: "left" | "center" | "right";
+  font: string;
+};
+export type Slide = {
+  id: string;
+  items: Item[];
+  bg: string;
+  notes: string;
+  transition: string;
+};
+export type Deck = {
+  version: 1;
+  id: string;
+  title: string;
+  width: number;
+  slides: Slide[];
+};
+export const uid = () => crypto.randomUUID();
+export const blue = "#275bed",
+  ink = "#102142";
+export function item(
+  kind: Kind,
+  x = 360,
+  y = 245,
+  w = 530,
+  h = 120,
+  value = "",
+  size = 36,
+  color = ink,
+  bold = false,
+): Item {
+  return {
+    id: uid(),
+    kind,
+    x,
+    y,
+    w,
+    h,
+    angle: 0,
+    value,
+    size,
+    color,
+    bold,
+    align: "left",
+    font: "sans-serif",
+  };
+}
+export const slide = (items: Item[] = []): Slide => ({
+  id: uid(),
+  items,
+  bg: "#ffffff",
+  transition: "なし",
+  notes: "",
+});
+export const blank = (): Deck => ({
+  version: 1,
+  id: uid(),
+  title: "無題のプレゼンテーション",
+  width: 1280,
+  slides: [slide()],
+});
+const title = (v: string, x: number, y: number, w: number, s: number) =>
+  item("text", x, y, w, s * 1.5, v, s, ink, true);
+const label = (v: string, x: number, y: number) =>
+  item("text", x, y, 460, 36, v, 20, blue, true);
+const line = (x: number, y: number, w: number) =>
+  item("rect", x, y, w, 5, "", 1, blue);
+const heading = (v: string, n: number) => [
+  title(v, 74, 58, 1100, 48),
+  line(76, 145, 72),
+  label("0" + n, 1170, 630),
+];
+export function example(): Deck {
+  const cover = slide([
+    item("wave", 0, 0, 1280, 720),
+    line(84, 119, 58),
+    label("RESEARCH  PRESENTATION", 162, 105),
+    title("波の干渉と", 80, 203, 680, 75),
+    title("重ね合わせの原理", 80, 304, 720, 75),
+    item("text", 85, 442, 720, 62, "波動現象の理論と実験的検証", 34, "#475979"),
+    item("text", 85, 584, 640, 48, "物理学研究室　 山田 太郎", 25, ink, true),
+    item("text", 85, 630, 600, 44, "2026.04.15", 23, "#566783"),
+  ]);
+  cover.notes = "波が重なるとき、振幅がどのように変化するかを紹介します。";
+  const agenda = slide([
+    ...heading("本日の内容", 2),
+    ...[
+      "研究背景と目的",
+      "重ね合わせの原理",
+      "実験方法と結果",
+      "まとめと今後の展望",
+    ].flatMap((t, i) => [
+      label("0" + (i + 1), 86, 222 + i * 104),
+      title(t, 181, 209 + i * 104, 850, 34),
+      item("rect", 84, 288 + i * 104, 1080, 2, "", 1, "#e2e9fa"),
+    ]),
+  ]);
+  const graph = item("chart", 615, 193, 575, 390, "", 30, blue);
+  const bg = slide([
+    ...heading("研究背景と目的", 3),
+    title("波の干渉とは", 80, 214, 500, 35),
+    item(
+      "text",
+      80,
+      305,
+      485,
+      340,
+      "複数の波が同じ場所で重なると、互いに強め合ったり弱め合ったりする。\n\n本研究では、位相差と合成波の振幅の関係を調べる。",
+      28,
+    ),
+    graph,
+  ]);
+  const theory = slide([
+    ...heading("重ね合わせの原理", 4),
+    item(
+      "text",
+      83,
+      210,
+      1100,
+      80,
+      "合成波の変位は、それぞれの波の変位の和で表される。",
+      32,
+    ),
+    item("rect", 80, 316, 1120, 175, "", 1, "#eff5ff"),
+    item("math", 90, 328, 1100, 145, "y(x,t) = y_1(x,t) + y_2(x,t)", 48, blue),
+    item(
+      "text",
+      83,
+      546,
+      1080,
+      100,
+      "同位相では振幅が最大になり、逆位相では互いに打ち消し合う。",
+      28,
+    ),
+  ]);
+  const result = slide([
+    ...heading("実験方法と結果", 5),
+    { ...graph, id: uid(), x: 75, w: 640 },
+    title("位相差と振幅", 760, 240, 480, 36),
+    item(
+      "text",
+      760,
+      320,
+      420,
+      260,
+      "同じ振幅の波を重ね、位相差を変えながら合成波の振幅を比較する。",
+      30,
+    ),
+  ]);
+  const end = slide([
+    ...heading("まとめと今後の展望", 6),
+    item(
+      "text",
+      88,
+      231,
+      1040,
+      370,
+      "・合成波の振幅は位相差によって変化する。\n\n・今後は周波数が異なる場合についても検証する。",
+      34,
+    ),
+  ]);
+  return {
+    ...blank(),
+    title: "波の干渉と重ね合わせの原理",
+    slides: [cover, agenda, bg, theory, result, end],
+  };
+}
+export function layout(i: number, width: number) {
+  const w = width - 150;
+  return [
+    [],
+    [
+      title("タイトル", 74, 255, w, 58),
+      item("text", 74, 370, w, 100, "サブタイトル", 32),
+    ],
+    [
+      title("タイトル", 74, 60, w, 50),
+      item("text", 74, 195, w, 445, "本文", 32),
+    ],
+    [
+      title("タイトル", 74, 60, w, 50),
+      item("text", 74, 195, w / 2 - 15, 445, "左の列", 32),
+      item("text", width / 2 + 15, 195, w / 2 - 15, 445, "右の列", 32),
+    ],
+    [title("タイトル", 74, 60, w, 50)],
+    [title("セクション", 74, 282, w, 62), line(74, 410, 95)],
+  ][i];
+}
