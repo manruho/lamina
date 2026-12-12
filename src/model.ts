@@ -21,6 +21,7 @@ export type Kind =
   | "table";
 export type Item = {
   runs?: Run[];
+  inlineTex?: boolean;
   preset?: Preset;
   noFill?: boolean;
   id: string;

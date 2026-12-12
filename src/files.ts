@@ -1,6 +1,6 @@
 import { containsMath } from "./Formula";
 import { isPreset } from "./shapes";
-import { segments } from "./runs";
+import { writeParagraphs, formulaSource } from "./drawingText";
 import { raster } from "./raster";
 import { zipSync, unzipSync, strToU8, strFromU8 } from "fflate";
 import { type Deck, type Item, uid } from "./model";
@@ -149,41 +149,29 @@ export async function editablePptx(d: Deck) {
           : t.font === "monospace"
             ? "MS Gothic"
             : "Yu Gothic";
-      if (t.kind === "text" && !containsMath(t.value)) {
-        p.addText(
-          t.runs
-            ? segments(t).map((r) => ({
-                text: t.value.slice(r.start, r.end),
-                options: {
-                  fontSize: r.size * 0.75,
-                  color: r.color.slice(1),
-                  bold: r.bold,
-                  italic: r.italic,
-                  underline: r.underline
-                    ? { style: "sng" as const }
-                    : { style: "none" as const },
-                },
-              }))
-            : t.value,
-          {
-            ...pos,
-            fontSize,
-            fontFace,
-            color,
-            rotate,
-            transparency,
-            bold: t.bold,
-            italic: t.italic,
-            underline: t.underline ? { style: "sng" } : undefined,
-            align: t.align,
-            margin: 0,
-            valign: "top",
-            paraSpaceAfter: 0,
-            paraSpaceBefore: 0,
-            lineSpacing: fontSize * (t.lineHeight ?? 1.4),
-            lang: "ja-JP",
-          },
-        );
+      if (
+        t.kind === "text" &&
+        (t.inlineTex === false || !containsMath(t.value))
+      ) {
+        p.addText(t.value, {
+          objectName: "LaminaText-" + j,
+          ...pos,
+          fontSize,
+          fontFace,
+          color,
+          rotate,
+          transparency,
+          bold: t.bold,
+          italic: t.italic,
+          underline: t.underline ? { style: "sng" } : undefined,
+          align: t.align,
+          margin: 0,
+          valign: "top",
+          paraSpaceAfter: 0,
+          paraSpaceBefore: 0,
+          lineSpacing: fontSize * (t.lineHeight ?? 1.4),
+          lang: "ja-JP",
+        });
         continue;
       }
       if (t.kind === "rect" || t.kind === "ellipse") {
@@ -308,16 +296,7 @@ export async function editablePptx(d: Deck) {
         data,
         rotate,
         altText:
-          t.kind === "text"
-            ? "Lamina:Inline:" +
-              t.size +
-              ":" +
-              t.color +
-              ":" +
-              encodeURIComponent(t.value)
-            : t.kind === "math"
-              ? "Lamina:TeX:" + t.size + ":" + t.color + ":" + t.value
-              : t.kind,
+          t.kind === "math" || t.kind === "text" ? formulaSource(t) : t.kind,
       });
     }
   }
@@ -337,6 +316,18 @@ export async function editablePptx(d: Deck) {
     if (xml.querySelector("parsererror")) throw Error("PPTX XML");
     const ids = Array.from(xml.getElementsByTagNameNS("*", "cNvPr"));
     ids.forEach((el, j) => el.setAttribute("id", String(j + 1)));
+    const visible = s.items.filter((t) => !t.hidden);
+    for (const el of ids) {
+      const match = el.getAttribute("name")?.match(/^LaminaText-(\d+)$/);
+      if (!match) continue;
+      const t = visible[+match[1]];
+      const body = el.parentElement?.parentElement?.getElementsByTagNameNS(
+        "*",
+        "txBody",
+      )[0];
+      if (t?.runs && body) writeParagraphs(xml, body, t);
+    }
+
     const tables = s.items.filter(
       (t) => !t.hidden && t.kind === "table" && t.angle % 360 === 0,
     );

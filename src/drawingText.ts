@@ -1,0 +1,166 @@
+import { type Item } from "./model";
+import { segments } from "./runs";
+
+const ns = "http://schemas.openxmlformats.org/drawingml/2006/main";
+// Emit exactly one paragraph properties node per paragraph. Explicit zeroes
+// turn off inherited bold/italic on individual runs in Office.
+export function writeParagraphs(doc: Document, body: Element, t: Item) {
+  const a = (name: string, values: Record<string, string | number> = {}) => {
+    const node = doc.createElementNS(ns, "a:" + name);
+    for (const [key, value] of Object.entries(values))
+      node.setAttribute(key, String(value));
+    return node;
+  };
+  for (const p of Array.from(body.children))
+    if (p.localName === "p") p.remove();
+  const pieces = segments(t);
+  const typeface =
+    t.font === "serif"
+      ? "Yu Mincho"
+      : t.font === "monospace"
+        ? "MS Gothic"
+        : "Yu Gothic";
+  let start = 0,
+    runIndex = 0;
+  for (const line of t.value.split("\n")) {
+    const end = start + line.length;
+    const p = a("p"),
+      props = a("pPr", {
+        algn: { left: "l", center: "ctr", right: "r" }[t.align],
+      });
+    for (const name of ["lnSpc", "spcBef", "spcAft"]) {
+      const space = a(name);
+      space.append(
+        a("spcPts", {
+          val:
+            name === "lnSpc"
+              ? Math.round(t.size * 75 * (t.lineHeight ?? 1.4))
+              : 0,
+        }),
+      );
+      props.append(space);
+    }
+    props.append(a("buNone"));
+    p.append(props);
+    while (pieces[runIndex]?.end <= start) runIndex++;
+    for (let i = runIndex; i < pieces.length && pieces[i].start < end; i++) {
+      const r = pieces[i];
+      const run = a("r");
+      const styles = a("rPr", {
+        lang: "ja-JP",
+        sz: Math.max(100, Math.min(400000, Math.round(r.size * 75))),
+        b: +!!r.bold,
+        i: +!!r.italic,
+        u: r.underline ? "sng" : "none",
+      });
+      const fill = a("solidFill"),
+        color = a("srgbClr", { val: r.color.slice(1) });
+      if (t.opacity !== undefined)
+        color.append(a("alpha", { val: Math.round(t.opacity * 100000) }));
+      fill.append(color);
+      styles.append(fill, a("latin", { typeface }), a("ea", { typeface }));
+      const text = a("t");
+      text.textContent = t.value.slice(
+        Math.max(start, r.start),
+        Math.min(end, r.end),
+      );
+      run.append(styles, text);
+      p.append(run);
+    }
+    p.append(
+      a("endParaRPr", {
+        lang: "ja-JP",
+        sz: Math.max(100, Math.min(400000, Math.round(t.size * 75))),
+      }),
+    );
+    body.append(p);
+    start = end + 1;
+  }
+}
+export function formulaSource(t: Item) {
+  const {
+    kind,
+    value,
+    size,
+    color,
+    font,
+    bold,
+    italic,
+    underline,
+    runs,
+    align,
+    lineHeight,
+    opacity,
+  } = t;
+  return (
+    "Lamina:v2:" +
+    encodeURIComponent(
+      JSON.stringify({
+        kind,
+        value,
+        size,
+        color,
+        font,
+        bold,
+        italic,
+        underline,
+        runs,
+        align,
+        lineHeight,
+        opacity,
+      }),
+    )
+  );
+}
+export function restoreSource(el: Item, alt: string, scale: number) {
+  const info = JSON.parse(decodeURIComponent(alt.slice("Lamina:v2:".length)));
+  if (!["math", "text"].includes(info.kind) || typeof info.value !== "string")
+    throw Error("source");
+  const {
+    kind,
+    value,
+    size,
+    color,
+    font,
+    bold,
+    italic,
+    underline,
+    align,
+    lineHeight,
+    opacity,
+  } = info;
+  Object.assign(el, {
+    kind,
+    value,
+    size: size * scale,
+    color,
+    font,
+    bold,
+    italic,
+    underline,
+    align,
+    lineHeight,
+    opacity,
+    inlineTex: true,
+  });
+  if (Array.isArray(info.runs))
+    el.runs = info.runs.map(
+      ({
+        start,
+        end,
+        size,
+        color,
+        bold,
+        italic,
+        underline,
+      }: NonNullable<Item["runs"]>[number]) => ({
+        start,
+        end,
+        size: size * scale,
+        color,
+        bold,
+        italic,
+        underline,
+      }),
+    );
+}

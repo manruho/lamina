@@ -31,7 +31,8 @@ export function typeset(value: string, display = true, strict = false) {
     return { __html: '<span style="color:#be2441">⚠</span>' };
   }
 }
-const inlinePattern = () => /(?<!\\)\$([^$\n]+?)(?<!\\)\$|\\\((.+?)\\\)/g;
+const inlinePattern = () =>
+  /(?<!\\)\$(?!\s)([^$\n]+?)(?<![\\\s])\$(?!\d)|\\\((.+?)\\\)/g;
 export const containsMath = (s: string) => inlinePattern().test(s);
 export function TextLayer({ t }: { t: Item }) {
   const chunks = segments(t);
@@ -55,7 +56,9 @@ export function TextLayer({ t }: { t: Item }) {
   }
   const pieces = [];
   let start = 0;
-  for (const m of t.value.matchAll(inlinePattern())) {
+  for (const m of t.inlineTex === false
+    ? []
+    : t.value.matchAll(inlinePattern())) {
     const i = m.index;
     pieces.push(render(start, i));
     pieces.push(

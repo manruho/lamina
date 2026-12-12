@@ -28,6 +28,8 @@ jobs:
           node test-responsive.mjs
           node test-integrity.mjs
           node test-import.mjs
+          node test-vault.mjs
+          node test-edit.mjs
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:

@@ -1,3 +1,6 @@
+import { SearchDialog } from "./Search";
+import { Search } from "lucide-react";
+import Papa from "papaparse";
 import { FormulaEditor } from "./Formula";
 import { ImportDialog } from "./ImportDialog";
 import { type ImportResult } from "./pptx";
@@ -18,7 +21,9 @@ import {
   type ReactNode,
 } from "react";
 import { createRoot } from "react-dom/client";
-import { get, setMany, entries } from "idb-keyval";
+import { Writer, lastOpened, type DocumentRef } from "./vault";
+import { Library } from "./Library";
+import { History } from "lucide-react";
 import {
   Undo2,
   Redo2,
@@ -107,11 +112,10 @@ const pickerOptions: FilePickerOptions = {
     { description: "Lamina", accept: { "application/zip": [".lamina"] } },
   ],
 };
-const savedKey = "lamina:active";
-const key = (id: string) => "lamina:deck:" + id;
 
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
-function App({ initial }: { initial: Deck }) {
+function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
+  const writer = useRef(new Writer(source));
   const [incoming, preview] = useState<ImportResult>();
   const [range, highlight] = useState<{
     id: string;
@@ -140,7 +144,6 @@ function App({ initial }: { initial: Deck }) {
   const [backup, folder] = useState<FileSystemDirectoryHandle | null>(null);
   const [backupStatus, report] = useState("");
   const [present, play] = useState(false),
-    [library, list] = useState<Deck[]>([]),
     [busy, wait] = useState(false);
   const Z = fit * zoom;
   const [layers, setLayers] = useState(false);
@@ -208,7 +211,6 @@ function App({ initial }: { initial: Deck }) {
     link = useRef<Link | null>(null);
   const past = useRef<Snap[]>([]),
     future = useRef<Snap[]>([]),
-    copied = useRef<Item[]>([]),
     dragIndex = useRef(-1);
   const last = useRef({ tag: "", time: 0 }),
     drag = useRef<{
@@ -413,7 +415,8 @@ function App({ initial }: { initial: Deck }) {
   }
   const session = useRef(0);
   const saving = useRef(false);
-  function newDeck(v: Deck, l: Link | null = null) {
+  function newDeck(v: Deck, l: Link | null = null, existing?: DocumentRef) {
+    writer.current = new Writer(existing);
     session.current++;
     folder(null);
     link.current = l;
@@ -545,18 +548,8 @@ function App({ initial }: { initial: Deck }) {
       saving.current = false;
     }
   }
-  async function recent() {
-    try {
-      list(
-        (await entries())
-          .filter(([k]) => String(k).startsWith("lamina:deck:"))
-          .map(([, v]) => v)
-          .filter(valid),
-      );
-      show("library");
-    } catch {
-      say("履歴を読み込めません");
-    }
+  function recent() {
+    show("library");
   }
   async function enableBackup() {
     try {
@@ -635,12 +628,27 @@ function App({ initial }: { initial: Deck }) {
   useEffect(() => {
     let active = true;
     status("保存中");
-    setMany([
-      [key(d.id), d],
-      [savedKey, d.id],
-    ]).then(
-      () => {
-        if (active) status("保存済み");
+    const owner = writer.current;
+    owner.save(d).then(
+      (conflict) => {
+        if (!active || writer.current !== owner) return;
+        status("保存済み");
+        if (conflict) {
+          writer.current = owner.adopt(conflict);
+          session.current++;
+          link.current = null;
+          folder(null);
+          for (const history of [past, future])
+            history.current = history.current.map((v) => ({
+              ...v,
+              d: { ...v.d, id: conflict.id, title: conflict.title },
+            }));
+          update((v) => ({
+            ...v,
+            d: { ...v.d, id: conflict.id, title: conflict.title },
+          }));
+          say("別のタブで変更されたため、競合コピーに保存しました");
+        }
       },
       () => {
         if (active) status("自動保存失敗");
@@ -697,6 +705,93 @@ function App({ initial }: { initial: Deck }) {
     return () => document.removeEventListener("fullscreenchange", resize);
   }, []);
   useEffect(() => {
+    const type = "application/x-lamina-selection";
+    const canHandle = (ev: ClipboardEvent) =>
+      !modal &&
+      !busy &&
+      !present &&
+      !(ev.target as Element)?.closest?.(
+        "input,textarea,select,[contenteditable]",
+      ) &&
+      !!ev.clipboardData;
+    function copy(ev: ClipboardEvent) {
+      if (!canHandle(ev)) return;
+      const page = e ? { ...slide(), items: chosen } : s;
+      const text = page.items
+        .filter(
+          (t) =>
+            ["text", "math", "table", "chart"].includes(t.kind) && !t.hidden,
+        )
+        .map((t) => t.value)
+        .join("\n");
+      ev.clipboardData!.setData(
+        type,
+        JSON.stringify({ page, width: W, whole: !e }),
+      );
+      ev.clipboardData!.setData("text/plain", text || d.title);
+      ev.preventDefault();
+      if (ev.type === "cut") {
+        if (e) remove();
+        else removeSlide();
+      }
+    }
+    function pasteClipboard(ev: ClipboardEvent) {
+      if (!canHandle(ev)) return;
+      const data = ev.clipboardData!;
+      const original = data.getData(type);
+      if (original) {
+        try {
+          const { page, width, whole } = JSON.parse(original);
+          const deck = { ...blank(), width, slides: [page] };
+          if (!valid(deck)) return;
+          if (whole)
+            importDeck(
+              {
+                ...deck,
+                slides: [{ ...page, id: uid(), items: cloneSet(page.items) }],
+              },
+              true,
+            );
+          else paste(page.items);
+        } catch {
+          say("貼り付けできない形式です");
+        }
+      } else {
+        const f = Array.from(data.files).find((f) =>
+          f.type.startsWith("image/"),
+        );
+        const text = data.getData("text/plain");
+        if (f) picture(f);
+        else if (text.includes("\t")) {
+          const rows = Papa.parse<string[]>(text.replace(/\r?\n$/, ""), {
+            delimiter: "\t",
+          }).data;
+          if (rows.length > 1000 || rows.some((r) => r.length > 50))
+            return say("上限は 1,000 行 × 50 列です");
+          insert("table", Papa.unparse(rows, { newline: "\n" }));
+        } else if (text) {
+          const h = Math.min(
+            600,
+            Math.max(
+              80,
+              (text.split("\n").length + Math.floor(text.length / 37)) * 46,
+            ),
+          );
+          add(item("text", W * 0.1, 360 - h / 2, W * 0.8, h, text, 30));
+        } else return;
+      }
+      ev.preventDefault();
+    }
+    document.addEventListener("copy", copy);
+    document.addEventListener("cut", copy);
+    document.addEventListener("paste", pasteClipboard);
+    return () => {
+      document.removeEventListener("copy", copy);
+      document.removeEventListener("cut", copy);
+      document.removeEventListener("paste", pasteClipboard);
+    };
+  });
+  useEffect(() => {
     function keyboard(ev: KeyboardEvent) {
       if (ev.isComposing || busy) return;
       const k = ev.key.toLowerCase(),
@@ -709,6 +804,11 @@ function App({ initial }: { initial: Deck }) {
         return;
       }
       if (present) return;
+      if (cmd && k === "f") {
+        ev.preventDefault();
+        show("search");
+        return;
+      }
       if (cmd && k === "s") {
         ev.preventDefault();
         save(ev.shiftKey);
@@ -735,13 +835,8 @@ function App({ initial }: { initial: Deck }) {
         else if (k === "b" && e) modify({ bold: !e.bold });
         else if (k === "i" && e) modify({ italic: !e.italic });
         else if (k === "u" && e) modify({ underline: !e.underline });
-        else if (k === "x" && e) {
-          copied.current = chosen;
-          remove();
-        } else if (k === "m") addSlide();
+        else if (k === "m") addSlide();
         else if (k === "d") e ? paste(chosen) : duplicate();
-        else if (k === "c" && e) copied.current = chosen;
-        else if (k === "v" && copied.current.length) paste(copied.current);
         else return;
       } else if (k === "delete" || k === "backspace")
         e ? remove() : removeSlide();
@@ -993,10 +1088,10 @@ function App({ initial }: { initial: Deck }) {
       />
       <main inert={present || !!modal || busy}>
         <header>
-          <div className="brand">
+          <button className="brand" title="ライブラリ" onClick={recent}>
             <img width={33} src="./logo.svg" />
             Lamina
-          </div>
+          </button>
           <i />
           {drop(
             "files",
@@ -1007,7 +1102,9 @@ function App({ initial }: { initial: Deck }) {
               {action("PowerPoint を取り込む", <Import />, () =>
                 pptFile.current?.click(),
               )}
+              {action("検索と置換", <Search />, () => show("search"), "Ctrl F")}
               {action("この端末の資料", <HardDrive />, recent)}
+              {action("変更履歴", <History />, () => show("versions"))}
               <hr />
               {action("保存", <Save />, () => save(), "Ctrl S")}
               {action(
@@ -1583,6 +1680,16 @@ function App({ initial }: { initial: Deck }) {
                             }}
                           />
                           {rangeTools(e)}
+                          <label className="inlineToggle">
+                            <input
+                              type="checkbox"
+                              checked={e.inlineTex !== false}
+                              onChange={() =>
+                                modify({ inlineTex: e.inlineTex === false })
+                              }
+                            />{" "}
+                            インライン数式
+                          </label>
                         </>
                       )}
                       {e.kind === "text" && (
@@ -1930,7 +2037,35 @@ function App({ initial }: { initial: Deck }) {
           apply={importDeck}
         />
       )}
-      {modal !== "import" &&
+      {(modal === "library" || modal === "versions") && (
+        <Library
+          current={d}
+          versions={modal === "versions"}
+          close={() => show("")}
+          open={(deck, ref) => newDeck(deck, null, ref)}
+          insert={(v) => importDeck(v, true)}
+        />
+      )}
+      {modal === "search" && (
+        <SearchDialog
+          deck={d}
+          go={(page, id) => {
+            show("");
+            move(page);
+            if (!id) note(true);
+            else select(expand(d.slides[page].items, [id]));
+          }}
+          replace={(v, page) => {
+            clear();
+            commit(v, page);
+          }}
+          close={() => show("")}
+        />
+      )}
+      {modal !== "search" &&
+        modal !== "library" &&
+        modal !== "versions" &&
+        modal !== "import" &&
         modal !== "gallery" &&
         modal !== "data" &&
         (modal || busy) && (
@@ -1947,15 +2082,6 @@ function App({ initial }: { initial: Deck }) {
                 ) : (
                   "PowerPoint を作成中…"
                 )
-              ) : modal === "library" ? (
-                <>
-                  <h3>この端末の資料</h3>
-                  {library.map((v) => (
-                    <button key={v.id} onClick={() => newDeck(v)}>
-                      {v.title || "無題"}（{v.slides.length}枚）
-                    </button>
-                  ))}
-                </>
               ) : (
                 <>
                   <h3>
@@ -2005,12 +2131,9 @@ function App({ initial }: { initial: Deck }) {
   );
 }
 async function init() {
-  let d;
-  try {
-    d = await get(key((await get(savedKey)) ?? ""));
-  } catch {}
+  const source = await lastOpened().catch(() => undefined);
   createRoot(document.getElementById("root")!).render(
-    <App initial={valid(d) ? d : example()} />,
+    <App initial={source?.deck ?? example()} source={source} />,
   );
 }
 init();
