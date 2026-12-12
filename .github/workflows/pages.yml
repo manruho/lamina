@@ -25,6 +25,7 @@ jobs:
           node test-folder.mjs
           node test-studio.mjs
           node test-presenter.mjs
+          node test-responsive.mjs
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:
