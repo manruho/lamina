@@ -201,9 +201,15 @@ function readChart(node: NodeRef, t: Item, notice: Notice) {
     ["valAx", "catAx", "dateAx"].includes(v.localName),
   );
   function readAxis(positions: string[]) {
-    const a = axes.find((v) =>
-      positions.includes(attr(child(v, "axPos"), "val")),
-    );
+    const a =
+      t.chartType === "scatter"
+        ? axes.find((v) => positions.includes(attr(child(v, "axPos"), "val")))
+        : axes.find((v) =>
+            positions[0] === "b"
+              ? v.localName !== "valAx"
+              : v.localName === "valAx",
+          );
+
     if (!a) return;
     const range = child(a, "scaling");
     const title = all(child(a, "title"), "t")

@@ -1,3 +1,4 @@
+import PptxGenJS from "pptxgenjs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -77,6 +78,63 @@ await p.locator(".sheet .chart").dblclick();
 assert.equal(await label("横軸タイトル").inputValue(), "時間 (s)");
 assert.equal(await label("縦軸タイトル").inputValue(), "距離 (m)");
 assert.equal(await label("縦軸最大値").inputValue(), "10");
+async function dataset(rows) {
+  await editor.locator("input[type=file]").setInputFiles({
+    name: "a.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("t,試料\n" + rows),
+  });
+  await p.waitForFunction(
+    (x) =>
+      document.querySelectorAll(".cells tr")[1].querySelector("input").value ===
+      x,
+    rows.split(",")[0],
+  );
+}
+await click("リセット");
+await dataset("1700000000,1\n1700000001,3\n1700000002,5");
+await label("線形近似と R²").check();
+assert.match(await chart.textContent(), /2\(x − 1700000000\) \+ 1/);
+await dataset("0,1000000\n1,3\n2,5");
+await label("横軸対数").check();
+assert.equal(await chart.locator("circle").count(), 2);
+assert.ok(Number(await chart.locator("circle").last().getAttribute("cy")) < 46);
+await editor.getByTitle("面グラフ").click();
+await dataset("a,2\nb,4\nc,0\nd,8\ne,2");
+await label("縦軸対数").check();
+assert.equal(await chart.locator(".areaFill").count(), 2);
+await click("適用");
+const ppt = new PptxGenJS();
+ppt
+  .addSlide()
+  .addChart(
+    ppt.ChartType.bar,
+    [{ name: "速度", labels: ["実験", "計算"], values: [12, 21] }],
+    {
+      x: 1,
+      y: 1,
+      w: 7,
+      h: 4,
+      barDir: "bar",
+      showValAxisTitle: true,
+      valAxisTitle: "速度 (m/s)",
+      showCatAxisTitle: true,
+      catAxisTitle: "方法",
+      valAxisMaxVal: 25,
+    },
+  );
+await p
+  .locator('input[accept*=".lamina"]')
+  .setInputFiles({
+    name: "bar.pptx",
+    mimeType: "application/zip",
+    buffer: Buffer.from(await ppt.write({ outputType: "arraybuffer" })),
+  });
+await click("新しい資料で開く");
+await p.locator(".sheet .chart").dblclick();
+assert.equal(await label("横軸タイトル").inputValue(), "方法");
+assert.equal(await label("縦軸タイトル").inputValue(), "速度 (m/s)");
+assert.equal(await label("縦軸最大値").inputValue(), "25");
 assert.deepEqual(errors, []);
 await b.close();
 console.log(

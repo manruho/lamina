@@ -53,7 +53,18 @@ export function Chart({ e }: { e: Item }) {
     palette = seriesColors(e.color);
   const rows =
     kind === "scatter"
-      ? source.filter((r) => r[0]?.trim() && Number.isFinite(Number(r[0])))
+      ? source.filter(
+          (r) =>
+            r[0]?.trim() &&
+            Number.isFinite(+r[0]) &&
+            (!e.xAxis?.log || +r[0] > 0) &&
+            r
+              .slice(1, header.length)
+              .some(
+                (v) =>
+                  v?.trim() && Number.isFinite(+v) && (!e.yAxis?.log || +v > 0),
+              ),
+        )
       : source;
   const values = header
     .slice(1)
@@ -73,6 +84,16 @@ export function Chart({ e }: { e: Item }) {
   const step = 520 / rows.length;
   const xs = rows.map((row) => Number(row[0]));
   const horizontal = scale(xs, e.xAxis);
+  const offset =
+    scatter &&
+    !logX &&
+    Math.abs(horizontal.value(0)) >
+      100 * (horizontal.value(1) - horizontal.value(0))
+      ? horizontal.value(0)
+      : 0;
+  const shifted = offset
+    ? "(x " + (offset > 0 ? "−" : "+") + " " + Math.abs(offset) + ")"
+    : "x";
   const x = (i: number) =>
     scatter ? 60 + 520 * horizontal.at(xs[i]) : 60 + step * (i + 0.5);
   const fits =
@@ -153,7 +174,7 @@ export function Chart({ e }: { e: Item }) {
             </g>
           ))}
           <path d={"M60 " + base + "h520"} stroke="#98a7be" />
-          {e.xAxis?.title && (
+          {(e.xAxis?.title || offset !== 0) && (
             <text
               textAnchor="middle"
               x="320"
@@ -161,7 +182,8 @@ export function Chart({ e }: { e: Item }) {
               fontSize={17}
               fontWeight="bold"
             >
-              {e.xAxis.title}
+              {e.xAxis?.title}
+              {offset !== 0 && "　" + shifted}
             </text>
           )}
           {e.yAxis?.title && (
@@ -177,7 +199,7 @@ export function Chart({ e }: { e: Item }) {
           {scatter
             ? Array.from({ length: 6 }, (_, i) => (
                 <text key={i} textAnchor="middle" x={60 + 104 * i} y="343">
-                  {fmt(horizontal.value(i / 5))}
+                  {fmt(horizontal.value(i / 5) - offset)}
                 </text>
               ))
             : rows.map(
@@ -192,15 +214,33 @@ export function Chart({ e }: { e: Item }) {
             const c = palette[j % palette.length],
               width = (step * 0.75) / values.length;
             const fit = fits[j];
+            const intercept = fit ? (offset ? fit.at(offset) : fit.b) : 0;
             const finite = (v: number, i: number) =>
               Number.isFinite(x(i)) && Number.isFinite(y(v));
-            const path = data
-              .map((v, i) =>
-                finite(v, i)
-                  ? (finite(data[i - 1], i - 1) ? "L" : "M") + x(i) + " " + y(v)
-                  : "",
-              )
-              .join(" ");
+            const segments: string[] = [];
+            const areas: string[] = [];
+            let begin = 0;
+            data.forEach((v, i) => {
+              if (!finite(v, i)) return;
+              if (!i || !finite(data[i - 1], i - 1)) {
+                begin = i;
+                segments.push("M" + x(i) + " " + y(v));
+              } else segments[segments.length - 1] += " L" + x(i) + " " + y(v);
+              if (kind === "area" && i > begin && !finite(data[i + 1], i + 1))
+                areas.push(
+                  segments.at(-1) +
+                    " L" +
+                    x(i) +
+                    " " +
+                    base +
+                    " L" +
+                    x(begin) +
+                    " " +
+                    base +
+                    "Z",
+                );
+            });
+            const path = segments.join(" ");
             return (
               <g key={j}>
                 <rect
@@ -221,8 +261,9 @@ export function Chart({ e }: { e: Item }) {
                 )}
                 {fit && (
                   <text fill={c} x="60" y={395 + j * 23}>
-                    {header[j + 1]}　y = {fmt(fit.m)}x {fit.b < 0 ? "−" : "+"}{" "}
-                    {fmt(Math.abs(fit.b))}　R² ={" "}
+                    {header[j + 1]}　y = {Number(fit.m.toPrecision(7))}
+                    {shifted} {intercept < 0 ? "−" : "+"}{" "}
+                    {Number(Math.abs(intercept).toPrecision(7))}　R² ={" "}
                     {fit.r2 === undefined ? "—" : fmt(fit.r2)}
                   </text>
                 )}
@@ -246,24 +287,15 @@ export function Chart({ e }: { e: Item }) {
                       strokeDasharray="8 4"
                     />
                   )}
-                  {kind === "area" && data.every(finite) && (
+                  {areas.map((d, i) => (
                     <path
-                      d={
-                        path +
-                        " L" +
-                        x(rows.length - 1) +
-                        " " +
-                        base +
-                        " L" +
-                        x(0) +
-                        " " +
-                        base +
-                        "Z"
-                      }
+                      className="areaFill"
+                      key={i}
+                      d={d}
                       fill={c}
                       opacity=".18"
                     />
-                  )}
+                  ))}
                   {(kind === "line" || kind === "area") && (
                     <path
                       d={path}
