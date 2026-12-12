@@ -8,10 +8,13 @@ export const effects = {
   rise: "浮き上がる",
   drop: "落下",
 };
-export function timing(s: Slide) {
-  const list = s.items
-    .filter((t) => t.animation && !t.hidden)
+export function ordered(items: Item[]) {
+  return items
+    .filter((t) => t.animation)
     .sort((a, b) => (a.cue ?? Infinity) - (b.cue ?? Infinity));
+}
+export function timing(s: Slide) {
+  const list = ordered(s.items).filter((t) => !t.hidden);
   let click = 0,
     start = 0,
     end = 0,
@@ -105,9 +108,25 @@ export function setEffect(
           exit: undefined,
         };
   });
-  const order = edited
-    .filter((t) => t.animation)
-    .sort((a, b) => (a.cue ?? Infinity) - (b.cue ?? Infinity))
-    .map((t) => t.id);
+  const order = ordered(edited).map((t) => t.id);
   return sequence(edited, order);
+}
+
+// Only commit timing properties, retaining insertions completed while the dialog was open.
+export function applyMotion(live: Item[], draft: Item[]) {
+  const edits = new Map(draft.map((t) => [t.id, t]));
+  return live.map((t) => {
+    const edited = edits.get(t.id);
+    if (!edited || edited === t) return t;
+    const { animation, cue, trigger, duration, delay, exit } = edited;
+    return { ...t, animation, cue, trigger, duration, delay, exit };
+  });
+}
+export function appendMotion(before: Item[], added: Item[]) {
+  const items = [...before, ...added];
+  if (!added.some((t) => t.animation)) return items;
+  return sequence(
+    items,
+    [...ordered(before), ...ordered(added)].map((t) => t.id),
+  );
 }

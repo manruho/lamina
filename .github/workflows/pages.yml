@@ -33,6 +33,7 @@ jobs:
           node test-sorter.mjs
           node test-masters.mjs
           node test-timeline.mjs
+          node test-motion-edit.mjs
           node test-axes.mjs
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'

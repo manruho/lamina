@@ -1,3 +1,5 @@
+import { locked } from "./geometry";
+import { applyMotion, ordered } from "./motion";
 import { useState, useEffect } from "react";
 import {
   ArrowUp,
@@ -66,12 +68,14 @@ function name(t: Item) {
     : labels[t.kind];
 }
 export function Timeline({ s, width, behind, focus, close, apply }: Props) {
-  const [items, update] = useState(s.items);
+  const [initial] = useState(s.items);
+  const [items, update] = useState(initial);
   const page = { ...s, items };
   const plan = timing(page);
   const visible = items.filter((t) => !t.hidden);
   const [id, pick] = useState(focus ?? plan.cues[0]?.t.id ?? visible[0]?.id);
-  const t = visible.find((v) => v.id === id) ?? visible[0];
+  const editable = visible.filter((v) => !locked(v));
+  const t = editable.find((v) => v.id === id) ?? editable[0];
   const index = t ? (plan.byId.get(t.id)?.index ?? -1) : -1;
   const [playing, play] = useState(false);
   useEffect(() => {
@@ -87,7 +91,9 @@ export function Timeline({ s, width, behind, focus, close, apply }: Props) {
     const order = plan.cues.map((c) => c.t.id);
     order.splice(index + offset, 0, ...order.splice(index, 1));
     play(false);
-    update(sequence(items, order));
+    let next = 0;
+    const full = ordered(items).map((v) => (v.hidden ? v.id : order[next++]));
+    update(sequence(items, full));
   }
   return (
     <div className="overlay">
@@ -111,7 +117,12 @@ export function Timeline({ s, width, behind, focus, close, apply }: Props) {
           <button title="キャンセル" onClick={close}>
             <X />
           </button>
-          <button className="primary" onClick={() => apply(items)}>
+          <button
+            className="primary"
+            onClick={() =>
+              items === initial ? close() : apply(applyMotion(s.items, items))
+            }
+          >
             <Check />
             完了
           </button>
@@ -140,8 +151,11 @@ export function Timeline({ s, width, behind, focus, close, apply }: Props) {
                         "element motionTarget " +
                         (t === v ? "motionChosen" : "")
                       }
-                      style={style(v)}
-                      onClick={() => pick(v.id)}
+                      style={{
+                        ...style(v),
+                        pointerEvents: locked(v) ? "none" : undefined,
+                      }}
+                      onClick={() => !locked(v) && pick(v.id)}
                     >
                       <Visual e={v} />
                     </div>
@@ -168,7 +182,7 @@ export function Timeline({ s, width, behind, focus, close, apply }: Props) {
                   }}
                 >
                   {visible.map((v, i) => (
-                    <option value={v.id} key={v.id}>
+                    <option value={v.id} key={v.id} disabled={locked(v)}>
                       {i + 1}. {name(v)}
                     </option>
                   ))}
@@ -240,14 +254,18 @@ export function Timeline({ s, width, behind, focus, close, apply }: Props) {
               <b />
               <button
                 title="順序を上げる"
-                disabled={index <= 0}
+                disabled={index <= 0 || locked(plan.cues[index - 1].t)}
                 onClick={() => move(-1)}
               >
                 <ArrowUp />
               </button>
               <button
                 title="順序を下げる"
-                disabled={index < 0 || index === plan.cues.length - 1}
+                disabled={
+                  index < 0 ||
+                  index === plan.cues.length - 1 ||
+                  locked(plan.cues[index + 1].t)
+                }
                 onClick={() => move(1)}
               >
                 <ArrowDown />
@@ -273,6 +291,7 @@ export function Timeline({ s, width, behind, focus, close, apply }: Props) {
               {plan.cues.map((c) => (
                 <button
                   key={c.t.id}
+                  disabled={locked(c.t)}
                   className={c.t === t ? "active" : ""}
                   onClick={() => {
                     play(false);

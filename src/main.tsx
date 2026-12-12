@@ -1,5 +1,5 @@
 import { Timeline, EffectSelect } from "./Timeline";
-import { setEffect, timing } from "./motion";
+import { appendMotion, setEffect, timing } from "./motion";
 import { Sparkles } from "lucide-react";
 import { Masters, masterFields } from "./MasterDialog";
 import {
@@ -377,7 +377,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     clear();
   }
   function add(...items: Item[]) {
-    change({ items: [...s.items, ...items] });
+    change({ items: appendMotion(s.items, items) });
     select(items.map((t) => t.id));
     toggle("");
     edit("");
