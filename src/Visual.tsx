@@ -1,8 +1,9 @@
+import { shapes } from "./shapes";
+import { TextLayer, typeset } from "./Formula";
 import { Chart, DataTable, rowsOf } from "./Data";
-import katex from "katex";
+
 import { memo } from "react";
 import { type Item, type Slide } from "./model";
-import "katex/dist/katex.min.css";
 
 function wave() {
   let paths = "";
@@ -47,19 +48,7 @@ const art = wave();
 export const Visual = memo(function Visual({ e }: { e: Item }) {
   const { value: v, kind: k, color: c } = e;
   if (k === "math")
-    return (
-      <div
-        className="equation"
-        dangerouslySetInnerHTML={{
-          __html: katex.renderToString(v, {
-            throwOnError: false,
-            displayMode: true,
-            output: "html",
-            maxSize: 20,
-          }),
-        }}
-      />
-    );
+    return <div className="equation" dangerouslySetInnerHTML={typeset(v)} />;
   const decoration = {
     borderRadius: e.radius,
     boxShadow: e.shadow ? "0 12px 30px #14244133" : undefined,
@@ -82,15 +71,41 @@ export const Visual = memo(function Visual({ e }: { e: Item }) {
         src={k === "wave" ? art : v}
       />
     );
-  if (k === "text") return <>{v}</>;
+  if (k === "text") return <TextLayer t={e} />;
+  if (k === "rect" && e.preset)
+    return (
+      <svg
+        width="100%"
+        height="100%"
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        style={{
+          overflow: "visible",
+          transform:
+            "scale(" + (e.flipX ? -1 : 1) + "," + (e.flipY ? -1 : 1) + ")",
+          filter: e.shadow ? "drop-shadow(0px 8px 10px #15264544)" : undefined,
+        }}
+      >
+        <polygon
+          points={shapes[e.preset][1]}
+          fill={e.noFill ? "none" : c}
+          stroke={e.borderColor ?? "#102142"}
+          strokeWidth={
+            ((e.stroke ?? 0) * 100) / Math.max(1, Math.min(e.w, e.h))
+          }
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
   if (k === "arrow" || k === "line")
     return (
       <div
         style={{
           background: c,
-          height: 4,
+          height: e.stroke ?? 4,
           position: "absolute",
           top: "50%",
+          translate: "0 -50%",
           width: "100%",
         }}
       >
@@ -99,7 +114,7 @@ export const Visual = memo(function Visual({ e }: { e: Item }) {
             style={{
               position: "absolute",
               right: -1,
-              top: -9,
+              top: (e.stroke ?? 4) / 2 - 11,
               borderLeft: "22px solid",
               borderBlock: "11px solid transparent",
             }}
@@ -112,7 +127,7 @@ export const Visual = memo(function Visual({ e }: { e: Item }) {
   return (
     <div
       style={{
-        background: c,
+        background: e.noFill ? "transparent" : c,
         width: "100%",
         height: "100%",
         ...decoration,
@@ -134,7 +149,7 @@ export function style(e: Item) {
     textAlign: e.align,
     opacity: e.opacity,
     fontStyle: e.italic ? "italic" : "normal",
-    textDecoration: e.underline ? "underline" : "none",
+    textDecoration: !e.runs && e.underline ? "underline" : "none",
     lineHeight: e.lineHeight,
     fontFamily: e.font,
   };

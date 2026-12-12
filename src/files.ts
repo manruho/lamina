@@ -1,3 +1,6 @@
+import { containsMath } from "./Formula";
+import { isPreset } from "./shapes";
+import { segments } from "./runs";
 import { raster } from "./raster";
 import { zipSync, unzipSync, strToU8, strFromU8 } from "fflate";
 import { type Deck, type Item, uid } from "./model";
@@ -28,6 +31,12 @@ export function valid(d: Deck) {
       ].includes(e.kind) &&
       [e.x, e.y, e.w, e.h, e.size, e.angle].every(Number.isFinite) &&
       color(e.color) &&
+      e.w >= 0 &&
+      e.h >= 0 &&
+      e.w <= 100000 &&
+      e.h <= 100000 &&
+      e.size > 0 &&
+      e.size <= 5000 &&
       (e.borderColor === undefined || color(e.borderColor)) &&
       (e.group === undefined || typeof e.group === "string") &&
       ["left", "center", "right"].includes(e.align) &&
@@ -37,6 +46,21 @@ export function valid(d: Deck) {
         (v) => v === undefined || Number.isFinite(v),
       ) &&
       typeof e.value === "string" &&
+      (e.preset === undefined || isPreset(e.preset)) &&
+      (e.runs === undefined ||
+        (Array.isArray(e.runs) &&
+          e.runs.every(
+            (r, i) =>
+              r &&
+              Number.isInteger(r.start) &&
+              Number.isInteger(r.end) &&
+              r.start >= (e.runs?.[i - 1]?.end ?? 0) &&
+              r.end > r.start &&
+              r.end <= e.value.length &&
+              color(r.color) &&
+              Number.isFinite(r.size) &&
+              r.size > 0,
+          ))) &&
       (e.kind !== "image" ||
         /^data:image\/(png|jpg|jpeg|webp|gif|svg\+xml);base64,/.test(
           e.value,
@@ -125,38 +149,58 @@ export async function editablePptx(d: Deck) {
           : t.font === "monospace"
             ? "MS Gothic"
             : "Yu Gothic";
-      if (t.kind === "text") {
-        p.addText(t.value, {
-          ...pos,
-          fontSize,
-          fontFace,
-          color,
-          rotate,
-          transparency,
-          bold: t.bold,
-          italic: t.italic,
-          underline: t.underline ? { style: "sng" } : undefined,
-          align: t.align,
-          margin: 0,
-          valign: "top",
-          paraSpaceAfter: 0,
-          paraSpaceBefore: 0,
-          lineSpacing: fontSize * (t.lineHeight ?? 1.4),
-          lang: "ja-JP",
-        });
+      if (t.kind === "text" && !containsMath(t.value)) {
+        p.addText(
+          t.runs
+            ? segments(t).map((r) => ({
+                text: t.value.slice(r.start, r.end),
+                options: {
+                  fontSize: r.size * 0.75,
+                  color: r.color.slice(1),
+                  bold: r.bold,
+                  italic: r.italic,
+                  underline: r.underline
+                    ? { style: "sng" as const }
+                    : { style: "none" as const },
+                },
+              }))
+            : t.value,
+          {
+            ...pos,
+            fontSize,
+            fontFace,
+            color,
+            rotate,
+            transparency,
+            bold: t.bold,
+            italic: t.italic,
+            underline: t.underline ? { style: "sng" } : undefined,
+            align: t.align,
+            margin: 0,
+            valign: "top",
+            paraSpaceAfter: 0,
+            paraSpaceBefore: 0,
+            lineSpacing: fontSize * (t.lineHeight ?? 1.4),
+            lang: "ja-JP",
+          },
+        );
         continue;
       }
       if (t.kind === "rect" || t.kind === "ellipse") {
         p.addShape(
-          t.kind === "ellipse"
-            ? ppt.ShapeType.ellipse
-            : t.radius
-              ? ppt.ShapeType.roundRect
-              : ppt.ShapeType.rect,
+          t.preset
+            ? ppt.ShapeType[t.preset]
+            : t.kind === "ellipse"
+              ? ppt.ShapeType.ellipse
+              : t.radius
+                ? ppt.ShapeType.roundRect
+                : ppt.ShapeType.rect,
           {
             ...pos,
             rotate,
-            fill: { color, transparency },
+            flipH: t.flipX,
+            flipV: t.flipY,
+            fill: t.noFill ? { type: "none" } : { color, transparency },
             line: t.stroke
               ? {
                   color: (t.borderColor ?? "#102142").slice(1),
@@ -178,7 +222,7 @@ export async function editablePptx(d: Deck) {
           rotate,
           line: {
             color,
-            width: 3,
+            width: (t.stroke ?? 4) * 0.75,
             transparency,
             endArrowType: t.kind === "arrow" ? "triangle" : undefined,
           },
@@ -252,8 +296,10 @@ export async function editablePptx(d: Deck) {
       const node = nodes[i].children[j] as HTMLElement;
       const canvas = await raster(node, 2, true);
       const data = canvas.toDataURL();
-      const w = canvas.width / 192,
-        h = canvas.height / 192;
+      if (!data.startsWith("data:image/png"))
+        throw Error("画像に変換できません");
+      const w = Number(canvas.dataset.logicalWidth) / 96,
+        h = Number(canvas.dataset.logicalHeight) / 96;
       p.addImage({
         x: pos.x + (pos.w - w) / 2,
         y: pos.y + (pos.h - h) / 2,
@@ -261,7 +307,17 @@ export async function editablePptx(d: Deck) {
         h,
         data,
         rotate,
-        altText: t.kind === "math" ? t.value : t.kind,
+        altText:
+          t.kind === "text"
+            ? "Lamina:Inline:" +
+              t.size +
+              ":" +
+              t.color +
+              ":" +
+              encodeURIComponent(t.value)
+            : t.kind === "math"
+              ? "Lamina:TeX:" + t.size + ":" + t.color + ":" + t.value
+              : t.kind,
       });
     }
   }

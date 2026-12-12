@@ -1,0 +1,70 @@
+.mathInText {
+  display: inline-block;
+  white-space: nowrap;
+}
+.mathInText .katex {
+  font-size: 1em;
+}
+.mathTabs {
+  display: flex;
+  gap: 2px;
+  background: #f2f5f9;
+  padding: 3px;
+  border-radius: 7px;
+}
+.mathTabs button {
+  padding: 5px 3px;
+  font-size: 12px;
+  flex: 1;
+}
+.mathTabs button.active {
+  background: white;
+  box-shadow: 0 1px 4px #1a2f5014;
+}
+.mathPad {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  max-height: 210px;
+  overflow: auto;
+}
+.mathPad button {
+  background: white;
+  border: 1px solid #e2e7ef;
+  border-radius: 6px;
+  padding: 2px;
+  min-height: 40px;
+  font-size: 13px;
+}
+.mathPad button:hover {
+  background: #eff4ff;
+  border-color: #789cff;
+  color: #174ece;
+}
+.mathPad button .katex {
+  font-size: 1.1em;
+}
+.mathPad.tab0 button:nth-child(n + 5):nth-child(-n + 8),
+.mathPad.tab0 button:last-child {
+  grid-column: span 2;
+}
+.mathPad.tab2 {
+  grid-template-columns: 1fr;
+}
+.mathPad.tab2 button {
+  overflow: auto;
+  font-size: 12px;
+}
+.mathPad.tab1 button {
+  min-height: 32px;
+}
+.texWarning {
+  font-size: 11px;
+  color: #ae3e12;
+  overflow-wrap: anywhere;
+}
+.props textarea.texInput {
+  font-family: ui-monospace, monospace;
+  line-height: 1.5;
+  min-height: 80px;
+}
