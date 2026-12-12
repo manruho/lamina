@@ -1,3 +1,4 @@
+import { PictureEditor } from "./PictureEditor";
 import { LinkBox } from "./LinkBox";
 import * as I from "lucide-react";
 import { Ribbon } from "./Ribbon";
@@ -180,9 +181,12 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
   const [nextText, defaults] = useState(() => item("text", 0, 0, 0, 0, "", 40));
   const [painter, paint] = useState<Item>();
   const [context, anchorAt] = useState({ x: 0, y: 0 });
-  const clip = useRef<{ items?: Item[]; deck?: Deck }>({});
+  const clip = useRef<{ items?: Item[]; deck?: Deck; text?: string }>({});
   const selectedRun =
-    e?.kind === "text" && range?.id === e.id
+    chosen.length === 1 &&
+    e?.kind === "text" &&
+    range?.id === e.id &&
+    range.end <= e.value.length
       ? segments(e).find((v) => v.start <= range.start && v.end > range.start)
       : undefined;
   const current = e ? { ...e, ...selectedRun } : nextText;
@@ -191,7 +195,11 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       defaults({ ...nextText, ...a });
       return;
     }
-    if (selectedRun && range) {
+    if (
+      selectedRun &&
+      range &&
+      !(range.start === 0 && range.end === e.value.length && "runs" in a)
+    ) {
       const { size, color, bold, italic, underline } = a;
       const marks = Object.fromEntries(
         Object.entries({ size, color, bold, italic, underline }).filter(
@@ -231,15 +239,60 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     });
     defaults({ ...nextText, color: palettes[index][1] });
   }
-  function storeClip(cut = false) {
+  const type = "application/x-lamina-selection";
+  function writeSelection(ev: ClipboardEvent) {
+    const page = e ? { ...slide(), items: chosen } : s;
     clip.current = e ? { items: chosen } : { deck: subset(d, [page]) };
+    const text = page.items
+      .filter(
+        (t) => ["text", "math", "table", "chart"].includes(t.kind) && !t.hidden,
+      )
+      .map((t) => t.value)
+      .join("\n");
+    ev.clipboardData!.setData(
+      type,
+      JSON.stringify({
+        page,
+        width: W,
+        whole: !e,
+        masters: e ? undefined : subset(d, [page]).masters,
+      }),
+    );
+    clip.current.text = text || d.title;
+    ev.clipboardData!.setData("text/plain", text || d.title);
+    ev.preventDefault();
+  }
+  function storeClip(cut = false) {
+    let written = false;
+    const transfer = (ev: ClipboardEvent) => {
+      if (!ev.clipboardData) return;
+      ev.stopImmediatePropagation();
+      writeSelection(ev);
+      written = true;
+    };
+    document.addEventListener("copy", transfer, true);
+    try {
+      document.execCommand("copy");
+    } catch {
+    } finally {
+      document.removeEventListener("copy", transfer, true);
+    }
+    if (!written) {
+      clip.current = e ? { items: chosen } : { deck: subset(d, [page]) };
+      if (cut) return say("Ctrl / ⌘ + X で切り取り");
+    }
     if (cut) e ? remove() : removeSlide();
     else say(e ? "オブジェクトをコピーしました" : "スライドをコピーしました");
   }
   async function pasteClip() {
     const data = clip.current;
-    if (data.items) return paste(data.items);
-    if (data.deck) return importDeck(data.deck, true);
+    function local() {
+      if (data.items) return paste(data.items);
+      if (data.deck) return importDeck(data.deck, true);
+      say("Ctrl / ⌘ + V で貼り付け");
+    }
+    if (!data.text && (data.items || data.deck)) return local();
+
     const token = session.current;
     try {
       const entries = await navigator.clipboard.read();
@@ -255,6 +308,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         if (entry.types.includes("text/plain")) {
           const value = await (await entry.getType("text/plain")).text();
           if (token === session.current && latest.current.snap === snap) {
+            if (value === data.text) return local();
             const tabular = value.includes("\t");
             insert(
               tabular ? "table" : "text",
@@ -269,7 +323,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         }
       }
     } catch {}
-    say("Ctrl / ⌘ + V で貼り付け");
+    if (token === session.current && latest.current.snap === snap) local();
   }
   function shiftSlide(dir: number) {
     const slides = d.slides.slice();
@@ -411,6 +465,12 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     );
   }
   function modify(a: Partial<Item>, tag = "") {
+    if (
+      ids.length > 1 &&
+      (("runs" in a && a.runs) || "kind" in a || "value" in a)
+    )
+      return;
+
     change(
       { items: s.items.map((t) => (ids.includes(t.id) ? patchItem(t, a) : t)) },
       tag,
@@ -437,7 +497,19 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         prefix[1] +
         (prefix[3] ? String(Number(prefix[3]) + 1) + ". " : "• ");
     const at = empty ? start : pos;
-    const output = value.slice(0, at) + next + value.slice(pos);
+    let suffix = value.slice(pos);
+    if (prefix[3]) {
+      let num = Number(prefix[3]) + (empty ? -1 : 1);
+      const lines = suffix.split("\n");
+      for (let i = 1; i < lines.length; i++) {
+        const m = lines[i].match(/^([ \t　]*)(\d+)\. /);
+        if (!m || m[1].length < prefix[1].length) break;
+        if (m[1] !== prefix[1]) continue;
+        lines[i] = m[1] + ++num + ". " + lines[i].slice(m[0].length);
+      }
+      suffix = lines.join("\n");
+    }
+    const output = value.slice(0, at) + next + suffix;
     modify({ value: output }, e?.id);
     requestAnimationFrame(() => {
       if (document.activeElement === el)
@@ -873,7 +945,9 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
   function start(withNotes = false, first = false) {
     const index = d.slides.findIndex((v, i) => !v.skip && (first || i >= n));
     const fallback = d.slides.findIndex((v) => !v.skip);
-    move(index >= 0 ? index : Math.max(0, fallback));
+    if (fallback < 0)
+      return say("発表できるスライドがありません。非表示を解除してください");
+    move(index >= 0 ? index : fallback);
     if (withNotes) {
       desk.current = openConsole();
       if (!desk.current) {
@@ -899,7 +973,6 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     return () => document.removeEventListener("fullscreenchange", resize);
   }, []);
   useEffect(() => {
-    const type = "application/x-lamina-selection";
     const canHandle = (ev: ClipboardEvent) =>
       !modal &&
       !busy &&
@@ -910,26 +983,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       !!ev.clipboardData;
     function copy(ev: ClipboardEvent) {
       if (!canHandle(ev) || (master && !e)) return;
-      const page = e ? { ...slide(), items: chosen } : s;
-      clip.current = e ? { items: chosen } : { deck: subset(d, [page]) };
-      const text = page.items
-        .filter(
-          (t) =>
-            ["text", "math", "table", "chart"].includes(t.kind) && !t.hidden,
-        )
-        .map((t) => t.value)
-        .join("\n");
-      ev.clipboardData!.setData(
-        type,
-        JSON.stringify({
-          page,
-          width: W,
-          whole: !e,
-          masters: e ? undefined : subset(d, [page]).masters,
-        }),
-      );
-      ev.clipboardData!.setData("text/plain", text || d.title);
-      ev.preventDefault();
+      writeSelection(ev);
       if (ev.type === "cut") {
         if (e) remove();
         else removeSlide();
@@ -1643,7 +1697,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       Table2,
       () => show("data"),
       "",
-      !e || !["table", "chart"].includes(e.kind),
+      chosen.length !== 1 || !e || !["table", "chart"].includes(e.kind),
     ),
     all: cmd(
       "すべて選択",
@@ -1656,6 +1710,27 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
           ),
         ),
       "Ctrl A",
+    ),
+    crop: cmd(
+      "画像を編集",
+      I.Crop,
+      () => show("crop"),
+      "",
+      e?.kind !== "image" || ids.length !== 1,
+    ),
+    flipX: cmd(
+      "水平反転",
+      I.FlipHorizontal,
+      () => modify({ flipX: !e?.flipX }),
+      "",
+      e?.kind !== "image",
+    ),
+    flipY: cmd(
+      "垂直反転",
+      I.FlipVertical,
+      () => modify({ flipY: !e?.flipY }),
+      "",
+      e?.kind !== "image",
     ),
     format: cmd("書式設定", SlidersHorizontal, props),
     save: cmd("保存", Save, () => save(), "Ctrl S"),
@@ -1710,11 +1785,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         .slides.map((v, i) => ({ v, i }))
         .filter(({ v }) => !v.skip)
     : [];
-  const showing = presenting.length
-    ? presenting
-    : present
-      ? [{ v: page, i: n }]
-      : [];
+  const showing = presenting;
   return (
     <>
       <input
@@ -1978,6 +2049,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
             d={d}
             s={s}
             target={e}
+            multiple={chosen.length > 1}
             current={current}
             commands={commands}
             change={styleNow}
@@ -2136,6 +2208,9 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                           if (t.kind === "text") {
                             select([t.id]);
                             edit(t.id);
+                          } else if (t.kind === "image") {
+                            select([t.id]);
+                            show("crop");
                           } else if (["table", "chart"].includes(t.kind)) {
                             select([t.id]);
                             show("data");
@@ -2474,6 +2549,17 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                         {e.kind === "table" && num("size", "文字サイズ")}
                       </article>
                     )}
+                  {e.kind === "image" && ids.length === 1 && (
+                    <article>
+                      <button
+                        className="masterLink"
+                        onClick={() => show("crop")}
+                      >
+                        <I.Crop />
+                        画像を編集
+                      </button>
+                    </article>
+                  )}
                   {ids.length === 1 && ["text", "math"].includes(e.kind) && (
                     <article>
                       {e.kind === "math" ? (
@@ -2829,7 +2915,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
           </button>
         </footer>
       </main>
-      {present && (
+      {present && showing.length > 0 && (
         <Presenter
           desk={desk.current}
           n={Math.max(
@@ -2858,7 +2944,9 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
           initial={e}
           close={() => show("")}
           apply={(item) => {
-            modify(item);
+            change({
+              items: s.items.map((t) => (t.id === item.id ? item : t)),
+            });
             show("");
           }}
         />
@@ -2873,7 +2961,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
             modal === "commands"
               ? Object.values(commands)
               : (modal === "objectMenu"
-                  ? "cut copy paste duplicate paint link data group front back rotate lock timeline format remove"
+                  ? "cut copy paste duplicate paint link crop data group front back rotate lock timeline format remove"
                   : modal === "slideMenu"
                     ? "newSlide duplicateSlide copy cut paste previous next skip play deleteSlide"
                     : "paste newSlide text image templates master all grid ruler guides sorter"
@@ -2881,6 +2969,21 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                   .split(" ")
                   .map((key) => commands[key])
           }
+        />
+      )}
+      {modal === "crop" && e && (
+        <PictureEditor
+          source={e}
+          close={() => show("")}
+          save={(id, changes) => {
+            change({
+              items: s.items.map((v) =>
+                v.id === id ? { ...v, ...changes } : v,
+              ),
+            });
+            select([id]);
+            show("");
+          }}
         />
       )}
       {modal === "link" && e && (
@@ -2989,6 +3092,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         !["link", "objectMenu", "slideMenu", "canvasMenu", "commands"].includes(
           modal,
         ) &&
+        modal !== "crop" &&
         modal !== "timeline" &&
         modal !== "masters" &&
         modal !== "sorter" &&

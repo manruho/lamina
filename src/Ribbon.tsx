@@ -1,3 +1,4 @@
+import { SwitchType } from "./Data";
 import { type ReactNode, useState } from "react";
 import { type Command } from "./Commands";
 import {
@@ -53,6 +54,7 @@ type Props = {
   d: Deck;
   s: Slide;
   target?: Item;
+  multiple: boolean;
   current: Item;
   commands: Record<string, Command>;
   children: ReactNode;
@@ -146,6 +148,7 @@ export function Ribbon({
   d,
   s,
   target: t,
+  multiple,
   current: f,
   commands: c,
   change,
@@ -359,7 +362,24 @@ export function Ribbon({
       </div>
     </Group>
   );
-  const shapeStyle = (
+  const shapeStyle = multiple ? (
+    <Group name="サイズ">
+      {pair("width height")}
+      {pair("equal rotate")}
+    </Group>
+  ) : t?.kind === "image" ? (
+    <Group name="画像">
+      {large("crop")}
+      {pair("flipX flipY")}
+    </Group>
+  ) : t && (t.kind === "chart" || t.kind === "table") ? (
+    <Group name="データ">
+      <div className="rStack">
+        <SwitchType e={t} set={change} />
+        {buttons("data", "rLine")}
+      </div>
+    </Group>
+  ) : (
     <Group name="スタイル">
       <div className="rStack">
         <div className="rLineRow">
@@ -664,11 +684,7 @@ export function Ribbon({
             </Group>
             <Group name="編集">
               {pair("group lock")}
-              {large(
-                t?.kind === "chart" || t?.kind === "table"
-                  ? "data"
-                  : "timeline",
-              )}
+              {large("timeline")}
               {pair("link duplicate")}
             </Group>
           </>

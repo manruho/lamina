@@ -26,6 +26,12 @@ export type Axis = {
   log?: boolean;
 };
 export type Item = {
+  panX?: number;
+  panY?: number;
+  imageZoom?: number;
+  brightness?: number;
+  contrast?: number;
+  saturation?: number;
   link?: string;
   xAxis?: Axis;
   yAxis?: Axis;

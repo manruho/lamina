@@ -60,7 +60,11 @@ export function Motion({
       const play = c && !future && !past;
       return (
         <div
-          key={t.id}
+          key={t.id + (t.exit && play ? ":exit" : "")}
+          onAnimationEnd={(ev) => {
+            if (t.exit && ev.target === ev.currentTarget)
+              ev.currentTarget.style.pointerEvents = "none";
+          }}
           data-link={t.link}
           title={t.link?.startsWith("#") ? "スライドへ移動" : t.link}
           className={

@@ -36,6 +36,8 @@ jobs:
           node test-motion-edit.mjs
           node test-axes.mjs
           node test-workbench.mjs
+          node test-picture.mjs
+          node test-ribbon-edit.mjs
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:

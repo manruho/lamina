@@ -239,9 +239,11 @@ export function Presenter({
             "[data-link]",
           )?.dataset.link;
           if (tool === "pointer" && !black && link) {
-            if (link.startsWith("#"))
-              jump(slides.findIndex((v) => "#" + v.id === link));
-            else if (/^https?:\/\//i.test(link))
+            if (link.startsWith("#")) {
+              const to = slides.findIndex((v) => "#" + v.id === link);
+              if (to >= 0) jump(to);
+              else next();
+            } else if (/^https?:\/\//i.test(link))
               window.open(link, "_blank", "noopener,noreferrer");
             return;
           }

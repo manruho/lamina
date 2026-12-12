@@ -1,0 +1,50 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+const b = await chromium.launch();
+const p = await b.newPage({
+  permissions: ["clipboard-read", "clipboard-write"],
+  viewport: { width: 1400, height: 840 },
+});
+p.setDefaultTimeout(6500);
+await p.goto(process.argv[2] || "http://localhost:4173");
+const click = (name) =>
+  p.getByRole("button", { name, exact: true }).first().click();
+const el = (text) => p.locator(".sheet .element").filter({ hasText: text });
+const menu = (name) =>
+  p.locator(".cmdRows").getByRole("button", { name }).first().click();
+await click("ファイル");
+await click("新規作成");
+await click("テキスト");
+await p.locator(".sheet textarea").fill("1. 前半\n2. 後半");
+await p.locator(".sheet textarea").press("Control+Home");
+await p.locator(".sheet textarea").press("End");
+await p.locator(".sheet textarea").press("Enter");
+assert.match(await p.locator(".sheet textarea").inputValue(), /2\. \n3\. 後半/);
+await p.keyboard.press("Escape");
+await el("前半").click();
+await click("切り取り");
+assert.equal(await el("前半").count(), 0);
+await p.keyboard.press("Control+v");
+await el("前半").waitFor();
+await p.evaluate(() => navigator.clipboard.writeText("外部の内容"));
+await click("貼り付け");
+await p.locator(".sheet textarea").waitFor();
+assert.equal(await p.locator(".sheet textarea").inputValue(), "外部の内容");
+await p.keyboard.press("Escape");
+await click("表");
+await p.keyboard.press("Control+a");
+await p.locator(".sheet table").click({ button: "right" });
+assert.equal(await p.locator(".cmdRows").getByText("データ編集").count(), 0);
+await p.keyboard.press("Escape");
+await click("スライドを追加");
+await p.locator(".thumb").first().click({ button: "right" });
+await menu("スライドを非表示");
+await p.locator(".thumb").last().click({ button: "right" });
+await menu("スライドの削除");
+await click("発表");
+await p.locator(".toast").filter({ hasText: "発表できる" }).waitFor();
+assert.equal(await p.locator(".present").count(), 0);
+await b.close();
+console.log(
+  "Numbered lists, cut and paste, external clipboard, multi-selection and hidden pages passed",
+);

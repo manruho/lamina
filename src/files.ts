@@ -81,6 +81,16 @@ export function valid(d: Deck) {
               Number.isFinite(r.size) &&
               r.size > 0,
           ))) &&
+      [
+        e.panX,
+        e.panY,
+        e.brightness,
+        e.contrast,
+        e.saturation,
+        e.imageZoom,
+      ].every(
+        (v) => v === undefined || (Number.isFinite(v) && v >= 0 && v <= 200),
+      ) &&
       (e.kind !== "image" ||
         /^data:image\/(png|jpg|jpeg|webp|gif|svg\+xml);base64,/.test(
           e.value,

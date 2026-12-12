@@ -1,0 +1,99 @@
+.photoBody {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  min-height: 0;
+}
+.photoStage {
+  container-type: size;
+  display: grid;
+  place-items: center;
+  background: #e8edf6;
+  overflow: hidden;
+}
+.cropFrame {
+  position: relative;
+  touch-action: none;
+  cursor: grab;
+  outline: 2px solid #2460da;
+}
+.cropFrame:active {
+  cursor: grabbing;
+}
+.thirds {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(#fff8 1px, transparent 1px),
+    linear-gradient(90deg, #fff8 1px, transparent 1px);
+  background-size: calc(100% / 3) calc(100% / 3);
+}
+.photoTools {
+  display: flex;
+  flex-direction: column;
+  padding: 18px;
+  gap: 16px;
+  overflow: auto;
+  font-size: 13px;
+}
+.photoTools > * {
+  flex-shrink: 0;
+}
+.photoSlider {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 9px;
+}
+.photoSlider input[type="range"] {
+  width: 100%;
+}
+.photoTools .row,
+.ratioList,
+.replacePic {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.replacePic {
+  position: relative;
+  border: 1px solid var(--edge);
+  padding: 9px;
+  border-radius: 7px;
+  justify-content: center;
+  gap: 8px;
+}
+.replacePic input {
+  cursor: pointer;
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+}
+.ratioList button {
+  flex-direction: column;
+  padding: 6px;
+  justify-content: flex-end;
+  height: 58px;
+  font-size: 12px;
+}
+.ratioList span {
+  border: 1.5px solid;
+  border-radius: 2px;
+}
+@media (max-width: 700px) {
+  .photoBody {
+    grid-template-columns: 1fr;
+    grid-template-rows: 40% minmax(0, 1fr);
+  }
+  .pictureEditor .libraryHeader {
+    padding: 8px;
+    gap: 3px;
+  }
+  .pictureEditor .libraryHeader h3 {
+    font-size: 14px;
+  }
+  .photoTools {
+    gap: 8px;
+  }
+}

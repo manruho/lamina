@@ -714,3 +714,38 @@
     display: none;
   }
 }
+.rBand .rStack > .row button {
+  padding: 4px;
+}
+@media (min-width: 1100px) and (max-width: 1520px) {
+  .rBand:has(.rGroup:nth-child(6)) .quickInsert > button,
+  .rBand:has(.rGroup:nth-child(6)) .quickInsert > .dropdown > button {
+    font-size: 0;
+    gap: 0;
+  }
+}
+@media (min-width: 1210px) and (max-width: 1370px) {
+  .rFont select {
+    width: 110px;
+  }
+  .rGroup {
+    padding: 0 10px;
+  }
+  .rOptional .rPair:first-child {
+    display: flex;
+  }
+  .rBand:not(:has(.rGroup:nth-child(6))) .quickInsert > button,
+  .rBand:not(:has(.rGroup:nth-child(6))) .quickInsert > .dropdown > button {
+    font-size: 12px;
+    gap: 3px;
+    padding: 4px;
+  }
+}
+@media (min-width: 621px) and (max-width: 1100px) {
+  .rBand:has(.quickInsert) .rLine span {
+    display: none;
+  }
+  .rBand:has(.quickInsert) .rLine {
+    justify-content: center;
+  }
+}

@@ -58,18 +58,42 @@ export const Visual = memo(function Visual({ e }: { e: Item }) {
   };
   if (k === "wave" || k === "image")
     return (
-      <img
+      <div
         style={{
           ...decoration,
+          width: "100%",
+          height: "100%",
+          overflow: "hidden",
           transform:
             "scale(" + (e.flipX ? -1 : 1) + "," + (e.flipY ? -1 : 1) + ")",
-          objectFit: e.crop,
         }}
-        draggable={false}
-        width="100%"
-        height="100%"
-        src={k === "wave" ? art : v}
-      />
+      >
+        <img
+          style={{
+            display: "block",
+            objectFit: e.crop,
+            objectPosition: (e.panX ?? 50) + "% " + (e.panY ?? 50) + "%",
+            transformOrigin: (e.panX ?? 50) + "% " + (e.panY ?? 50) + "%",
+            transform: "scale(" + (e.imageZoom ?? 1) + ")",
+            filter:
+              e.brightness !== undefined ||
+              e.contrast !== undefined ||
+              e.saturation !== undefined
+                ? "brightness(" +
+                  (e.brightness ?? 100) +
+                  "%) contrast(" +
+                  (e.contrast ?? 100) +
+                  "%) saturate(" +
+                  (e.saturation ?? 100) +
+                  "%)"
+                : undefined,
+          }}
+          draggable={false}
+          width="100%"
+          height="100%"
+          src={k === "wave" ? art : v}
+        />
+      </div>
     );
   if (k === "text") return <TextLayer t={e} />;
   if (k === "rect" && e.preset)

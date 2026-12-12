@@ -1,0 +1,45 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+const b = await chromium.launch();
+const p = await b.newPage({ viewport: { width: 1280, height: 810 } });
+p.setDefaultTimeout(9000);
+const click = (name) =>
+  p.getByRole("button", { name, exact: true }).first().click();
+await p.goto(process.argv[2] || "http://localhost:4173");
+await click("ファイル");
+await click("新規作成");
+await p.locator('input[accept="image/*"]').setInputFiles("public/icon512.png");
+const img = p.locator(".sheet img");
+await img.dblclick();
+const dlg = p.locator(".pictureEditor");
+await dlg.getByText("16∶9").click();
+await dlg.getByRole("slider", { name: "ズーム" }).press("ArrowRight");
+await dlg.getByRole("slider", { name: "明るさ" }).press("ArrowLeft");
+await dlg.getByRole("slider", { name: "彩度" }).press("Home");
+const frame = await dlg.locator(".cropFrame").boundingBox();
+assert.ok(frame.width > 250);
+await p.mouse.move(frame.x + 100, frame.y + 30);
+await p.mouse.down();
+await p.mouse.move(frame.x + 100, frame.y + 120, { steps: 10 });
+await p.mouse.up();
+await p.screenshot({ path: "/tmp/pictures.png" });
+await click("適用");
+assert.match(await img.evaluate((e) => e.style.filter), /saturate\(0%\)/);
+assert.notEqual(await img.evaluate((e) => e.style.objectPosition), "50% 50%");
+assert.equal(await img.evaluate((e) => e.style.transform), "scale(1.01)");
+await p.keyboard.press("Control+z");
+assert.equal(await img.evaluate((e) => e.style.filter), "");
+await p.keyboard.press("Control+y");
+await p.getByText("保存済み", { exact: true }).waitFor({ state: "attached" });
+await p.reload();
+await img.waitFor();
+assert.equal(await img.evaluate((e) => e.style.transform), "scale(1.01)");
+await img.dblclick();
+await dlg.getByLabel("画像を変更").setInputFiles("public/logo.svg");
+await dlg.locator(".cropFrame img").evaluate((e) => e.decode());
+await click("適用");
+assert.match(await img.getAttribute("src"), /^data:image\/svg/);
+await b.close();
+console.log(
+  "Image crop, pan, zoom, adjustment, undo, reload and replacement passed",
+);
