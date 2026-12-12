@@ -1,0 +1,147 @@
+import { type Item, uid } from "./model";
+
+export interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+export const frame = (x: number, y: number, x2: number, y2: number): Box => ({
+  x: Math.min(x, x2),
+  y: Math.min(y, y2),
+  w: Math.abs(x - x2),
+  h: Math.abs(y - y2),
+});
+export function bounds(items: Box[]): Box {
+  const x = Math.min(...items.map((t) => t.x)),
+    y = Math.min(...items.map((t) => t.y));
+  return {
+    x,
+    y,
+    w: Math.max(...items.map((t) => t.x + t.w)) - x,
+    h: Math.max(...items.map((t) => t.y + t.h)) - y,
+  };
+}
+export function rotated(t: Item): Box {
+  const r = (t.angle * Math.PI) / 180,
+    c = Math.abs(Math.cos(r)),
+    s = Math.abs(Math.sin(r));
+  const w = c * t.w + s * t.h,
+    h = s * t.w + c * t.h;
+  return { x: t.x + (t.w - w) / 2, y: t.y + (t.h - h) / 2, w, h };
+}
+export const locked = (t: Item) => t.locked ?? t.kind === "wave";
+export function expand(items: Item[], ids: string[]) {
+  const groups = new Set(
+    items.filter((t) => ids.includes(t.id) && t.group).map((t) => t.group),
+  );
+  return items
+    .filter(
+      (t) =>
+        !locked(t) && !t.hidden && (ids.includes(t.id) || groups.has(t.group)),
+    )
+    .map((t) => t.id);
+}
+export function cloneSet(items: Item[]) {
+  const groups = new Map<string, string>();
+  return items.map((t) => {
+    if (t.group && !groups.has(t.group)) groups.set(t.group, uid());
+    return {
+      ...t,
+      group: t.group ? groups.get(t.group) : undefined,
+      id: uid(),
+    };
+  });
+}
+export function arrange(
+  items: Item[],
+  ids: string[],
+  width: number,
+  action: number,
+) {
+  const sets = new Map<string, Item[]>();
+  for (const t of items.filter((t) => ids.includes(t.id))) {
+    const k = t.group || t.id;
+    sets.set(k, [...(sets.get(k) ?? []), t]);
+  }
+  const blocks = Array.from(sets.values(), (group) => ({
+    group,
+    box: bounds(group.map(rotated)),
+  }));
+  if (!blocks.length) return items;
+  const area =
+    blocks.length === 1
+      ? { x: 0, y: 0, w: width, h: 720 }
+      : bounds(blocks.map((b) => b.box));
+  const pos = action < 3 || action === 6 ? "x" : "y",
+    size = pos === "x" ? "w" : "h";
+  blocks.sort((a, b) => a.box[pos] - b.box[pos]);
+  const offsets = new Map<Item, number>();
+  const gap =
+    (area[size] - blocks.reduce((a, b) => a + b.box[size], 0)) /
+    Math.max(1, blocks.length - 1);
+  let cursor = area[pos];
+  for (const { group, box } of blocks) {
+    const target =
+      action >= 6
+        ? cursor
+        : area[pos] + ((area[size] - box[size]) * (action % 3)) / 2;
+    group.forEach((t) => offsets.set(t, target - box[pos]));
+    cursor += gap + box[size];
+  }
+  return items.map((t) =>
+    offsets.has(t) ? { ...t, [pos]: t[pos] + offsets.get(t)! } : t,
+  );
+}
+export function snapAxis(
+  start: number,
+  length: number,
+  delta: number,
+  refs: number[],
+  tolerance: number,
+) {
+  let offset = tolerance,
+    guide: number | undefined;
+  for (const edge of [start, start + length / 2, start + length]) {
+    for (const ref of refs) {
+      const diff = ref - edge - delta;
+      if (Math.abs(diff) < Math.abs(offset)) {
+        guide = ref;
+        offset = diff;
+      }
+    }
+  }
+  return {
+    value: guide === undefined ? Math.round(delta) : delta + offset,
+    guide,
+  };
+}
+export function resize(
+  t: Item,
+  mode: string,
+  dx: number,
+  dy: number,
+  keep: boolean,
+) {
+  const rad = (t.angle * Math.PI) / 180,
+    c = Math.cos(rad),
+    s = Math.sin(rad);
+  const x = mode.includes("l") ? -1 : mode.includes("r") ? 1 : 0;
+  const y = mode.includes("t") ? -1 : mode.includes("b") ? 1 : 0;
+  let w = Math.max(4, t.w + x * (c * dx + s * dy)),
+    h = Math.max(4, t.h + y * (-s * dx + c * dy));
+  if (keep && x && y) {
+    const factor = Math.max(w / t.w, h / t.h);
+    w = t.w * factor;
+    h = t.h * factor;
+  }
+  const a = (x * (w - t.w)) / 2,
+    b = (y * (h - t.h)) / 2;
+  return {
+    ...t,
+    w,
+    h,
+    x: t.x + (t.w - w) / 2 + a * c - b * s,
+    y: t.y + (t.h - h) / 2 + a * s + b * c,
+  };
+}

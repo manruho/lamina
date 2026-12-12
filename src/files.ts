@@ -1,3 +1,4 @@
+import { raster } from "./raster";
 import { zipSync, unzipSync, strToU8, strFromU8 } from "fflate";
 import { type Deck, type Item, uid } from "./model";
 export function pack(d: Deck) {
@@ -26,6 +27,14 @@ export function valid(d: Deck) {
       ].includes(e.kind) &&
       [e.x, e.y, e.w, e.h, e.size, e.angle].every(Number.isFinite) &&
       color(e.color) &&
+      (e.borderColor === undefined || color(e.borderColor)) &&
+      (e.group === undefined || typeof e.group === "string") &&
+      ["left", "center", "right"].includes(e.align) &&
+      (e.chartType === undefined ||
+        ["bar", "line", "area", "scatter", "pie"].includes(e.chartType)) &&
+      [e.stroke, e.lineHeight, e.opacity, e.radius].every(
+        (v) => v === undefined || Number.isFinite(v),
+      ) &&
       typeof e.value === "string" &&
       (e.kind !== "image" ||
         /^data:image\/(png|jpg|jpeg|webp|gif|svg\+xml);base64,/.test(
@@ -36,6 +45,8 @@ export function valid(d: Deck) {
   }
   return (
     d?.version === 1 &&
+    (d.palette === undefined ||
+      (Number.isInteger(d.palette) && d.palette >= 0 && d.palette < 6)) &&
     [1280, 960].includes(d.width) &&
     typeof d.title === "string" &&
     Array.isArray(d.slides) &&
@@ -69,10 +80,7 @@ export function download(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 }
 export async function powerPoint(d: Deck) {
-  const [{ default: Pptx }, { toPng }] = await Promise.all([
-    import("pptxgenjs"),
-    import("html-to-image"),
-  ]);
+  const { default: Pptx } = await import("pptxgenjs");
   const ppt = new Pptx();
   ppt.layout = d.width === 1280 ? "LAYOUT_WIDE" : "LAYOUT_4x3";
   await document.fonts.ready;
@@ -80,10 +88,7 @@ export async function powerPoint(d: Deck) {
   for (const [i, node] of Array.from(nodes).entries()) {
     const p = ppt.addSlide();
     p.addImage({
-      data: await toPng(node, {
-        pixelRatio: 1.5,
-        preferredFontFormat: "woff2",
-      }),
+      data: (await raster(node, 1.5)).toDataURL(),
       x: 0,
       y: 0,
       w: "100%",
@@ -92,4 +97,177 @@ export async function powerPoint(d: Deck) {
     p.addNotes(d.slides[i].notes);
   }
   await ppt.writeFile({ fileName: d.title + ".pptx" });
+}
+
+export async function editablePptx(d: Deck) {
+  const [{ default: Pptx }, { rowsOf, mode, seriesColors }] = await Promise.all(
+    [import("pptxgenjs"), import("./Data")],
+  );
+  const ppt = new Pptx();
+  ppt.layout = d.width === 1280 ? "LAYOUT_WIDE" : "LAYOUT_4x3";
+  ppt.title = d.title;
+  await document.fonts.ready;
+  const nodes = document.querySelectorAll<HTMLElement>(".print .paper");
+  for (const [i, s] of d.slides.entries()) {
+    const p = ppt.addSlide();
+    p.background = { color: s.bg.slice(1) };
+    p.addNotes(s.notes);
+    for (const [j, t] of s.items.filter((a) => !a.hidden).entries()) {
+      const pos = { x: t.x / 96, y: t.y / 96, w: t.w / 96, h: t.h / 96 };
+      const rotate = ((t.angle % 360) + 360) % 360;
+      const color = t.color.slice(1);
+      const transparency = Math.round(100 * (1 - (t.opacity ?? 1)));
+      const fontSize = t.size * 0.75;
+      const fontFace =
+        t.font === "serif"
+          ? "Yu Mincho"
+          : t.font === "monospace"
+            ? "MS Gothic"
+            : "Yu Gothic";
+      if (t.kind === "text") {
+        p.addText(t.value, {
+          ...pos,
+          fontSize,
+          fontFace,
+          color,
+          rotate,
+          transparency,
+          bold: t.bold,
+          italic: t.italic,
+          underline: t.underline ? { style: "sng" } : undefined,
+          align: t.align,
+          margin: 0,
+          valign: "top",
+          paraSpaceAfter: 0,
+          paraSpaceBefore: 0,
+          lineSpacing: fontSize * (t.lineHeight ?? 1.4),
+          lang: "ja-JP",
+        });
+        continue;
+      }
+      if (t.kind === "rect" || t.kind === "ellipse") {
+        p.addShape(
+          t.kind === "ellipse"
+            ? ppt.ShapeType.ellipse
+            : t.radius
+              ? ppt.ShapeType.roundRect
+              : ppt.ShapeType.rect,
+          {
+            ...pos,
+            rotate,
+            fill: { color, transparency },
+            line: t.stroke
+              ? {
+                  color: (t.borderColor ?? "#102142").slice(1),
+                  width: t.stroke * 0.75,
+                }
+              : { transparency: 100 },
+            shadow: t.shadow
+              ? { type: "outer", opacity: 0.2, blur: 12, offset: 6, angle: 90 }
+              : undefined,
+          },
+        );
+        continue;
+      }
+      if (t.kind === "arrow" || t.kind === "line") {
+        p.addShape(ppt.ShapeType.line, {
+          ...pos,
+          y: pos.y + pos.h / 2,
+          h: 0,
+          rotate,
+          line: {
+            color,
+            width: 3,
+            transparency,
+            endArrowType: t.kind === "arrow" ? "triangle" : undefined,
+          },
+        });
+        continue;
+      }
+      if (t.kind === "table" && !rotate) {
+        const rows = rowsOf(t.value);
+        const w = Math.max(...rows.map((r) => r.length));
+        p.addTable(
+          rows.map((r, i) =>
+            Array.from({ length: w }, (_, j) => ({
+              text: r[j] ?? "",
+              options: {
+                bold: i === 0,
+                fill: { color: i ? "FFFFFF" : "E6EFFF" },
+              },
+            })),
+          ),
+          {
+            ...pos,
+            autoPage: false,
+            fontSize,
+            fontFace,
+            color,
+            align: "center",
+            valign: "middle",
+            rowH: pos.h / rows.length,
+            border: { type: "solid", pt: 1, color: "AFBDD7" },
+            margin: 0,
+          },
+        );
+        continue;
+      }
+      if (t.kind === "chart" && !rotate) {
+        const kind = mode(t);
+        const [header, ...rows] = rowsOf(t.value);
+        const labels = rows.map((r) => r[0]);
+        const series = header
+          .slice(1, kind === "pie" ? 2 : undefined)
+          .map((name, k) => ({
+            name,
+            labels,
+            values: rows.map((row) =>
+              row[k + 1]?.trim() ? Number(row[k + 1]) : NaN,
+            ),
+          }));
+        if (kind === "scatter")
+          series.unshift({
+            name: header[0],
+            labels,
+            values: labels.map(Number),
+          });
+        if (
+          rows.length &&
+          series.length &&
+          series.every((data) => data.values.every(Number.isFinite))
+        ) {
+          p.addChart(ppt.ChartType[kind], series, {
+            ...pos,
+            barDir: "col",
+            barGrouping: "clustered",
+            chartColors: seriesColors(t.color).map((c) => c.slice(1)),
+            showLegend: true,
+            legendPos: "t",
+            showPercent: kind === "pie",
+          });
+          continue;
+        }
+      }
+      const node = nodes[i].children[j] as HTMLElement;
+      const data = (await raster(node, 2, true)).toDataURL();
+      p.addImage({
+        ...pos,
+        data,
+        rotate,
+        altText: t.kind === "math" ? t.value : t.kind,
+      });
+    }
+  }
+  await ppt.writeFile({ fileName: d.title + ".pptx" });
+}
+
+export async function exportImage(d: Deck, n: number) {
+  const canvas = await raster(
+    document.querySelectorAll<HTMLElement>(".print .paper")[n],
+  );
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve),
+  );
+  if (!blob) throw Error("PNG");
+  download(blob, d.title + "-" + (n + 1) + ".png");
 }

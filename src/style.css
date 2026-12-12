@@ -607,7 +607,7 @@ input[type="range"] {
   min-height: 35px;
   font-size: 17px;
 }
-.overlay section button[style] {
+.overlay section > button[style] {
   width: auto;
 }
 .toast {

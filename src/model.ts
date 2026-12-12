@@ -23,6 +23,22 @@ export type Item = {
   bold: boolean;
   align: "left" | "center" | "right";
   font: string;
+  locked?: boolean;
+  hidden?: boolean;
+  group?: string;
+  italic?: boolean;
+  underline?: boolean;
+  opacity?: number;
+  lineHeight?: number;
+  radius?: number;
+  stroke?: number;
+  borderColor?: string;
+  chartType?: "bar" | "line" | "area" | "pie" | "scatter";
+  shadow?: boolean;
+  flipX?: boolean;
+  flipY?: boolean;
+  crop?: "contain" | "cover" | "fill";
+  animation?: "fade" | "slide" | "zoom";
 };
 export type Slide = {
   id: string;
@@ -32,6 +48,7 @@ export type Slide = {
   transition: string;
 };
 export type Deck = {
+  palette?: number;
   version: 1;
   id: string;
   title: string;

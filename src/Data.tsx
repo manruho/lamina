@@ -1,0 +1,438 @@
+import { useRef, useState } from "react";
+import {
+  ChartColumn,
+  ChartPie,
+  ChartScatter,
+  ChartLine,
+  ChartArea,
+  Table2,
+  Check,
+  Plus,
+  Minus,
+  FileUp,
+  Download,
+  X,
+} from "lucide-react";
+import Papa from "papaparse";
+import { type Item } from "./model";
+import { download } from "./files";
+export const sample =
+  "時間,試料 A,試料 B\n0,12,8\n1,20,15\n2,16,19\n3,32,22\n4,43,26\n5,39,35";
+const types = ["bar", "line", "area", "scatter", "pie"] as const;
+const typeNames = ["棒グラフ", "折れ線", "面グラフ", "散布図", "円グラフ"];
+const waveData = Array.from({ length: 81 }, (_, i) => [
+  String(i),
+  ...[0, 1, 2].map((j) =>
+    String(
+      Math.round(
+        100 * (j ? 0.76 : 1.33) * Math.sin((i * 7) / 44 + (j - 1) * 0.5),
+      ) / 100,
+    ),
+  ),
+]);
+export const rowsOf = (value: string) =>
+  value
+    ? Papa.parse<string[]>(value, { delimiter: ",", skipEmptyLines: false })
+        .data
+    : [["位置", "合成波", "波 1", "波 2"], ...waveData];
+export const mode = (e: Item) => e.chartType ?? (e.value ? "bar" : "line");
+export const seriesColors = (color: string) => [
+  color,
+  "#12ac99",
+  "#f28a42",
+  "#8658dd",
+  "#ec5182",
+  "#2d9fcc",
+  "#789142",
+];
+export function Chart({ e }: { e: Item }) {
+  const [header, ...rows] = rowsOf(e.value),
+    kind = mode(e),
+    palette = seriesColors(e.color);
+  const values = header
+    .slice(1)
+    .map((_, i) =>
+      rows.map((row) => (row[i + 1]?.trim() ? Number(row[i + 1]) : NaN)),
+    );
+  const points = values.flat().filter(Number.isFinite);
+  if (!points.length || !rows.length) return <div>—</div>;
+  const lo = points.reduce((m, v) => Math.min(v, m), 0),
+    hi = points.reduce((m, v) => Math.max(v, m), 0);
+  const y = (v: number) => 315 - ((v - lo) * 270) / (hi - lo || 1);
+  const step = 520 / rows.length;
+  const xs = rows.map((row) => Number(row[0]));
+  const minX = xs.reduce((a, b) => Math.min(a, b), Infinity),
+    maxX = xs.reduce((a, b) => Math.max(a, b), -Infinity);
+  const x = (i: number) =>
+    kind === "scatter" && maxX > minX
+      ? 60 + (520 * (xs[i] - minX)) / (maxX - minX)
+      : 60 + step * (i + 0.5);
+  const pie = values[0].map((v) => (Number.isFinite(v) && v > 0 ? v : 0));
+  const total = pie.reduce((a, b) => a + b, 0);
+  let start = 0;
+  const fmt = (v: number) => Number(v.toPrecision(4));
+  return (
+    <svg
+      className="chart"
+      viewBox="0 0 600 380"
+      width="100%"
+      height="100%"
+      fontSize={15}
+      fontFamily="sans-serif"
+      fill="#4a5a75"
+    >
+      {kind === "pie" ? (
+        pie.map((v, i) => {
+          const a = start,
+            b = (start += (2 * Math.PI * v) / (total || 1));
+          const px = (angle: number) =>
+              174 + 138 * Math.cos(angle - Math.PI / 2),
+            py = (angle: number) => 190 + 138 * Math.sin(angle - Math.PI / 2);
+          const color = palette[i % palette.length];
+          return (
+            <g key={i}>
+              {v === total && v > 0 ? (
+                <circle cx="174" cy="190" r="138" fill={color} />
+              ) : (
+                <path
+                  d={[
+                    "M174 190L",
+                    px(a),
+                    py(a),
+                    "A138 138 0",
+                    b - a > Math.PI ? 1 : 0,
+                    1,
+                    px(b),
+                    py(b),
+                    "Z",
+                  ].join(" ")}
+                  fill={color}
+                  stroke="white"
+                  strokeWidth="2"
+                />
+              )}
+              <circle cx="360" cy={64 + i * 26} r="6" fill={color} />
+              <text x="378" y={69 + i * 26}>
+                {rows[i][0]}　{Math.round((100 * v) / (total || 1))}%
+              </text>
+            </g>
+          );
+        })
+      ) : (
+        <>
+          {Array.from({ length: 6 }, (_, i) => (
+            <g key={i}>
+              <path
+                d={"M60 " + (45 + 54 * i) + "h520"}
+                stroke="#d8e0ee"
+                strokeDasharray="4 4"
+              />
+              <text x="50" y={50 + 54 * i} textAnchor="end">
+                {fmt(hi - ((hi - lo) * i) / 5)}
+              </text>
+            </g>
+          ))}
+          <path d={"M60 " + y(0) + "h520"} stroke="#98a7be" />
+          {kind === "scatter" && maxX > minX
+            ? Array.from({ length: 6 }, (_, i) => (
+                <text key={i} textAnchor="middle" x={60 + 104 * i} y="343">
+                  {fmt(minX + (i * (maxX - minX)) / 5)}
+                </text>
+              ))
+            : rows.map(
+                (row, i) =>
+                  i % Math.ceil(rows.length / 9) === 0 && (
+                    <text key={i} textAnchor="middle" x={x(i)} y="343">
+                      {row[0]}
+                    </text>
+                  ),
+              )}
+          {values.map((data, j) => {
+            const c = palette[j % palette.length],
+              width = (step * 0.75) / values.length;
+            const path = data
+              .map((v, i) =>
+                Number.isFinite(v)
+                  ? (Number.isFinite(data[i - 1]) ? "L" : "M") +
+                    x(i) +
+                    " " +
+                    y(v)
+                  : "",
+              )
+              .join(" ");
+            return (
+              <g key={j}>
+                <rect
+                  x={68 + j * 145}
+                  y="9"
+                  width={17}
+                  height={12}
+                  rx="3"
+                  fill={c}
+                />
+                <text x={93 + j * 145} y="20">
+                  {header[j + 1]}
+                </text>
+                {kind === "area" && data.every(Number.isFinite) && (
+                  <path
+                    d={
+                      path +
+                      " L" +
+                      x(rows.length - 1) +
+                      " " +
+                      y(0) +
+                      " L" +
+                      x(0) +
+                      " " +
+                      y(0) +
+                      "Z"
+                    }
+                    fill={c}
+                    opacity=".18"
+                  />
+                )}
+                {(kind === "line" || kind === "area") && (
+                  <path
+                    d={path}
+                    fill="none"
+                    stroke={c}
+                    strokeWidth="3.5"
+                    strokeLinejoin="round"
+                  />
+                )}
+                {data.map((v, i) =>
+                  !Number.isFinite(v) ? null : kind === "bar" ? (
+                    <rect
+                      key={i}
+                      x={x(i) - step * 0.375 + j * width}
+                      width={width * 0.9}
+                      y={Math.min(y(0), y(v))}
+                      height={Math.abs(y(0) - y(v))}
+                      rx="2"
+                      fill={c}
+                    />
+                  ) : (
+                    (kind === "scatter" || rows.length <= 25) && (
+                      <circle
+                        key={i}
+                        cx={x(i)}
+                        cy={y(v)}
+                        r="5"
+                        stroke="white"
+                        strokeWidth="1.5"
+                        fill={c}
+                      />
+                    )
+                  ),
+                )}
+              </g>
+            );
+          })}
+        </>
+      )}
+    </svg>
+  );
+}
+export function DataTable({ rows }: { rows: string[][] }) {
+  return (
+    <table>
+      {rows.map((row, i) => (
+        <tbody key={i}>
+          <tr>
+            {row.map((cell, j) => (
+              <td key={j}>{cell}</td>
+            ))}
+          </tr>
+        </tbody>
+      ))}
+    </table>
+  );
+}
+export function SwitchType({
+  e,
+  set,
+}: {
+  e: Item;
+  set: (a: Partial<Item>) => void;
+}) {
+  return (
+    <div className="row">
+      {[Table2, ChartColumn, ChartLine, ChartArea, ChartScatter, ChartPie].map(
+        (Icon, i) => (
+          <button
+            key={i}
+            title={i ? typeNames[i - 1] : "表に変換"}
+            className={
+              (
+                i
+                  ? e.kind === "chart" && mode(e) === types[i - 1]
+                  : e.kind === "table"
+              )
+                ? "active"
+                : ""
+            }
+            onClick={() =>
+              set({
+                kind: i ? "chart" : "table",
+                chartType: types[i - 1],
+                value: e.value || Papa.unparse(rowsOf("")),
+              })
+            }
+          >
+            <Icon />
+          </button>
+        ),
+      )}
+    </div>
+  );
+}
+export function DataEditor({
+  initial,
+  apply,
+  close,
+}: {
+  initial: Item;
+  apply: (a: Item) => void;
+  close: () => void;
+}) {
+  const [e, set] = useState(initial),
+    [error, warn] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const rows = rowsOf(e.value),
+    w = rows.reduce((a, v) => Math.max(a, v.length), 1);
+  const replace = (data: string[][]) => {
+    if (data.length > 1000 || data.some((row) => row.length > 50)) {
+      warn("上限は 1,000 行 × 50 列です");
+      return;
+    }
+    warn("");
+    set({ ...e, value: Papa.unparse(data, { newline: "\n" }) });
+  };
+  function paste(text: string, at?: [number, number]) {
+    const data = Papa.parse<string[]>(text.trimEnd(), {
+      delimiter: text.includes("\t") ? "\t" : ",",
+      skipEmptyLines: true,
+    }).data;
+    if (!data.length) return;
+    if (!at) return replace(data);
+    const [i, j] = at;
+    data.forEach((r, y) => {
+      rows[i + y] ??= [];
+      r.forEach((v, x) => (rows[i + y][j + x] = v));
+    });
+    replace(rows);
+  }
+  return (
+    <div className="overlay" onClick={close}>
+      <section className="dataDialog" onClick={(a) => a.stopPropagation()}>
+        <h3>
+          <SwitchType e={e} set={(a) => set({ ...e, ...a })} />
+          <b />
+          <input
+            ref={input}
+            type="file"
+            hidden
+            accept=".csv,.tsv,.txt"
+            onChange={async (a) => {
+              const f = a.target.files?.[0];
+              if (f) paste(await f.text());
+              a.target.value = "";
+            }}
+          />
+          <button title="CSV 読み込み" onClick={() => input.current?.click()}>
+            <FileUp />
+          </button>
+          <button
+            title="CSV 保存"
+            onClick={() =>
+              download(
+                new Blob([
+                  "\ufeff",
+                  Papa.unparse(rows, { escapeFormulae: true }),
+                ]),
+                "data.csv",
+              )
+            }
+          >
+            <Download />
+          </button>
+          <button title="閉じる" onClick={close}>
+            <X />
+          </button>
+        </h3>
+        <div className="dataBody">
+          <div className="cells">
+            <table>
+              <tbody>
+                {rows.map((r, i) => (
+                  <tr key={i}>
+                    <th>{i + 1}</th>
+                    {Array.from({ length: w }, (_, j) => (
+                      <td key={j}>
+                        <input
+                          aria-label={i + 1 + "行 " + (j + 1) + "列"}
+                          value={r[j] ?? ""}
+                          onPaste={(a) => {
+                            const text = a.clipboardData.getData("text");
+                            if (/[\t\n]/.test(text)) {
+                              a.preventDefault();
+                              paste(text, [i, j]);
+                            }
+                          }}
+                          onChange={(a) => {
+                            r[j] = a.target.value;
+                            replace(rows);
+                          }}
+                        />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="dataPreview">
+            {e.kind === "chart" ? <Chart e={e} /> : <DataTable rows={rows} />}
+          </div>
+        </div>
+        <div className="row">
+          <button
+            title="行を削除"
+            disabled={rows.length < 2}
+            onClick={() => replace(rows.slice(0, -1))}
+          >
+            <Minus />
+          </button>
+          行
+          <button
+            title="行を追加"
+            onClick={() => replace([...rows, Array(w).fill("")])}
+          >
+            <Plus />
+          </button>
+          <i />
+          <button
+            disabled={w < 2}
+            title="列を削除"
+            onClick={() => replace(rows.map((r) => r.slice(0, w - 1)))}
+          >
+            <Minus />
+          </button>
+          列
+          <button
+            title="列を追加"
+            onClick={() => replace(rows.map((r) => [...r, ""]))}
+          >
+            <Plus />
+          </button>
+          <b />
+          {error}
+          <button className="primary" onClick={() => apply(e)}>
+            <Check />
+            適用
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}

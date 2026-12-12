@@ -1,3 +1,4 @@
+import { Chart, DataTable, rowsOf } from "./Data";
 import katex from "katex";
 import { memo } from "react";
 import { type Item, type Slide } from "./model";
@@ -59,9 +60,22 @@ export const Visual = memo(function Visual({ e }: { e: Item }) {
         }}
       />
     );
+  const decoration = {
+    borderRadius: e.radius,
+    boxShadow: e.shadow ? "0 12px 30px #14244133" : undefined,
+    border: e.stroke
+      ? e.stroke + "px solid " + (e.borderColor ?? "#102142")
+      : undefined,
+  };
   if (k === "wave" || k === "image")
     return (
       <img
+        style={{
+          ...decoration,
+          transform:
+            "scale(" + (e.flipX ? -1 : 1) + "," + (e.flipY ? -1 : 1) + ")",
+          objectFit: e.crop,
+        }}
         draggable={false}
         width="100%"
         height="100%"
@@ -93,54 +107,16 @@ export const Visual = memo(function Visual({ e }: { e: Item }) {
         )}
       </div>
     );
-  if (k === "chart")
-    return (
-      <svg viewBox="0 0 600 380" width="100%" height="100%">
-        {Array.from({ length: 9 }, (_, i) => (
-          <path
-            key={i}
-            stroke="#e3e7ef"
-            d={"M15 " + (30 + i * 40) + "h570 M" + (20 + i * 70) + " 15v350"}
-          />
-        ))}
-        <path d="M15 190h570M20 15v350" stroke="#8292ac" strokeWidth="2" />
-        {[c, "#14bcb6", "#8999fe"].map((s, i) => (
-          <polyline
-            key={s + i}
-            fill="none"
-            stroke={s}
-            strokeWidth={i ? 3 : 5}
-            points={Array.from({ length: 561 }, (_, x) =>
-              [
-                x + 20,
-                190 - (i ? 76 : 133) * Math.sin(x / 44 + (i - 1) * 0.5),
-              ].join(","),
-            ).join(" ")}
-          />
-        ))}
-      </svg>
-    );
-  if (k === "table")
-    return (
-      <table>
-        {v.split("\n").map((row, i) => (
-          <tbody key={i}>
-            <tr>
-              {row.split(",").map((cell, j) => (
-                <td key={j}>{cell}</td>
-              ))}
-            </tr>
-          </tbody>
-        ))}
-      </table>
-    );
+  if (k === "chart") return <Chart e={e} />;
+  if (k === "table") return <DataTable rows={rowsOf(v)} />;
   return (
     <div
       style={{
         background: c,
         width: "100%",
         height: "100%",
-        borderRadius: k === "ellipse" ? "50%" : 0,
+        ...decoration,
+        borderRadius: k === "ellipse" ? "50%" : e.radius,
       }}
     />
   );
@@ -156,13 +132,19 @@ export function style(e: Item) {
     fontSize: e.size,
     fontWeight: e.bold ? 700 : 400,
     textAlign: e.align,
+    opacity: e.opacity,
+    fontStyle: e.italic ? "italic" : "normal",
+    textDecoration: e.underline ? "underline" : "none",
+    lineHeight: e.lineHeight,
     fontFamily: e.font,
   };
 }
 export function Render({ s }: { s: Slide }) {
-  return s.items.map((e) => (
-    <div className="element" key={e.id} style={style(e)}>
-      <Visual e={e} />
-    </div>
-  ));
+  return s.items
+    .filter((t) => !t.hidden)
+    .map((e) => (
+      <div className="element" key={e.id} style={style(e)}>
+        <Visual e={e} />
+      </div>
+    ));
 }

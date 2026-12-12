@@ -1,3 +1,7 @@
+import { Gallery, palettes, themed } from "./Gallery";
+import { PanelsTopLeft } from "lucide-react";
+import { editablePptx, exportImage } from "./files";
+import { DataEditor, SwitchType, sample } from "./Data";
 import {
   useState,
   useEffect,
@@ -65,18 +69,41 @@ import {
 } from "./model";
 import { style, Visual, Render } from "./Visual";
 import { pack, download, unpack, powerPoint, valid } from "./files";
+import {
+  arrange,
+  bounds,
+  cloneSet,
+  expand,
+  frame,
+  locked,
+  resize,
+  rotated,
+  snapAxis,
+  type Box,
+} from "./geometry";
+import { Align, SelectionBar, LayersPanel } from "./Arrange";
+import {
+  Layers,
+  Italic,
+  Underline,
+  FlipHorizontal,
+  FlipVertical,
+  ChartColumn,
+  RotateCw,
+} from "lucide-react";
 import "./style.css";
+import "./studio.css";
 
 type Snap = { d: Deck; n: number };
 type Link = { handle: FileSystemFileHandle; stamp: number };
-const pick: FilePickerOptions = {
+const pickerOptions: FilePickerOptions = {
   types: [
     { description: "Lamina", accept: { "application/zip": [".lamina"] } },
   ],
 };
 const savedKey = "lamina:active";
 const key = (id: string) => "lamina:deck:" + id;
-const clone = (e: Item) => ({ ...e, id: uid() });
+
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 function App({ initial }: { initial: Deck }) {
   const [snap, update] = useState<Snap>({ d: initial, n: 0 });
@@ -102,6 +129,65 @@ function App({ initial }: { initial: Deck }) {
     [library, list] = useState<Deck[]>([]),
     [busy, wait] = useState(false);
   const Z = fit * zoom;
+  const [layers, setLayers] = useState(false);
+  const [guides, guide] = useState<{ x?: number; y?: number }>({});
+  const [marquee, marque] = useState<Box>();
+  const paper = useRef<HTMLDivElement>(null);
+  const box = chosen.length ? bounds(chosen.map(rotated)) : null;
+  function group() {
+    if (chosen.length > 1)
+      modify({
+        group: chosen.every((t) => t.group && t.group === chosen[0].group)
+          ? undefined
+          : uid(),
+      });
+  }
+  function layer(step: number) {
+    const items = [...s.items];
+    for (
+      let i = step === 1 ? items.length - 2 : 1;
+      i >= 0 && i + step >= 0 && i < items.length && i + step < items.length;
+      i -= step
+    ) {
+      if (ids.includes(items[i].id) && !ids.includes(items[i + step].id))
+        [items[i], items[i + step]] = [items[i + step], items[i]];
+    }
+    change({ items });
+  }
+  function pick(id: string, shift: boolean) {
+    const group = expand(s.items, [id]);
+    return shift
+      ? ids.includes(id)
+        ? ids.filter((i) => !group.includes(i))
+        : [...ids, ...group]
+      : ids.includes(id)
+        ? ids
+        : group;
+  }
+  function point(ev: PE) {
+    const r = paper.current!.getBoundingClientRect();
+    return { x: (ev.clientX - r.x) / Z, y: (ev.clientY - r.y) / Z };
+  }
+  function selectRect(ev: PE) {
+    if (ev.button !== 0) return;
+    const p = point(ev);
+    clear();
+    if (p.x < 0 || p.x > W || p.y < 0 || p.y > 720) return;
+    ev.currentTarget.setPointerCapture(ev.pointerId);
+    drag.current = {
+      start: snap,
+      ...p,
+      mode: "marquee",
+      moved: false,
+      ids: ev.shiftKey ? ids : [],
+    };
+  }
+  function dragEnd() {
+    drag.current = null;
+    guide({});
+    marque(undefined);
+  }
+
   const stage = useRef<HTMLDivElement>(null),
     pic = useRef<HTMLInputElement>(null),
     openInput = useRef<HTMLInputElement>(null),
@@ -171,7 +257,7 @@ function App({ initial }: { initial: Deck }) {
     clear();
   }
   function duplicate() {
-    addSlide({ ...s, id: uid(), items: s.items.map(clone) });
+    addSlide({ ...s, id: uid(), items: cloneSet(s.items) });
   }
   function removeSlide() {
     if (d.slides.length === 1) return;
@@ -189,7 +275,7 @@ function App({ initial }: { initial: Deck }) {
   }
   function paste(items: Item[]) {
     if (items.length)
-      add(...items.map((t) => ({ ...clone(t), x: t.x + 25, y: t.y + 25 })));
+      add(...cloneSet(items).map((t) => ({ ...t, x: t.x + 25, y: t.y + 25 })));
   }
   function remove() {
     change({ items: s.items.filter((t) => !ids.includes(t.id)) });
@@ -214,10 +300,31 @@ function App({ initial }: { initial: Deck }) {
       h,
       value,
       k === "table" ? 26 : 40,
-      ["text", "math", "table"].includes(k) ? ink : blue,
+      palettes[d.palette ?? 0][["text", "math", "table"].includes(k) ? 1 : 0],
     );
+    const obstacles = s.items.filter(
+      (t) => !t.hidden && t.w * t.h < W * 720 * 0.85,
+    );
+    const visible = (x: number, y: number) =>
+      obstacles.every(
+        (t) =>
+          x + w + 12 < t.x ||
+          x > t.x + t.w + 12 ||
+          y + h + 12 < t.y ||
+          y > t.y + t.h + 12,
+      );
+    if (!visible(obj.x, obj.y)) {
+      search: for (let y = 60; y < 720 - h - 20; y += 20)
+        for (let x = 70; x < W - w - 20; x += 20) {
+          if (visible(x, y)) {
+            obj.x = x;
+            obj.y = y;
+            break search;
+          }
+        }
+    }
     add(obj);
-    if (["table", "math"].includes(k)) panel(true);
+    if (["table", "chart", "math"].includes(k)) panel(true);
     if (k === "text") edit(obj.id);
   }
   function newDeck(v: Deck, l: Link | null = null) {
@@ -249,7 +356,7 @@ function App({ initial }: { initial: Deck }) {
   async function open() {
     if (!("showOpenFilePicker" in window)) return openInput.current?.click();
     try {
-      const [handle] = await window.showOpenFilePicker(pick);
+      const [handle] = await window.showOpenFilePicker(pickerOptions);
       await load(await handle.getFile(), handle);
     } catch (err) {
       problem(err);
@@ -267,7 +374,10 @@ function App({ initial }: { initial: Deck }) {
       }
       const handle =
         prev?.handle ??
-        (await window.showSaveFilePicker({ ...pick, suggestedName: name }));
+        (await window.showSaveFilePicker({
+          ...pickerOptions,
+          suggestedName: name,
+        }));
       const stream = await handle.createWritable();
       await stream.write(pack(d));
       await stream.close();
@@ -427,8 +537,21 @@ function App({ initial }: { initial: Deck }) {
         if (k === "z") history(!ev.shiftKey);
         else if (k === "y") history(false);
         else if (k === "o") open();
-        else if (k === "a") select(s.items.map((a) => a.id));
-        else if (k === "m") addSlide();
+        else if (k === "a")
+          select(
+            expand(
+              s.items,
+              s.items.map((a) => a.id),
+            ),
+          );
+        else if (k === "g") group();
+        else if (k === "b" && e) modify({ bold: !e.bold });
+        else if (k === "i" && e) modify({ italic: !e.italic });
+        else if (k === "u" && e) modify({ underline: !e.underline });
+        else if (k === "x" && e) {
+          copied.current = chosen;
+          remove();
+        } else if (k === "m") addSlide();
         else if (k === "d") e ? paste(chosen) : duplicate();
         else if (k === "c" && e) copied.current = chosen;
         else if (k === "v" && copied.current.length) paste(copied.current);
@@ -460,14 +583,7 @@ function App({ initial }: { initial: Deck }) {
     if (editing === t.id || ev.button !== 0) return;
     ev.stopPropagation();
     edit("");
-    const selected = ids.includes(t.id);
-    const group = ev.shiftKey
-      ? selected
-        ? ids.filter((id) => id !== t.id)
-        : [...ids, t.id]
-      : selected
-        ? ids
-        : [t.id];
+    const group = pick(t.id, ev.shiftKey);
     select(group);
     ev.currentTarget.setPointerCapture(ev.pointerId);
     drag.current = {
@@ -482,7 +598,23 @@ function App({ initial }: { initial: Deck }) {
   function moving(ev: PE) {
     const a = drag.current;
     if (!a || !ev.buttons) return;
-    const dx = (ev.clientX - a.x) / Z,
+    if (a.mode === "marquee") {
+      const p = point(ev),
+        r = frame(a.x, a.y, p.x, p.y);
+      marque(r);
+      const touched = s.items.filter((t) => {
+        const b = rotated(t);
+        return (
+          b.x < r.x + r.w &&
+          b.x + b.w > r.x &&
+          b.y < r.y + r.h &&
+          b.y + b.h > r.y
+        );
+      });
+      select(expand(s.items, [...a.ids, ...touched.map((t) => t.id)]));
+      return;
+    }
+    let dx = (ev.clientX - a.x) / Z,
       dy = (ev.clientY - a.y) / Z;
     if (!a.moved) {
       if (Math.hypot(dx, dy) < 3) return;
@@ -491,22 +623,69 @@ function App({ initial }: { initial: Deck }) {
       future.current = [];
       a.moved = true;
     }
-    const round = (v: number) =>
-      grid ? Math.round(v / 20) * 20 : Math.round(v);
-    const items = a.start.d.slides[n].items.map((t) => {
+    const original = a.start.d.slides[n].items;
+    if (!a.mode && a.ids.length) {
+      const r = bounds(
+        original.filter((t) => a.ids.includes(t.id)).map(rotated),
+      );
+      if (grid) {
+        dx = Math.round((r.x + dx) / 20) * 20 - r.x;
+        dy = Math.round((r.y + dy) / 20) * 20 - r.y;
+      } else if (!ev.altKey) {
+        const others = original
+          .filter((t) => !a.ids.includes(t.id) && !t.hidden)
+          .map(rotated);
+        const sx = snapAxis(
+          r.x,
+          r.w,
+          dx,
+          [
+            0,
+            W / 2,
+            W,
+            ...others.flatMap((b) => [b.x, b.x + b.w / 2, b.x + b.w]),
+          ],
+          5 / Z,
+        );
+        const sy = snapAxis(
+          r.y,
+          r.h,
+          dy,
+          [
+            0,
+            360,
+            720,
+            ...others.flatMap((b) => [b.y, b.y + b.h / 2, b.y + b.h]),
+          ],
+          5 / Z,
+        );
+        dx = sx.value;
+        dy = sy.value;
+        guide({ x: sx.guide, y: sy.guide });
+      } else guide({});
+    }
+    const items = original.map((t) => {
       if (!a.ids.includes(t.id)) return t;
-      if (!a.mode) return { ...t, x: round(t.x + dx), y: round(t.y + dy) };
-      const left = a.mode.includes("l"),
-        top = a.mode.includes("t");
-      const w = Math.max(16, round(t.w + (left ? -dx : dx))),
-        h = Math.max(8, round(t.h + (top ? -dy : dy)));
-      return {
-        ...t,
-        w,
-        h,
-        x: left ? t.x + t.w - w : t.x,
-        y: top ? t.y + t.h - h : t.y,
-      };
+      if (a.mode === "rotate") {
+        const p = point(ev);
+        const angle =
+          90 +
+          (Math.atan2(p.y - t.y - t.h / 2, p.x - t.x - t.w / 2) * 180) /
+            Math.PI;
+        return {
+          ...t,
+          angle: ev.shiftKey ? Math.round(angle / 15) * 15 : Math.round(angle),
+        };
+      }
+      if (a.mode)
+        return resize(
+          t,
+          a.mode,
+          dx,
+          dy,
+          t.kind === "image" ? !ev.shiftKey : ev.shiftKey,
+        );
+      return { ...t, x: t.x + dx, y: t.y + dy };
     });
     update({
       n,
@@ -574,10 +753,10 @@ function App({ initial }: { initial: Deck }) {
       </label>
     );
   }
-  async function ppt() {
+  async function ppt(editable = false) {
     wait(true);
     try {
-      await powerPoint(d);
+      await (editable ? editablePptx : powerPoint)(d);
     } catch (err) {
       problem(err);
     } finally {
@@ -671,7 +850,11 @@ function App({ initial }: { initial: Deck }) {
                 download(pack(d), d.title + ".lamina"),
               )}
               {action("PDF / 印刷", <FileDown />, () => window.print())}
-              {action("PowerPoint（画像）", <Monitor />, ppt)}
+              {action("PowerPoint（編集可能）", <Monitor />, () => ppt(true))}
+              {action("PowerPoint（画像）", <Monitor />, () => ppt())}
+              {action("PNG", <Picture />, () =>
+                exportImage(d, n).catch(problem),
+              )}
             </>,
             "export",
           )}
@@ -700,6 +883,10 @@ function App({ initial }: { initial: Deck }) {
             <MousePointer2 fill="currentColor" />
           </button>
           <i />
+          <button onClick={() => show("gallery")}>
+            <PanelsTopLeft />
+            テンプレート
+          </button>
           <button onClick={() => insert("text", "テキスト")}>
             <Type />
             テキスト
@@ -732,7 +919,21 @@ function App({ initial }: { initial: Deck }) {
           >
             <Table2 />表
           </button>
+          <button onClick={() => insert("chart", sample)}>
+            <ChartColumn />
+            グラフ
+          </button>
           <b />
+          <button
+            title="レイヤー"
+            className={layers ? "active" : ""}
+            onClick={() => {
+              panel(true);
+              setLayers(!layers);
+            }}
+          >
+            <Layers />
+          </button>
           <button
             title="グリッドと吸着"
             className={grid ? "active" : ""}
@@ -801,10 +1002,10 @@ function App({ initial }: { initial: Deck }) {
             <div
               className="stage"
               ref={stage}
-              onPointerDown={clear}
+              onPointerDown={selectRect}
               onPointerMove={moving}
-              onPointerUp={() => (drag.current = null)}
-              onPointerCancel={() => (drag.current = null)}
+              onPointerUp={dragEnd}
+              onPointerCancel={dragEnd}
               onDragOver={(a) => a.preventDefault()}
               onDrop={(a) => {
                 a.preventDefault();
@@ -814,6 +1015,7 @@ function App({ initial }: { initial: Deck }) {
             >
               <div className="sheet" style={{ width: W * Z, height: 720 * Z }}>
                 <div
+                  ref={paper}
                   className={"paper " + (grid ? "grid" : "")}
                   style={{
                     backgroundColor: s.bg,
@@ -821,47 +1023,113 @@ function App({ initial }: { initial: Deck }) {
                     transform: "scale(" + Z + ")",
                   }}
                 >
-                  {s.items.map((t) => (
-                    <div
-                      key={t.id}
-                      className={
-                        "element " + (ids.includes(t.id) ? "selected" : "")
-                      }
-                      style={
-                        { ...style(t), "--unit": 1 / Z } as React.CSSProperties
-                      }
-                      onPointerDown={(ev) => begin(ev, t)}
-                      onDoubleClick={() => {
-                        if (t.kind === "text") edit(t.id);
-                        else panel(true);
-                      }}
-                    >
-                      {editing === t.id ? (
-                        <textarea
-                          autoFocus
-                          onFocus={(a) => a.target.select()}
-                          onPointerDown={(a) => a.stopPropagation()}
-                          onBlur={() => edit("")}
-                          value={t.value}
-                          onChange={(a) =>
-                            modify({ value: a.target.value }, t.id)
-                          }
-                        />
-                      ) : (
-                        <Visual e={t} />
-                      )}
-                      {ids.includes(t.id) &&
-                        ids.length === 1 &&
-                        ["tl", "tr", "bl", "br"].map((m) => (
-                          <div
-                            key={m}
-                            className={"handle " + m}
-                            onPointerDown={(ev) => begin(ev, t, m)}
+                  {s.items
+                    .filter((t) => !t.hidden)
+                    .map((t) => (
+                      <div
+                        key={t.id}
+                        className={
+                          "element " + (ids.includes(t.id) ? "selected" : "")
+                        }
+                        style={
+                          {
+                            ...style(t),
+                            pointerEvents: locked(t) ? "none" : undefined,
+                            "--unit": 1 / Z,
+                          } as React.CSSProperties
+                        }
+                        onPointerDown={(ev) => begin(ev, t)}
+                        onDoubleClick={() => {
+                          if (t.kind === "text") {
+                            select([t.id]);
+                            edit(t.id);
+                          } else if (["table", "chart"].includes(t.kind)) {
+                            select([t.id]);
+                            show("data");
+                          } else panel(true);
+                        }}
+                      >
+                        {editing === t.id ? (
+                          <textarea
+                            autoFocus
+                            onFocus={(a) => a.target.select()}
+                            onPointerDown={(a) => a.stopPropagation()}
+                            onBlur={() => edit("")}
+                            value={t.value}
+                            onChange={(a) =>
+                              modify({ value: a.target.value }, t.id)
+                            }
                           />
-                        ))}
-                    </div>
-                  ))}
+                        ) : (
+                          <Visual e={t} />
+                        )}
+                        {ids.includes(t.id) &&
+                          ids.length === 1 &&
+                          [
+                            "tl",
+                            "tr",
+                            "bl",
+                            "br",
+                            "t",
+                            "r",
+                            "b",
+                            "l",
+                            "rotate",
+                          ].map((m) => (
+                            <div
+                              key={m}
+                              className={"handle " + m}
+                              onPointerDown={(ev) => begin(ev, t, m)}
+                            >
+                              {m === "rotate" && <RotateCw />}
+                            </div>
+                          ))}
+                      </div>
+                    ))}
                 </div>
+                {guides.x !== undefined && (
+                  <div className="guide gx" style={{ left: guides.x * Z }} />
+                )}
+                {guides.y !== undefined && (
+                  <div className="guide gy" style={{ top: guides.y * Z }} />
+                )}
+                {marquee && (
+                  <div
+                    className="marquee"
+                    style={{
+                      left: marquee.x * Z,
+                      top: marquee.y * Z,
+                      width: marquee.w * Z,
+                      height: marquee.h * Z,
+                    }}
+                  />
+                )}
+                {box && !editing && !marquee && (
+                  <div
+                    className="floater"
+                    style={{
+                      left: clamp((box.x + box.w / 2) * Z, 110, W * Z - 110),
+                      top:
+                        box.y * Z > 80
+                          ? box.y * Z - 76
+                          : Math.min(720 * Z - 38, (box.y + box.h) * Z + 12),
+                    }}
+                  >
+                    <SelectionBar
+                      items={chosen}
+                      group={group}
+                      copy={() => paste(chosen)}
+                      remove={remove}
+                      lock={() => {
+                        modify({ locked: true });
+                        clear();
+                        panel(true);
+                        setLayers(true);
+                      }}
+                      layer={layer}
+                    />
+                  </div>
+                )}
               </div>
             </div>
             {notes && (
@@ -882,9 +1150,54 @@ function App({ initial }: { initial: Deck }) {
                   <X size={16} />
                 </button>
               </h3>
+              {layers && (
+                <LayersPanel
+                  items={s.items}
+                  ids={ids}
+                  pick={(id, shift) =>
+                    select(shift ? pick(id, true) : expand(s.items, [id]))
+                  }
+                  update={(items) => {
+                    change({ items });
+                    select(expand(items, ids));
+                  }}
+                />
+              )}
               {!e ? (
                 <>
                   <article>
+                    <label>テーマ</label>
+                    <div className="themes">
+                      {palettes.map((colors, index) => (
+                        <button
+                          key={index}
+                          title={
+                            [
+                              "ブルー",
+                              "ティール",
+                              "オレンジ",
+                              "バイオレット",
+                              "スレート",
+                              "ローズ",
+                            ][index]
+                          }
+                          className={index === (d.palette ?? 0) ? "chosen" : ""}
+                          style={{ background: colors[2], color: colors[1] }}
+                          onClick={() =>
+                            commit({
+                              ...d,
+                              palette: index,
+                              slides: d.slides.map((v) =>
+                                themed(v, colors, palettes[d.palette ?? 0]),
+                              ),
+                            })
+                          }
+                        >
+                          Aa
+                          <span style={{ background: colors[0] }} />
+                        </button>
+                      ))}
+                    </div>
                     <label>サイズ</label>
                     <select
                       value={W}
@@ -944,7 +1257,14 @@ function App({ initial }: { initial: Deck }) {
                         <button
                           title={name + " を新規追加"}
                           key={j}
-                          onClick={() => addSlide(slide(layout(j, W)))}
+                          onClick={() =>
+                            addSlide(
+                              themed(
+                                slide(layout(j, W)),
+                                palettes[d.palette ?? 0],
+                              ),
+                            )
+                          }
                         >
                           <div className={"layout l" + j}>
                             <div />
@@ -954,7 +1274,6 @@ function App({ initial }: { initial: Deck }) {
                         </button>
                       ))}
                     </div>
-                    <small>選んだレイアウトで新規追加</small>
                   </article>
                   <article>
                     <label>画面切り替え</label>
@@ -983,63 +1302,95 @@ function App({ initial }: { initial: Deck }) {
                 </>
               ) : (
                 <>
-                  {ids.length === 1 &&
-                    ["text", "table", "math"].includes(e.kind) && (
+                  <Align
+                    items={chosen}
+                    run={(i) => change({ items: arrange(s.items, ids, W, i) })}
+                  />
+                  {e &&
+                    ids.length === 1 &&
+                    ["chart", "table"].includes(e.kind) && (
                       <article>
-                        <label>
-                          {e.kind === "math"
-                            ? "LaTeX"
-                            : e.kind === "table"
-                              ? "表（カンマ区切り）"
-                              : "テキスト"}
-                        </label>
-                        <textarea
-                          key={e.id}
-                          value={e.value}
-                          onChange={(a) =>
-                            modify({ value: a.target.value }, e.id)
-                          }
-                        />
-                        {e.kind === "text" && (
-                          <select
-                            value={e.font}
-                            onChange={(a) => modify({ font: a.target.value })}
-                          >
-                            <option value="sans-serif">ゴシック</option>
-                            <option value="serif">明朝</option>
-                            <option value="monospace">等幅</option>
-                          </select>
-                        )}
-                        {num("size", "文字サイズ")}
-                        {e.kind === "text" && (
-                          <div className="row">
-                            <button
-                              className={e.bold ? "active" : ""}
-                              onClick={() => modify({ bold: !e.bold })}
-                            >
-                              <Bold />
-                            </button>
-                            {(["left", "center", "right"] as const).map(
-                              (align, i) => (
-                                <button
-                                  key={align}
-                                  className={e.align === align ? "active" : ""}
-                                  onClick={() => modify({ align })}
-                                >
-                                  {
-                                    [
-                                      <AlignLeft />,
-                                      <AlignCenter />,
-                                      <AlignRight />,
-                                    ][i]
-                                  }
-                                </button>
-                              ),
-                            )}
-                          </div>
-                        )}
+                        <SwitchType e={e} set={modify} />
+                        <button
+                          className="editData"
+                          onClick={() => show("data")}
+                        >
+                          <Table2 />
+                          データを編集
+                        </button>
+                        {e.kind === "table" && num("size", "文字サイズ")}
                       </article>
                     )}
+                  {ids.length === 1 && ["text", "math"].includes(e.kind) && (
+                    <article>
+                      <label>
+                        {e.kind === "math"
+                          ? "LaTeX"
+                          : e.kind === "table"
+                            ? "表（カンマ区切り）"
+                            : "テキスト"}
+                      </label>
+                      <textarea
+                        key={e.id}
+                        value={e.value}
+                        onChange={(a) =>
+                          modify({ value: a.target.value }, e.id)
+                        }
+                      />
+                      {e.kind === "text" && (
+                        <select
+                          value={e.font}
+                          onChange={(a) => modify({ font: a.target.value })}
+                        >
+                          <option value="sans-serif">ゴシック</option>
+                          <option value="serif">明朝</option>
+                          <option value="monospace">等幅</option>
+                        </select>
+                      )}
+                      {num("size", "文字サイズ")}
+                      {e.kind === "text" && (
+                        <div className="row">
+                          <button
+                            className={e.bold ? "active" : ""}
+                            onClick={() => modify({ bold: !e.bold })}
+                          >
+                            <Bold />
+                          </button>
+                          <button
+                            title="斜体"
+                            className={e.italic ? "active" : ""}
+                            onClick={() => modify({ italic: !e.italic })}
+                          >
+                            <Italic />
+                          </button>
+                          <button
+                            title="下線"
+                            className={e.underline ? "active" : ""}
+                            onClick={() => modify({ underline: !e.underline })}
+                          >
+                            <Underline />
+                          </button>
+                          {(["left", "center", "right"] as const).map(
+                            (align, i) => (
+                              <button
+                                key={align}
+                                className={e.align === align ? "active" : ""}
+                                onClick={() => modify({ align })}
+                              >
+                                {
+                                  [
+                                    <AlignLeft />,
+                                    <AlignCenter />,
+                                    <AlignRight />,
+                                  ][i]
+                                }
+                              </button>
+                            ),
+                          )}
+                        </div>
+                      )}
+                    </article>
+                  )}
                   <article>
                     {!["image", "wave"].includes(e.kind) && (
                       <>
@@ -1049,6 +1400,109 @@ function App({ initial }: { initial: Deck }) {
                     )}
                     {ids.length === 1 && (
                       <>
+                        <label className="row">
+                          不透明度
+                          <input
+                            type="range"
+                            min="0.05"
+                            max="1"
+                            step=".05"
+                            value={e.opacity ?? 1}
+                            onChange={(a) =>
+                              modify({ opacity: +a.target.value }, "opacity")
+                            }
+                          />
+                        </label>
+                        {e.kind === "text" && (
+                          <label className="row">
+                            行間
+                            <input
+                              type="range"
+                              min=".8"
+                              max="2.5"
+                              step=".05"
+                              value={e.lineHeight ?? 1.4}
+                              onChange={(a) =>
+                                modify(
+                                  { lineHeight: +a.target.value },
+                                  "spacing",
+                                )
+                              }
+                            />
+                          </label>
+                        )}
+                        {e.kind === "image" && (
+                          <>
+                            <div className="row">
+                              <button
+                                title="左右反転"
+                                className={e.flipX ? "active" : ""}
+                                onClick={() => modify({ flipX: !e.flipX })}
+                              >
+                                <FlipHorizontal />
+                              </button>
+                              <button
+                                title="上下反転"
+                                className={e.flipY ? "active" : ""}
+                                onClick={() => modify({ flipY: !e.flipY })}
+                              >
+                                <FlipVertical />
+                              </button>
+                              <select
+                                value={e.crop ?? "fill"}
+                                onChange={(a) =>
+                                  modify({
+                                    crop: a.target.value as Item["crop"],
+                                  })
+                                }
+                              >
+                                <option value="fill">伸縮</option>
+                                <option value="contain">全体</option>
+                                <option value="cover">切り抜き</option>
+                              </select>
+                            </div>
+                          </>
+                        )}
+                        {["rect", "image"].includes(e.kind) && (
+                          <label className="row">
+                            角丸
+                            <input
+                              type="range"
+                              max={Math.min(e.w, e.h) / 2}
+                              value={e.radius ?? 0}
+                              onChange={(a) =>
+                                modify({ radius: +a.target.value }, "radius")
+                              }
+                            />
+                          </label>
+                        )}
+                        {["rect", "image", "ellipse"].includes(e.kind) && (
+                          <>
+                            <label className="row">
+                              枠線
+                              <input
+                                type="range"
+                                max="24"
+                                value={e.stroke ?? 0}
+                                onChange={(a) =>
+                                  modify({ stroke: +a.target.value }, "stroke")
+                                }
+                              />
+                            </label>
+                            {!!e.stroke &&
+                              color(e.borderColor ?? ink, (borderColor) =>
+                                modify({ borderColor }),
+                              )}
+                            <label>
+                              <input
+                                type="checkbox"
+                                checked={!!e.shadow}
+                                onChange={() => modify({ shadow: !e.shadow })}
+                              />{" "}
+                              シャドウ
+                            </label>
+                          </>
+                        )}
                         <label>位置とサイズ</label>
                         <div className="pairs">
                           {num("x", "X")}
@@ -1196,7 +1650,25 @@ function App({ initial }: { initial: Deck }) {
           </div>
         ))}
       </div>
-      {(modal || busy) && (
+      {modal === "data" && e && (
+        <DataEditor
+          initial={e}
+          close={() => show("")}
+          apply={(item) => {
+            modify(item);
+            show("");
+          }}
+        />
+      )}
+      {modal === "gallery" && (
+        <Gallery
+          width={W}
+          close={() => show("")}
+          add={addSlide}
+          create={newDeck}
+        />
+      )}
+      {modal !== "gallery" && modal !== "data" && (modal || busy) && (
         <div className="overlay" onClick={() => show("")}>
           <section onClick={(a) => a.stopPropagation()}>
             {!busy && (
