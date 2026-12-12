@@ -26,6 +26,12 @@ export type Axis = {
   log?: boolean;
 };
 export type Item = {
+  from?: string;
+  to?: string;
+  dashed?: boolean;
+  both?: boolean;
+  labelColor?: string;
+  valign?: "top" | "middle" | "bottom";
   panX?: number;
   panY?: number;
   imageZoom?: number;

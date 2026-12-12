@@ -1,3 +1,4 @@
+import { hasText } from "./diagram";
 import { useState } from "react";
 import {
   CaseSensitive,
@@ -56,7 +57,7 @@ export function SearchDialog({
   if (q)
     deck.slides.forEach((s, page) => {
       for (const t of s.items)
-        if (!t.hidden && (t.kind === "text" || (math && t.kind === "math")))
+        if (!t.hidden && (hasText(t) || (math && t.kind === "math")))
           find(page, t.value, t);
       if (notes) find(page, s.notes);
     });

@@ -93,6 +93,20 @@ export function formulaSource(t: Item) {
     encodeURIComponent(
       JSON.stringify({
         kind,
+        ...(kind === "rect" || kind === "ellipse"
+          ? {
+              labelColor: t.labelColor,
+              valign: t.valign,
+              preset: t.preset,
+              stroke: t.stroke,
+              borderColor: t.borderColor,
+              noFill: t.noFill,
+              radius: t.radius,
+              shadow: t.shadow,
+              flipX: t.flipX,
+              flipY: t.flipY,
+            }
+          : {}),
         ...(kind === "chart"
           ? {
               xAxis: t.xAxis,
@@ -119,7 +133,7 @@ export function formulaSource(t: Item) {
 export function restoreSource(el: Item, alt: string, scale: number) {
   const info = JSON.parse(decodeURIComponent(alt.slice("Lamina:v2:".length)));
   if (
-    !["math", "text", "chart"].includes(info.kind) ||
+    !["math", "text", "chart", "ellipse", "rect"].includes(info.kind) ||
     typeof info.value !== "string"
   )
     throw Error("source");
@@ -137,6 +151,20 @@ export function restoreSource(el: Item, alt: string, scale: number) {
     opacity,
   } = info;
   Object.assign(el, {
+    ...(kind === "rect" || kind === "ellipse"
+      ? {
+          labelColor: info.labelColor,
+          valign: info.valign,
+          preset: info.preset,
+          stroke: info.stroke * scale || undefined,
+          borderColor: info.borderColor,
+          noFill: !!info.noFill,
+          radius: info.radius * scale || undefined,
+          shadow: !!info.shadow,
+          flipX: !!info.flipX,
+          flipY: !!info.flipY,
+        }
+      : {}),
     ...(kind === "chart"
       ? {
           xAxis: info.xAxis,

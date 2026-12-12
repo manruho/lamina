@@ -1,8 +1,9 @@
+import { isNode, textColor } from "./diagram";
 import { shapes } from "./shapes";
 import { TextLayer, typeset } from "./Formula";
 import { Chart, DataTable, rowsOf } from "./Data";
 
-import { memo } from "react";
+import { memo, type ReactNode } from "react";
 import { type Item, type Slide } from "./model";
 
 function wave() {
@@ -45,7 +46,41 @@ function wave() {
   );
 }
 const art = wave();
-export const Visual = memo(function Visual({ e }: { e: Item }) {
+export const Visual = memo(function Visual({
+  e,
+  children,
+}: {
+  e: Item;
+  children?: ReactNode;
+}) {
+  if (!isNode(e)) return <Body e={e} />;
+  return (
+    <>
+      <Body e={e} />
+      {(children || e.value) && (
+        <div
+          className="nodeLabel"
+          style={{
+            color: textColor(e),
+            justifyContent:
+              e.valign === "top"
+                ? "start"
+                : e.valign === "bottom"
+                  ? "end"
+                  : "center",
+          }}
+        >
+          {children ?? (
+            <div>
+              <TextLayer t={e} />
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  );
+});
+function Body({ e }: { e: Item }) {
   const { value: v, kind: k, color: c } = e;
   if (k === "math")
     return <div className="equation" dangerouslySetInnerHTML={typeset(v)} />;
@@ -121,31 +156,34 @@ export const Visual = memo(function Visual({ e }: { e: Item }) {
         />
       </svg>
     );
-  if (k === "arrow" || k === "line")
+  if (k === "arrow" || k === "line") {
+    const weight = e.stroke ?? 4,
+      tip =
+        k === "arrow"
+          ? Math.min(Math.max(13, weight * 4), e.w / (e.both ? 2 : 1))
+          : 0,
+      y = e.h / 2;
     return (
-      <div
-        style={{
-          background: c,
-          height: e.stroke ?? 4,
-          position: "absolute",
-          top: "50%",
-          translate: "0 -50%",
-          width: "100%",
-        }}
+      <svg
+        width={e.w}
+        height={e.h}
+        style={{ overflow: "visible", display: "block" }}
+        fill={c}
       >
-        {k === "arrow" && (
-          <span
-            style={{
-              position: "absolute",
-              right: -1,
-              top: (e.stroke ?? 4) / 2 - 11,
-              borderLeft: "22px solid",
-              borderBlock: "11px solid transparent",
-            }}
-          />
-        )}
-      </div>
+        <line
+          x1={e.both ? tip * 0.8 : 0}
+          y1={y}
+          x2={e.w - tip * 0.8}
+          y2={y}
+          stroke={c}
+          strokeWidth={weight}
+          strokeDasharray={e.dashed ? weight * 3 + " " + weight * 2 : undefined}
+        />
+        {tip > 0 && <path d={`M${e.w} ${y}l${-tip} ${tip / 2}v${-tip}Z`} />}
+        {tip > 0 && e.both && <path d={`M0 ${y}l${tip} ${tip / 2}v${-tip}Z`} />}
+      </svg>
     );
+  }
   if (k === "chart") return <Chart e={e} />;
   if (k === "table") return <DataTable rows={rowsOf(v)} />;
   return (
@@ -159,7 +197,7 @@ export const Visual = memo(function Visual({ e }: { e: Item }) {
       }}
     />
   );
-});
+}
 export function style(e: Item) {
   return {
     left: e.x,

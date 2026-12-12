@@ -1,9 +1,10 @@
+import { textColor, hasText, isNode } from "./diagram";
 import type { Item, Run } from "./model";
 type Marks = Omit<Run, "start" | "end">;
 export function base(t: Item): Marks {
   return {
     size: t.size,
-    color: t.color,
+    color: textColor(t),
     bold: t.bold,
     italic: !!t.italic,
     underline: !!t.underline,
@@ -64,7 +65,7 @@ export function format(
 }
 export function patchItem(t: Item, a: Partial<Item>): Item {
   const next = { ...t, ...a };
-  if (!t.runs || t.kind !== "text" || "runs" in a) return next;
+  if (!t.runs || !hasText(t) || "runs" in a) return next;
   if (t.value !== next.value) {
     const before = t.value,
       after = next.value,
@@ -97,7 +98,9 @@ export function patchItem(t: Item, a: Partial<Item>): Item {
   } else {
     const marks: Partial<Marks> = {};
     for (const key of ["color", "size", "bold", "italic", "underline"] as const)
-      if (key in a) Object.assign(marks, { [key]: a[key] });
+      if (key === "color" && isNode(t)) {
+        if ("labelColor" in a) marks.color = textColor(next);
+      } else if (key in a) Object.assign(marks, { [key]: a[key] });
     next.runs = normalize(
       next,
       t.runs.map((r) => ({ ...r, ...marks })),

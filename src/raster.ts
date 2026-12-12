@@ -40,7 +40,11 @@ export async function raster(node: HTMLElement, ratio = 2, element = false) {
   const layer = node.cloneNode(true) as HTMLElement;
   if (element)
     Object.assign(layer.style, { top: "0", left: "0", transform: "none" });
-  if (element && node.querySelector(".equation,table,.mathInText")) {
+  if (
+    element &&
+    !node.querySelector(".nodeLabel") &&
+    node.querySelector(".equation,table,.mathInText")
+  ) {
     // Measure overflow before clipping. Equal padding keeps the rotation pivot.
     const staging = document.createElement("div");
     Object.assign(staging.style, {

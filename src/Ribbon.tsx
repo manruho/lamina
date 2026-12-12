@@ -1,3 +1,11 @@
+import { hasText, isNode, textColor } from "./diagram";
+import {
+  AlignVerticalJustifyStart,
+  AlignVerticalJustifyCenter,
+  AlignVerticalJustifyEnd,
+  ArrowLeftRight,
+  ArrowRight,
+} from "lucide-react";
 import { SwitchType } from "./Data";
 import { type ReactNode, useState } from "react";
 import { type Command } from "./Commands";
@@ -259,10 +267,12 @@ export function Ribbon({
           ))}
           <i />
           <Color
-            value={f.color}
+            value={isNode(f) ? (f.labelColor ?? textColor(f)) : f.color}
             title="文字色"
             icon={Baseline}
-            apply={(color) => change({ color })}
+            apply={(color) =>
+              change(isNode(f) ? { labelColor: color } : { color })
+            }
           />
           <button
             title="書式をクリア"
@@ -273,7 +283,9 @@ export function Ribbon({
                 bold: false,
                 italic: false,
                 underline: false,
-                color: "#102142",
+                ...(isNode(f)
+                  ? { labelColor: undefined }
+                  : { color: "#102142" }),
                 lineHeight: 1.4,
                 runs: undefined,
               })
@@ -300,7 +312,7 @@ export function Ribbon({
             <button
               key={k}
               title={title}
-              disabled={!t || t.kind !== "text"}
+              disabled={!t || !hasText(t)}
               onClick={() => list(k)}
             >
               <Icon />
@@ -362,10 +374,95 @@ export function Ribbon({
       </div>
     </Group>
   );
+  const labelControls =
+    t && isNode(t) && !multiple ? (
+      <Group name="図形内の文字">
+        {large("label")}
+        <div className="rStack">
+          <div className="rLineRow">
+            {(
+              [
+                ["top", "上揃え", AlignVerticalJustifyStart],
+                ["middle", "上下中央揃え", AlignVerticalJustifyCenter],
+                ["bottom", "下揃え", AlignVerticalJustifyEnd],
+              ] as const
+            ).map(([valign, title, Icon]) => (
+              <button
+                key={valign}
+                className={(t.valign ?? "middle") === valign ? "active" : ""}
+                title={title}
+                onClick={() => change({ valign })}
+              >
+                <Icon />
+              </button>
+            ))}
+          </div>
+          <div className="rLineRow">{buttons("front back lock")}</div>
+        </div>
+      </Group>
+    ) : null;
   const shapeStyle = multiple ? (
     <Group name="サイズ">
+      {!c.connect.disabled && large("connect")}
       {pair("width height")}
       {pair("equal rotate")}
+    </Group>
+  ) : t && (t.kind === "line" || t.kind === "arrow") ? (
+    <Group name="線と矢印">
+      <div className="rStack">
+        <div className="rLineRow">
+          {(
+            [
+              ["線のみ", Minus],
+              ["片方向", ArrowRight],
+              ["双方向", ArrowLeftRight],
+            ] as const
+          ).map(([title, Icon], i) => (
+            <button
+              key={title}
+              title={title}
+              className={
+                (t.kind === "line" ? 0 : t.both ? 2 : 1) === i ? "active" : ""
+              }
+              onClick={() =>
+                change({ kind: i ? "arrow" : "line", both: i === 2 })
+              }
+            >
+              <Icon />
+            </button>
+          ))}
+          <Color
+            value={t.color}
+            title="線の色"
+            icon={PenLine}
+            apply={(color) => change({ color })}
+          />
+        </div>
+        <div className="rLineRow">
+          <select
+            aria-label="線種"
+            value={t.dashed ? "dash" : "solid"}
+            onChange={(ev) => change({ dashed: ev.target.value === "dash" })}
+          >
+            <option value="solid">実線</option>
+            <option value="dash">破線</option>
+          </select>
+          <select
+            aria-label="線幅"
+            value={t.stroke ?? 4}
+            onChange={(ev) => change({ stroke: +ev.target.value })}
+          >
+            {[...new Set([1, 2, 3, 4, 6, 8, 12, 16, t.stroke ?? 4])].map(
+              (v) => (
+                <option value={v} key={v}>
+                  {+v.toFixed(1)} px
+                </option>
+              ),
+            )}
+          </select>
+        </div>
+      </div>
+      {pair("reverse detach")}
     </Group>
   ) : t?.kind === "image" ? (
     <Group name="画像">
@@ -519,11 +616,21 @@ export function Ribbon({
               <>
                 {" "}
                 {shapeStyle}
-                {arrange}
-                <Group name="オブジェクト">
-                  {pair("front back")}
-                  {pair("group lock")}
-                </Group>
+                {labelControls}
+                {labelControls ? (
+                  <>
+                    {font}
+                    {paragraph}
+                  </>
+                ) : (
+                  <>
+                    {arrange}
+                    <Group name="オブジェクト">
+                      {pair("front back")}
+                      {pair("group lock")}
+                    </Group>
+                  </>
+                )}
               </>
             ) : (
               <>
@@ -537,6 +644,10 @@ export function Ribbon({
         ) : active === "挿入" ? (
           <>
             <Group name="ページ">{large("newSlide templates")}</Group>
+            <Group name="ダイアグラム">
+              {pair("process tree")}
+              {pair("cycle decision")}
+            </Group>
             <Group name="表">
               <TablePicker insert={insert} />
               {large("table chart")}
@@ -672,6 +783,48 @@ export function Ribbon({
         ) : (
           <>
             {graphic ? shapeStyle : font}
+            {labelControls && (
+              <Group name="図形の変更">
+                <div className="shapeStrip">
+                  <button
+                    title="四角形に変更"
+                    onClick={() => change({ kind: "rect", preset: undefined })}
+                  >
+                    <svg viewBox="0 0 100 100">
+                      <polygon points="0,0 100,0 100,100 0,100" />
+                    </svg>
+                  </button>
+                  <button
+                    title="楕円に変更"
+                    onClick={() =>
+                      change({ kind: "ellipse", preset: undefined })
+                    }
+                  >
+                    <svg viewBox="0 0 100 100">
+                      <ellipse
+                        cx="50"
+                        cy="50"
+                        rx="49"
+                        ry="44"
+                        fill="currentColor"
+                      />
+                    </svg>
+                  </button>
+                  {(Object.keys(shapes) as Preset[]).map((k) => (
+                    <button
+                      key={k}
+                      title={shapes[k][0] + "に変更"}
+                      onClick={() => change({ kind: "rect", preset: k })}
+                    >
+                      <svg viewBox="0 0 100 100">
+                        <polygon points={shapes[k][1]} />
+                      </svg>
+                    </button>
+                  ))}
+                </div>
+              </Group>
+            )}
+            {labelControls}
             {graphic ? null : paragraph}
             <Group name="順序">
               {pair("front back")}

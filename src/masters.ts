@@ -1,9 +1,10 @@
+import { hasText, route } from "./diagram";
 import { type Deck, type Item, type Slide, uid } from "./model";
 import { patchItem } from "./runs";
 import { cloneSet } from "./geometry";
 
 export function field(t: Item, d: Deck, i: number) {
-  if (t.kind !== "text" || !t.value.includes("{{")) return t;
+  if (!hasText(t) || !t.value.includes("{{")) return t;
   let out = t;
   for (const m of [...t.value.matchAll(/{{(page|pages|title)}}/g)].reverse()) {
     const text =
@@ -48,13 +49,15 @@ export function subset(d: Deck, slides: Slide[]) {
 export function resizePage(v: Slide, r: number) {
   return {
     ...v,
-    items: v.items.map((t) => ({
-      ...t,
-      w: t.w * r,
-      x: t.x * r,
-      size: t.size * r,
-      runs: t.runs?.map((run) => ({ ...run, size: run.size * r })),
-    })),
+    items: route(
+      v.items.map((t) => ({
+        ...t,
+        w: t.w * r,
+        x: t.x * r,
+        size: t.size * r,
+        runs: t.runs?.map((run) => ({ ...run, size: run.size * r })),
+      })),
+    ),
   };
 }
 export function insertPages(d: Deck, n: number, data: Deck): Deck {
@@ -88,11 +91,17 @@ export function insertPages(d: Deck, n: number, data: Deck): Deck {
     const candidate = { ...scale(m), origin: m.id };
     const signature = (v: Slide) => {
       const groups = new Map<string, number>();
+      const index = new Map(v.items.map((t, i) => [t.id, i]));
       return JSON.stringify([
         v.name,
         v.items.map(({ id, group, ...item }) => {
           if (group && !groups.has(group)) groups.set(group, groups.size);
-          return { ...item, group: group ? groups.get(group) : undefined };
+          return {
+            ...item,
+            from: item.from && index.get(item.from),
+            to: item.to && index.get(item.to),
+            group: group ? groups.get(group) : undefined,
+          };
         }),
       ]);
     };
