@@ -9,7 +9,8 @@ export function pack(d: Deck) {
   return new Blob([new Uint8Array(bytes)], { type: "application/zip" });
 }
 export function valid(d: Deck) {
-  const color = (s: string) => /^#[0-9a-f]{6}$/i.test(s);
+  const color = (s: string) =>
+    typeof s === "string" && /^#[0-9a-f]{6}$/i.test(s);
   function check(e: Item) {
     return (
       typeof e.id === "string" &&
@@ -229,11 +230,11 @@ export async function editablePptx(d: Deck) {
           series.unshift({
             name: header[0],
             labels,
-            values: labels.map(Number),
+            values: labels.map((x) => (x?.trim() ? Number(x) : NaN)),
           });
         if (
           rows.length &&
-          series.length &&
+          series.length > (kind === "scatter" ? 1 : 0) &&
           series.every((data) => data.values.every(Number.isFinite))
         ) {
           p.addChart(ppt.ChartType[kind], series, {
@@ -249,16 +250,60 @@ export async function editablePptx(d: Deck) {
         }
       }
       const node = nodes[i].children[j] as HTMLElement;
-      const data = (await raster(node, 2, true)).toDataURL();
+      const canvas = await raster(node, 2, true);
+      const data = canvas.toDataURL();
+      const w = canvas.width / 192,
+        h = canvas.height / 192;
       p.addImage({
-        ...pos,
+        x: pos.x + (pos.w - w) / 2,
+        y: pos.y + (pos.h - h) / 2,
+        w,
+        h,
         data,
         rotate,
         altText: t.kind === "math" ? t.value : t.kind,
       });
     }
   }
-  await ppt.writeFile({ fileName: d.title + ".pptx" });
+  // PptxGenJS assigns IDs to tables independently from other objects and
+  // applies the wrong unit conversion to negative table coordinates.
+  const archive = unzipSync(
+    new Uint8Array(
+      (await ppt.write({ outputType: "arraybuffer" })) as ArrayBuffer,
+    ),
+  );
+  for (const [i, s] of d.slides.entries()) {
+    const path = "ppt/slides/slide" + (i + 1) + ".xml";
+    const xml = new DOMParser().parseFromString(
+      strFromU8(archive[path]),
+      "application/xml",
+    );
+    if (xml.querySelector("parsererror")) throw Error("PPTX XML");
+    const ids = Array.from(xml.getElementsByTagNameNS("*", "cNvPr"));
+    ids.forEach((el, j) => el.setAttribute("id", String(j + 1)));
+    const tables = s.items.filter(
+      (t) => !t.hidden && t.kind === "table" && t.angle % 360 === 0,
+    );
+    Array.from(xml.getElementsByTagNameNS("*", "tbl")).forEach((el, j) => {
+      const off =
+        el.parentElement?.parentElement?.parentElement?.getElementsByTagNameNS(
+          "*",
+          "off",
+        )[0];
+      const table = tables[j];
+      if (off && table) {
+        off.setAttribute("x", String(Math.round(table.x * 9525)));
+        off.setAttribute("y", String(Math.round(table.y * 9525)));
+      }
+    });
+    archive[path] = strToU8(new XMLSerializer().serializeToString(xml));
+  }
+  download(
+    new Blob([new Uint8Array(zipSync(archive, { level: 1 }))], {
+      type: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    }),
+    d.title + ".pptx",
+  );
 }
 
 export async function exportImage(d: Deck, n: number) {

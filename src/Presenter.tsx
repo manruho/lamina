@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import {
+  Maximize,
   MousePointer2,
   PenLine,
   ChevronLeft,
@@ -156,6 +157,11 @@ export function Presenter({
   useEffect(() => {
     function key(ev: KeyboardEvent) {
       const k = ev.key.toLowerCase();
+      if (
+        (k === " " || k === "enter") &&
+        (ev.target as Element)?.closest?.("button")
+      )
+        return;
       if (k === "escape") overview ? grid(false) : stop();
       else if (
         ["arrowright", "arrowdown", "pagedown", " ", "enter"].includes(k)
@@ -192,7 +198,7 @@ export function Presenter({
     const pair = Math.round(x) + " " + Math.round(y);
     draw((prev) => {
       const paths = [...(prev[s.id] ?? [])];
-      if (start) paths.push("M" + pair);
+      if (start) paths.push("M" + pair + " L" + pair);
       else if (paths.length) paths[paths.length - 1] += " L" + pair;
       return { ...prev, [s.id]: paths };
     });
@@ -277,6 +283,14 @@ export function Presenter({
         )}
         {black && <div className="blackout" />}
         <div className="controls" onClick={(ev) => ev.stopPropagation()}>
+          <button
+            title="全画面"
+            onClick={() =>
+              document.documentElement.requestFullscreen?.().catch(() => {})
+            }
+          >
+            <Maximize />
+          </button>
           {(["pointer", "pen", "laser"] as Tool[]).map((mode, i) => (
             <button
               key={mode}

@@ -32,7 +32,7 @@ async function css() {
   return styles.join("\n");
 }
 export async function raster(node: HTMLElement, ratio = 2, element = false) {
-  const w = node.offsetWidth,
+  let w = node.offsetWidth,
     h = node.offsetHeight;
   const root = document.createElement("div");
   const style = document.createElement("style");
@@ -40,6 +40,33 @@ export async function raster(node: HTMLElement, ratio = 2, element = false) {
   const layer = node.cloneNode(true) as HTMLElement;
   if (element)
     Object.assign(layer.style, { top: "0", left: "0", transform: "none" });
+  if (element && node.querySelector(".equation,table")) {
+    // Measure overflow before clipping. Equal padding keeps the rotation pivot.
+    const staging = document.createElement("div");
+    Object.assign(staging.style, {
+      position: "fixed",
+      left: "-50000px",
+      top: "0",
+      visibility: "hidden",
+    });
+    staging.append(layer);
+    document.body.append(staging);
+    const rect = layer.getBoundingClientRect();
+    let dx = 0,
+      dy = 0;
+    for (const el of layer.querySelectorAll("*")) {
+      const r = el.getBoundingClientRect();
+      if (!r.width && !r.height) continue;
+      dx = Math.max(dx, rect.left - r.left, r.right - rect.right);
+      dy = Math.max(dy, rect.top - r.top, r.bottom - rect.bottom);
+    }
+    staging.remove();
+    const left = Math.ceil(dx) + 2,
+      top = Math.ceil(dy) + 2;
+    w += 2 * left;
+    h += 2 * top;
+    Object.assign(layer.style, { left: left + "px", top: top + "px" });
+  }
   root.append(style, layer);
   const xml = new XMLSerializer().serializeToString(root);
   const svg =
