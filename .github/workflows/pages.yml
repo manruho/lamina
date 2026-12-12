@@ -30,6 +30,7 @@ jobs:
           node test-import.mjs
           node test-vault.mjs
           node test-edit.mjs
+          node test-sorter.mjs
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:

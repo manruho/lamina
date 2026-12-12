@@ -1,5 +1,6 @@
 import { SearchDialog } from "./Search";
-import { Search } from "lucide-react";
+import { Sorter } from "./Sorter";
+import { Search, LayoutGrid } from "lucide-react";
 import Papa from "papaparse";
 import { FormulaEditor } from "./Formula";
 import { ImportDialog } from "./ImportDialog";
@@ -1957,9 +1958,17 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
           )}
         </div>
         <footer>
-          <span>
-            スライド {n + 1} / {d.slides.length}
-          </span>
+          <button
+            title="スライド一覧"
+            onClick={() => {
+              clear();
+              show("sorter");
+            }}
+          >
+            <LayoutGrid size={16} />
+            <span className="pageLabel">スライド</span> {n + 1} /{" "}
+            {d.slides.length}
+          </button>
           <i />
           <button
             className={notes ? "active" : ""}
@@ -2019,6 +2028,19 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
           }}
         />
       )}
+      {modal === "sorter" && (
+        <Sorter
+          deck={d}
+          page={n}
+          change={(slides, i) => commit({ ...d, slides }, i)}
+          close={(i) => {
+            move(i);
+            show("");
+          }}
+          undo={past.current.length ? () => history() : undefined}
+          redo={future.current.length ? () => history(false) : undefined}
+        />
+      )}
       {modal === "gallery" && (
         <Gallery
           width={W}
@@ -2066,6 +2088,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         modal !== "library" &&
         modal !== "versions" &&
         modal !== "import" &&
+        modal !== "sorter" &&
         modal !== "gallery" &&
         modal !== "data" &&
         (modal || busy) && (
