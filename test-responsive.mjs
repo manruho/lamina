@@ -1,0 +1,34 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+const b = await chromium.launch();
+for (const width of [320, 390, 768, 1024, 1366]) {
+  const p = await b.newPage({ viewport: { width, height: 820 } });
+  await p.goto(process.argv[2] || "http://localhost:4173");
+  await p.waitForSelector(".stage");
+  await p.waitForTimeout(300);
+  const metrics = await p.evaluate(() =>
+    Array.from(
+      document.querySelectorAll(
+        "main,header,nav,footer,.workspace,.props,.stage",
+      ),
+    ).map((e) => [e.tagName, e.scrollWidth, e.clientWidth]),
+  );
+  assert.ok(
+    metrics.every(([, s, c]) => s <= c + 2),
+    "workspace fits the screen",
+  );
+  console.log(
+    width,
+    metrics.filter(([, s, c]) => s > c + 2),
+  );
+  if (width === 390) await p.screenshot({ path: "/tmp/mobile-lamina.png" });
+  await p.getByRole("button", { name: "数式", exact: true }).click();
+  await p.locator(".props textarea").fill("x^2");
+  await p.evaluate(() => document.fonts.ready.then(() => true));
+  await p.locator(".sheet .katex").waitFor();
+  if (width === 390) await p.screenshot({ path: "/tmp/mobile-formula.png" });
+  const bounds = await p.locator(".sheet").boundingBox();
+  assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width);
+  await p.close();
+}
+await b.close();

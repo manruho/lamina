@@ -305,22 +305,29 @@ function App({ initial }: { initial: Deck }) {
     const obstacles = s.items.filter(
       (t) => !t.hidden && t.w * t.h < W * 720 * 0.85,
     );
-    const visible = (x: number, y: number) =>
-      obstacles.every(
-        (t) =>
-          x + w + 12 < t.x ||
-          x > t.x + t.w + 12 ||
-          y + h + 12 < t.y ||
-          y > t.y + t.h + 12,
-      );
-    if (!visible(obj.x, obj.y)) {
+    const cost = (x: number, y: number) =>
+      obstacles.reduce((total, t) => {
+        const overlapX = Math.max(
+          0,
+          Math.min(x + w + 10, t.x + t.w) - Math.max(x - 10, t.x),
+        );
+        const overlapY = Math.max(
+          0,
+          Math.min(y + h + 10, t.y + t.h) - Math.max(y - 10, t.y),
+        );
+        return total + overlapX * overlapY;
+      }, 0);
+    let score = cost(obj.x, obj.y);
+    if (score > 0) {
       search: for (let y = 60; y < 720 - h - 20; y += 20)
         for (let x = 70; x < W - w - 20; x += 20) {
-          if (visible(x, y)) {
+          const next = cost(x, y);
+          if (next < score) {
             obj.x = x;
             obj.y = y;
-            break search;
+            score = next;
           }
+          if (score === 0) break search;
         }
     }
     add(obj);
