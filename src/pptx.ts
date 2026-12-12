@@ -1,3 +1,4 @@
+import { validAxis } from "./axes";
 import { restoreSource } from "./drawingText";
 import Papa from "papaparse";
 import { strFromU8, unzipSync } from "fflate";
@@ -196,6 +197,40 @@ function readChart(node: NodeRef, t: Item, notice: Notice) {
   const total = 1 + series.reduce((max, s) => Math.max(max, ...s.y.keys()), -1);
   if (!total) return false;
   t.chartType = kinds[chart.localName as keyof typeof kinds];
+  const axes = children(first(node, "plotArea")).filter((v) =>
+    ["valAx", "catAx", "dateAx"].includes(v.localName),
+  );
+  function readAxis(positions: string[]) {
+    const a = axes.find((v) =>
+      positions.includes(attr(child(v, "axPos"), "val")),
+    );
+    if (!a) return;
+    const range = child(a, "scaling");
+    const title = all(child(a, "title"), "t")
+      .map((v) => v.textContent)
+      .join("");
+    const limit = (key: string) =>
+      child(range, key) ? num(child(range, key), "val") : undefined;
+    const axis = {
+      title: title || undefined,
+      min: limit("min"),
+      max: limit("max"),
+      log: !!child(range, "logBase"),
+    };
+    if (!validAxis(axis)) {
+      notice("グラフの軸範囲");
+      return;
+    }
+    if (
+      axis.title ||
+      axis.log ||
+      axis.min !== undefined ||
+      axis.max !== undefined
+    )
+      return axis;
+  }
+  t.xAxis = readAxis(["b", "t"]);
+  t.yAxis = readAxis(["l", "r"]);
   const data = [["", ...series.map((s) => s.name)]];
   if (t.chartType === "scatter") {
     const indices = new Map<string, string[]>();
@@ -546,11 +581,18 @@ export async function readPptx(file: File): Promise<ImportResult> {
           if (alt.startsWith("Lamina:v2:")) {
             try {
               restoreSource(t, alt, scale * 9525);
+              if (t.kind === "chart") {
+                const rows = Papa.parse<string[]>(t.value, {
+                  delimiter: ",",
+                }).data;
+                if (rows.length > 1000 || rows.some((r) => r.length > 50))
+                  throw Error("chart size");
+              }
             } catch {
               t.kind = "image";
               t.value = src;
               assetSize += src.length;
-              notice("数式ソース");
+              notice("埋め込みデータ");
             }
           } else if (inline) {
             t.kind = "text";

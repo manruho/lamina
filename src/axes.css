@@ -1,0 +1,48 @@
+.axisEditor {
+  display: grid;
+  gap: 7px;
+  padding: 12px;
+  background: #f5f7fb;
+  border-radius: 9px;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.axisLine {
+  display: grid;
+  grid-template-columns: 3em minmax(65px, 1.5fr) 1fr 1fr 5em;
+  align-items: center;
+  gap: 8px;
+}
+.axisLine > input {
+  min-width: 0;
+  padding: 6px 9px;
+  background: white;
+  border: 1px solid var(--edge);
+  border-radius: 5px;
+}
+.axisLine input[aria-invalid="true"] {
+  border-color: #d54b3a;
+}
+.axisEditor label,
+.axisExtras {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.axisExtras {
+  flex-wrap: wrap;
+}
+.axisEditor [role="alert"] {
+  color: #b02e23;
+}
+@media (max-width: 580px) {
+  .axisLine {
+    grid-template-columns: 1fr 1fr 4em;
+  }
+  .axisLine input:first-of-type {
+    grid-column: 2/4;
+  }
+  .axisEditor {
+    padding: 7px;
+  }
+}

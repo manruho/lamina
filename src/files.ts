@@ -1,3 +1,4 @@
+import { validAxis } from "./axes";
 import { composed } from "./masters";
 import { containsMath } from "./Formula";
 import { isPreset } from "./shapes";
@@ -41,6 +42,9 @@ export function valid(d: Deck) {
       (e.borderColor === undefined || color(e.borderColor)) &&
       (e.group === undefined || typeof e.group === "string") &&
       ["left", "center", "right"].includes(e.align) &&
+      validAxis(e.xAxis) &&
+      validAxis(e.yAxis) &&
+      (e.regression === undefined || typeof e.regression === "boolean") &&
       (e.chartType === undefined ||
         ["bar", "line", "area", "scatter", "pie"].includes(e.chartType)) &&
       [e.stroke, e.lineHeight, e.opacity, e.radius].every(
@@ -286,12 +290,30 @@ export async function editablePptx(deck: Deck) {
             values: labels.map((x) => (x?.trim() ? Number(x) : NaN)),
           });
         if (
+          !(kind === "scatter" && (t.regression || t.xAxis?.log)) &&
+          !(kind !== "pie" && t.yAxis?.log) &&
           rows.length &&
           series.length > (kind === "scatter" ? 1 : 0) &&
           series.every((data) => data.values.every(Number.isFinite))
         ) {
           p.addChart(ppt.ChartType[kind], series, {
             ...pos,
+            ...(kind === "pie"
+              ? {}
+              : {
+                  catAxisTitle: t.xAxis?.title,
+                  showCatAxisTitle: !!t.xAxis?.title,
+                  valAxisTitle: t.yAxis?.title,
+                  showValAxisTitle: !!t.yAxis?.title,
+                  valAxisMinVal: t.yAxis?.min,
+                  valAxisMaxVal: t.yAxis?.max,
+                  ...(kind === "scatter"
+                    ? {
+                        catAxisMinVal: t.xAxis?.min,
+                        catAxisMaxVal: t.xAxis?.max,
+                      }
+                    : {}),
+                }),
             barDir: "col",
             barGrouping: "clustered",
             chartColors: seriesColors(t.color).map((c) => c.slice(1)),
@@ -317,7 +339,9 @@ export async function editablePptx(deck: Deck) {
         data,
         rotate,
         altText:
-          t.kind === "math" || t.kind === "text" ? formulaSource(t) : t.kind,
+          t.kind === "chart" || t.kind === "math" || t.kind === "text"
+            ? formulaSource(t)
+            : t.kind,
       });
     }
   }
