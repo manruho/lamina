@@ -1,3 +1,5 @@
+import { AxisEditor } from "./AxisEditor";
+import { scale, linearFit, validAxis } from "./axes";
 import { useRef, useState } from "react";
 import {
   ChartColumn,
@@ -60,19 +62,27 @@ export function Chart({ e }: { e: Item }) {
     );
   const points = values.flat().filter(Number.isFinite);
   if (!points.length || !rows.length) return <div>—</div>;
-  const lo = points.reduce((m, v) => Math.min(v, m), 0),
-    hi = points.reduce((m, v) => Math.max(v, m), 0);
-  const y = (v: number) => 315 - ((v - lo) * 270) / (hi - lo || 1);
+  const scatter = kind === "scatter",
+    logX = scatter && e.xAxis?.log,
+    logY = e.yAxis?.log;
+  if (kind !== "pie" && (!validAxis(e.yAxis) || !validAxis(e.xAxis)))
+    return <div>—</div>;
+  const ys = scale(points, e.yAxis, true, kind === "bar" || kind === "area");
+  const y = (v: number) => 315 - ys.at(v) * 270;
+  const base = logY ? 315 : Math.max(45, Math.min(315, y(0)));
   const step = 520 / rows.length;
   const xs = rows.map((row) => Number(row[0]));
-  const minX = xs.reduce((a, b) => Math.min(a, b), Infinity),
-    maxX = xs.reduce((a, b) => Math.max(a, b), -Infinity);
+  const horizontal = scale(xs, e.xAxis);
   const x = (i: number) =>
-    kind === "scatter"
-      ? maxX === minX
-        ? 320
-        : 60 + (520 * (xs[i] - minX)) / (maxX - minX)
-      : 60 + step * (i + 0.5);
+    scatter ? 60 + 520 * horizontal.at(xs[i]) : 60 + step * (i + 0.5);
+  const fits =
+    scatter && e.regression && !logX && !logY
+      ? values.map((v) => linearFit(xs, v))
+      : [];
+  const logOnly =
+    (logX && !xs.some((v) => v > 0)) || (logY && !points.some((v) => v > 0));
+  if (kind !== "pie" && logOnly) return <div>正の値がありません</div>;
+  const extra = e.yAxis?.title ? 50 : 20;
   const pie = values[0].map((v) => (Number.isFinite(v) && v > 0 ? v : 0));
   const total = pie.reduce((a, b) => a + b, 0);
   let start = 0;
@@ -80,7 +90,11 @@ export function Chart({ e }: { e: Item }) {
   return (
     <svg
       className="chart"
-      viewBox="0 0 600 380"
+      viewBox={
+        kind === "pie"
+          ? "0 0 600 380"
+          : [-extra, 0, 630 + extra, 380 + fits.length * 23].join(" ")
+      }
       width="100%"
       height="100%"
       fontSize={15}
@@ -134,41 +148,56 @@ export function Chart({ e }: { e: Item }) {
                 strokeDasharray="4 4"
               />
               <text x="50" y={50 + 54 * i} textAnchor="end">
-                {fmt(hi - ((hi - lo) * i) / 5)}
+                {fmt(ys.value(1 - i / 5))}
               </text>
             </g>
           ))}
-          <path d={"M60 " + y(0) + "h520"} stroke="#98a7be" />
-          {kind === "scatter" && maxX === minX ? (
-            <text x="320" y="343" textAnchor="middle">
-              {fmt(minX)}
+          <path d={"M60 " + base + "h520"} stroke="#98a7be" />
+          {e.xAxis?.title && (
+            <text
+              textAnchor="middle"
+              x="320"
+              y="370"
+              fontSize={17}
+              fontWeight="bold"
+            >
+              {e.xAxis.title}
             </text>
-          ) : kind === "scatter" && maxX > minX ? (
-            Array.from({ length: 6 }, (_, i) => (
-              <text key={i} textAnchor="middle" x={60 + 104 * i} y="343">
-                {fmt(minX + (i * (maxX - minX)) / 5)}
-              </text>
-            ))
-          ) : (
-            rows.map(
-              (row, i) =>
-                i % Math.ceil(rows.length / 9) === 0 && (
-                  <text key={i} textAnchor="middle" x={x(i)} y="343">
-                    {row[0]}
-                  </text>
-                ),
-            )
           )}
+          {e.yAxis?.title && (
+            <text
+              textAnchor="middle"
+              transform="translate(-28 180) rotate(-90)"
+              fontSize={17}
+              fontWeight="bold"
+            >
+              {e.yAxis.title}
+            </text>
+          )}
+          {scatter
+            ? Array.from({ length: 6 }, (_, i) => (
+                <text key={i} textAnchor="middle" x={60 + 104 * i} y="343">
+                  {fmt(horizontal.value(i / 5))}
+                </text>
+              ))
+            : rows.map(
+                (row, i) =>
+                  i % Math.ceil(rows.length / 9) === 0 && (
+                    <text key={i} textAnchor="middle" x={x(i)} y="343">
+                      {row[0]}
+                    </text>
+                  ),
+              )}
           {values.map((data, j) => {
             const c = palette[j % palette.length],
               width = (step * 0.75) / values.length;
+            const fit = fits[j];
+            const finite = (v: number, i: number) =>
+              Number.isFinite(x(i)) && Number.isFinite(y(v));
             const path = data
               .map((v, i) =>
-                Number.isFinite(v)
-                  ? (Number.isFinite(data[i - 1]) ? "L" : "M") +
-                    x(i) +
-                    " " +
-                    y(v)
+                finite(v, i)
+                  ? (finite(data[i - 1], i - 1) ? "L" : "M") + x(i) + " " + y(v)
                   : "",
               )
               .join(" ");
@@ -185,58 +214,96 @@ export function Chart({ e }: { e: Item }) {
                 <text x={93 + j * 145} y="20">
                   {header[j + 1]}
                 </text>
-                {kind === "area" && data.every(Number.isFinite) && (
-                  <path
-                    d={
-                      path +
-                      " L" +
-                      x(rows.length - 1) +
-                      " " +
-                      y(0) +
-                      " L" +
-                      x(0) +
-                      " " +
-                      y(0) +
-                      "Z"
-                    }
-                    fill={c}
-                    opacity=".18"
-                  />
+                {fits.length > 0 && !fit && (
+                  <text fill={c} x="60" y={395 + j * 23}>
+                    {header[j + 1]}　近似不可
+                  </text>
                 )}
-                {(kind === "line" || kind === "area") && (
-                  <path
-                    d={path}
-                    fill="none"
-                    stroke={c}
-                    strokeWidth="3.5"
-                    strokeLinejoin="round"
-                  />
+                {fit && (
+                  <text fill={c} x="60" y={395 + j * 23}>
+                    {header[j + 1]}　y = {fmt(fit.m)}x {fit.b < 0 ? "−" : "+"}{" "}
+                    {fmt(Math.abs(fit.b))}　R² ={" "}
+                    {fit.r2 === undefined ? "—" : fmt(fit.r2)}
+                  </text>
                 )}
-                {data.map((v, i) =>
-                  !Number.isFinite(v) ? null : kind === "bar" ? (
-                    <rect
-                      key={i}
-                      x={x(i) - step * 0.375 + j * width}
-                      width={width * 0.9}
-                      y={Math.min(y(0), y(v))}
-                      height={Math.abs(y(0) - y(v))}
-                      rx="2"
-                      fill={c}
+                <svg
+                  x={scatter ? 54 : 60}
+                  y={scatter ? 39 : 45}
+                  width={scatter ? 532 : 520}
+                  height={scatter ? 282 : 270}
+                  viewBox={scatter ? "54 39 532 282" : "60 45 520 270"}
+                  overflow="hidden"
+                >
+                  {fit && (
+                    <line
+                      className="regression"
+                      x1="60"
+                      x2="580"
+                      y1={y(fit.at(horizontal.value(0)))}
+                      y2={y(fit.at(horizontal.value(1)))}
+                      stroke={c}
+                      strokeWidth="2"
+                      strokeDasharray="8 4"
                     />
-                  ) : (
-                    (kind === "scatter" || rows.length <= 25) && (
-                      <circle
+                  )}
+                  {kind === "area" && data.every(finite) && (
+                    <path
+                      d={
+                        path +
+                        " L" +
+                        x(rows.length - 1) +
+                        " " +
+                        base +
+                        " L" +
+                        x(0) +
+                        " " +
+                        base +
+                        "Z"
+                      }
+                      fill={c}
+                      opacity=".18"
+                    />
+                  )}
+                  {(kind === "line" || kind === "area") && (
+                    <path
+                      d={path}
+                      fill="none"
+                      stroke={c}
+                      strokeWidth="3.5"
+                      strokeLinejoin="round"
+                    />
+                  )}
+                  {data.map((v, i) =>
+                    !finite(v, i) ||
+                    (scatter &&
+                      (x(i) < 60 ||
+                        x(i) > 580 ||
+                        y(v) < 45 ||
+                        y(v) > 315)) ? null : kind === "bar" ? (
+                      <rect
                         key={i}
-                        cx={x(i)}
-                        cy={y(v)}
-                        r="5"
-                        stroke="white"
-                        strokeWidth="1.5"
+                        x={x(i) - step * 0.375 + j * width}
+                        width={width * 0.9}
+                        y={Math.min(base, y(v))}
+                        height={Math.abs(base - y(v))}
+                        rx="2"
                         fill={c}
                       />
-                    )
-                  ),
-                )}
+                    ) : (
+                      (kind === "scatter" || rows.length <= 25) && (
+                        <circle
+                          key={i}
+                          cx={x(i)}
+                          cy={y(v)}
+                          r="5"
+                          stroke="white"
+                          strokeWidth="1.5"
+                          fill={c}
+                        />
+                      )
+                    ),
+                  )}
+                </svg>
               </g>
             );
           })}
@@ -287,6 +354,12 @@ export function SwitchType({
               set({
                 kind: i ? "chart" : "table",
                 chartType: types[i - 1],
+                ...(!validAxis(e.xAxis) && types[i - 1] !== "scatter"
+                  ? { xAxis: { title: e.xAxis?.title } }
+                  : {}),
+                ...(!validAxis(e.yAxis) && (!i || types[i - 1] === "pie")
+                  ? { yAxis: { title: e.yAxis?.title } }
+                  : {}),
                 value: e.value || Papa.unparse(rowsOf("")),
               })
             }
@@ -422,6 +495,13 @@ export function DataEditor({
             {e.kind === "chart" ? <Chart e={e} /> : <DataTable rows={rows} />}
           </div>
         </div>
+        {e.kind === "chart" && mode(e) !== "pie" && (
+          <AxisEditor
+            e={e}
+            scatter={mode(e) === "scatter"}
+            set={(a) => set({ ...e, ...a })}
+          />
+        )}
         <div className="row">
           <button
             title="行を削除"
@@ -454,7 +534,11 @@ export function DataEditor({
           </button>
           <b />
           {error}
-          <button className="primary" onClick={() => apply(e)}>
+          <button
+            className="primary"
+            disabled={!validAxis(e.xAxis) || !validAxis(e.yAxis)}
+            onClick={() => apply(e)}
+          >
             <Check />
             適用
           </button>

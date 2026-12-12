@@ -97,6 +97,14 @@ export function formulaSource(t: Item) {
     encodeURIComponent(
       JSON.stringify({
         kind,
+        ...(kind === "chart"
+          ? {
+              xAxis: t.xAxis,
+              yAxis: t.yAxis,
+              regression: t.regression,
+              chartType: t.chartType,
+            }
+          : {}),
         value,
         size,
         color,
@@ -114,7 +122,10 @@ export function formulaSource(t: Item) {
 }
 export function restoreSource(el: Item, alt: string, scale: number) {
   const info = JSON.parse(decodeURIComponent(alt.slice("Lamina:v2:".length)));
-  if (!["math", "text"].includes(info.kind) || typeof info.value !== "string")
+  if (
+    !["math", "text", "chart"].includes(info.kind) ||
+    typeof info.value !== "string"
+  )
     throw Error("source");
   const {
     kind,
@@ -130,6 +141,14 @@ export function restoreSource(el: Item, alt: string, scale: number) {
     opacity,
   } = info;
   Object.assign(el, {
+    ...(kind === "chart"
+      ? {
+          xAxis: info.xAxis,
+          yAxis: info.yAxis,
+          regression: info.regression,
+          chartType: info.chartType,
+        }
+      : {}),
     kind,
     value,
     size: size * scale,

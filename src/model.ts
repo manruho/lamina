@@ -19,7 +19,16 @@ export type Kind =
   | "wave"
   | "chart"
   | "table";
+export type Axis = {
+  title?: string;
+  min?: number;
+  max?: number;
+  log?: boolean;
+};
 export type Item = {
+  xAxis?: Axis;
+  yAxis?: Axis;
+  regression?: boolean;
   runs?: Run[];
   inlineTex?: boolean;
   preset?: Preset;
@@ -129,10 +138,7 @@ const label = (v: string, x: number, y: number) =>
   item("text", x, y, 460, 36, v, 20, blue, true);
 const line = (x: number, y: number, w: number) =>
   item("rect", x, y, w, 5, "", 1, blue);
-const heading = (v: string) => [
-  title(v, 74, 58, 1100, 48),
-  line(76, 145, 72),
-];
+const heading = (v: string) => [title(v, 74, 58, 1100, 48), line(76, 145, 72)];
 export function example(): Deck {
   const cover = slide([
     item("wave", 0, 0, 1280, 720),
