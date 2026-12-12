@@ -43,6 +43,7 @@
     "vite-plugin-pwa": "^1.3.0"
   },
   "overrides": {
-    "image-size": "^2.0.3"
+    "image-size": "^2.0.3",
+    "glob": "15.0.3"
   }
 }
