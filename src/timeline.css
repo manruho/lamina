@@ -1,0 +1,200 @@
+.timelineBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 322px;
+  min-height: 0;
+  flex: 1;
+}
+.motionStage {
+  background: #edf1f7;
+  padding: 22px;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  overflow: auto;
+}
+.motionCanvas {
+  width: 100%;
+  container-type: inline-size;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 4px 18px #23324e22;
+}
+.motionTarget {
+  cursor: pointer;
+}
+.motionTarget:hover,
+.motionChosen {
+  outline: 3px solid var(--primary);
+  outline-offset: 3px;
+}
+.motionEditor {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--edge);
+  font-size: 13px;
+}
+.motionSettings {
+  display: grid;
+  gap: 10px;
+  padding: 18px;
+}
+.motionPair {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: 8px;
+}
+.motionSettings select {
+  min-width: 0;
+}
+.motionSettings label,
+.motionListBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.motionSettings input[type="range"] {
+  flex: 1;
+  width: 0;
+  min-width: 60px;
+}
+.motionSettings output {
+  font-variant-numeric: tabular-nums;
+  min-width: 60px;
+  text-align: right;
+}
+.motionListBar {
+  padding: 6px 12px 6px 18px;
+  border-top: 1px solid var(--edge);
+  font-weight: 600;
+}
+.motionList {
+  overflow: auto;
+  padding: 0 12px 14px;
+  min-height: 0;
+}
+.motionList button {
+  position: relative;
+  width: 100%;
+  padding: 9px 8px 12px;
+  margin-bottom: 6px;
+  overflow: hidden;
+}
+.motionList span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+.motionList i,
+.playhead {
+  position: absolute;
+  height: 4px;
+  bottom: 0;
+  background: #4585ee;
+  margin: 0;
+  border-radius: 8px;
+}
+.motionList small {
+  font-size: 11px;
+  color: #167859;
+}
+.motionList small.out {
+  color: #b34623;
+}
+.playhead {
+  left: 0;
+  animation: progress linear both;
+}
+@keyframes progress {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
+.wipe {
+  animation: motionWipe ease-out;
+}
+.rise {
+  animation: motionRise ease-out;
+}
+.drop {
+  animation: motionDrop ease-out;
+}
+@keyframes motionWipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes motionRise {
+  from {
+    translate: 0 55%;
+    opacity: 0;
+  }
+}
+@keyframes motionDrop {
+  from {
+    translate: 0 -70%;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wipe,
+  .rise,
+  .drop,
+  .playhead {
+    animation: none;
+  }
+  .leaving {
+    visibility: hidden;
+  }
+}
+@media (max-width: 800px), (max-height: 560px) {
+  .timelineBody {
+    grid-template-columns: 1fr;
+    display: block;
+    overflow: auto;
+  }
+  .motionStage {
+    padding: 14px;
+  }
+  .motionCanvas {
+    max-width: 420px;
+  }
+  .motionSettings {
+    gap: 5px;
+    padding: 10px;
+  }
+  .timeline .libraryHeader {
+    gap: 4px;
+    padding: 8px;
+  }
+  .timeline .libraryHeader h3 {
+    font-size: 14px;
+  }
+  .timeline .libraryHeader span {
+    display: none;
+  }
+  .timeline .libraryHeader button {
+    padding: 6px;
+  }
+}
+.element.slide {
+  animation-name: motionSlide;
+}
+@keyframes motionSlide {
+  from {
+    translate: 1280px 0;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .element.slide {
+    animation-name: none;
+  }
+}

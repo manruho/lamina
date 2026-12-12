@@ -46,6 +46,18 @@ export function valid(d: Deck) {
       [e.stroke, e.lineHeight, e.opacity, e.radius].every(
         (v) => v === undefined || Number.isFinite(v),
       ) &&
+      (e.animation === undefined ||
+        ["slide", "zoom", "fade", "rise", "drop", "wipe"].includes(
+          e.animation,
+        )) &&
+      (e.trigger === undefined ||
+        ["click", "with", "after"].includes(e.trigger)) &&
+      (e.cue === undefined || Number.isSafeInteger(e.cue)) &&
+      (e.duration === undefined ||
+        (Number.isFinite(e.duration) && e.duration > 0 && e.duration <= 5)) &&
+      (e.delay === undefined ||
+        (Number.isFinite(e.delay) && e.delay >= 0 && e.delay <= 10)) &&
+      (e.exit === undefined || typeof e.exit === "boolean") &&
       typeof e.value === "string" &&
       (e.preset === undefined || isPreset(e.preset)) &&
       (e.runs === undefined ||

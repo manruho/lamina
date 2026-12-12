@@ -77,9 +77,9 @@ export function Masters({ d, n, close, apply }: Props) {
   function assignMaster(edit = false) {
     const masters = fresh ? [...list, selected!] : list;
     const slides = d.slides.map((s, i) =>
-      scope === "this" && i !== n
+      (scope === "this" && i !== n) || (scope === "body" && i === 0)
         ? s
-        : { ...s, masterId: scope === "body" && !i ? undefined : selected?.id },
+        : { ...s, masterId: selected?.id },
     );
     apply(
       {

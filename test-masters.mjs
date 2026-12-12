@@ -105,6 +105,19 @@ await click("マスターを削除");
 assert.doesNotMatch(await thumb(1).innerText(), /材料研究室/);
 await p.keyboard.press("Control+z");
 assert.match(await thumb(1).innerText(), /材料研究室/);
+await thumb(0).click();
+await master();
+await p.getByTitle("研究報告", { exact: true }).click();
+await click("適用");
+await master();
+await p.getByTitle("サイドライン", { exact: true }).first().click();
+await p.getByLabel("適用先").selectOption("body");
+await click("適用");
+assert.match(await thumb(0).innerText(), /材料研究室/);
+assert.doesNotMatch(await thumb(1).innerText(), /材料研究室/);
+await p.keyboard.press("Control+z");
+await thumb(1).click();
+await p.keyboard.press("Control+c");
 await p.getByText("保存済み", { exact: true }).waitFor({ state: "attached" });
 p = await p.context().newPage();
 await p.goto(process.argv[2] || "http://localhost:4173");
@@ -120,6 +133,19 @@ assert.ok(
     .locator(".masterHeader")
     .evaluate((el) => el.scrollWidth <= el.clientWidth),
 );
+await click("完了");
+await click("ファイル");
+await click("新規作成");
+await p.keyboard.press("Control+v");
+await thumb(1).waitFor();
+await p.keyboard.press("Control+v");
+await thumb(2).waitFor();
+await p.setViewportSize({ width: 1280, height: 780 });
+const pasted = JSON.parse(
+  strFromU8(unzipSync(await save("Lamina ファイル"))["presentation.json"]),
+);
+assert.equal(pasted.masters.length, 1);
+assert.equal(pasted.slides[1].masterId, pasted.slides[2].masterId);
 assert.deepEqual(errors, []);
 await b.close();
 console.log(

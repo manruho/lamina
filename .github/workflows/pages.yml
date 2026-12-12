@@ -32,6 +32,7 @@ jobs:
           node test-edit.mjs
           node test-sorter.mjs
           node test-masters.mjs
+          node test-timeline.mjs
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:

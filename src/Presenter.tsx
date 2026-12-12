@@ -17,7 +17,8 @@ import {
   Grid2X2,
 } from "lucide-react";
 import { type Deck, type Slide } from "./model";
-import { Render, Visual, style } from "./Visual";
+import { Motion, timing } from "./motion";
+import { Render } from "./Visual";
 import "./presenter.css";
 
 export function openConsole() {
@@ -66,8 +67,17 @@ function Clock() {
     </div>
   );
 }
-function Paper({ s, width, step }: { s: Slide; width: number; step?: number }) {
-  let order = 0;
+function Paper({
+  s,
+  width,
+  step,
+  still,
+}: {
+  s: Slide;
+  width: number;
+  step?: number;
+  still?: boolean;
+}) {
   return (
     <div
       className="paper"
@@ -92,20 +102,7 @@ function Paper({ s, width, step }: { s: Slide; width: number; step?: number }) {
         {step === undefined ? (
           <Render s={s} />
         ) : (
-          s.items
-            .filter((t) => !t.hidden)
-            .map((e) => {
-              if (e.animation && ++order > step) return null;
-              return (
-                <div
-                  className={"element " + (e.animation || "")}
-                  key={e.id}
-                  style={style(e)}
-                >
-                  <Visual e={e} />
-                </div>
-              );
-            })
+          <Motion s={s} step={step} still={still} />
         )}
       </div>
     </div>
@@ -133,26 +130,31 @@ export function Presenter({
     [overview, grid] = useState(false);
   const [strokes, draw] = useState<Record<string, string[]>>({});
   const laser = useRef<HTMLDivElement>(null);
-  const count = (i: number) =>
-    slides[i]?.items.filter((t) => !t.hidden && t.animation).length ?? 0;
+  const [still, freeze] = useState(false);
+  const count = (i: number) => (slides[i] ? timing(slides[i]).steps : 0);
   const max = count(n);
   const lines = strokes[s.id] ?? [];
   function jump(i: number, last = false) {
     if (i < 0 || i >= slides.length) return;
     blank(false);
     grid(false);
+    freeze(last);
     reveal(last ? count(i) : 0);
     move(i);
   }
   function next() {
     if (black) return blank(false);
-    if (step < max) reveal(step + 1);
-    else jump(n + 1);
+    if (step < max) {
+      freeze(false);
+      reveal(step + 1);
+    } else jump(n + 1);
   }
   function prev() {
     if (black) return blank(false);
-    if (step > 0) reveal(step - 1);
-    else jump(n - 1, true);
+    if (step > 0) {
+      freeze(true);
+      reveal(step - 1);
+    } else jump(n - 1, true);
   }
   useEffect(() => {
     function key(ev: KeyboardEvent) {
@@ -244,7 +246,7 @@ export function Presenter({
             aspectRatio: width + "/720",
           }}
         >
-          <Paper s={s} width={width} step={step} />
+          <Paper s={s} width={width} step={step} still={still} />
           <svg
             className={"ink " + tool}
             viewBox={"0 0 " + width + " 720"}
@@ -325,7 +327,7 @@ export function Presenter({
             <div className="deskGrid">
               <div>
                 <div className="screen" style={{ aspectRatio: width + "/720" }}>
-                  <Paper width={width} s={s} step={step} />
+                  <Paper width={width} s={s} step={step} still={still} />
                 </div>
               </div>
               <div>
