@@ -1,3 +1,5 @@
+import { writeDiagram } from "./diagramXml";
+import { isNode } from "./diagram";
 import { officeFont, fonts } from "./formatting";
 import { validAxis } from "./axes";
 import { composed } from "./masters";
@@ -36,6 +38,17 @@ export function valid(d: Deck) {
       ].includes(e.kind) &&
       [e.x, e.y, e.w, e.h, e.size, e.angle].every(Number.isFinite) &&
       color(e.color) &&
+      (e.labelColor === undefined || color(e.labelColor)) &&
+      (e.valign === undefined ||
+        ["top", "middle", "bottom"].includes(e.valign)) &&
+      [e.dashed, e.both].every(
+        (b) => b === undefined || typeof b === "boolean",
+      ) &&
+      ((e.from === undefined && e.to === undefined) ||
+        (["line", "arrow"].includes(e.kind) &&
+          typeof e.from === "string" &&
+          typeof e.to === "string" &&
+          e.from !== e.to)) &&
       e.w >= 0 &&
       e.h >= 0 &&
       e.w <= 100000 &&
@@ -209,7 +222,7 @@ export async function editablePptx(deck: Deck) {
         });
         continue;
       }
-      if (t.kind === "rect" || t.kind === "ellipse") {
+      if (isNode(t) && (!containsMath(t.value) || t.inlineTex === false)) {
         p.addShape(
           t.preset
             ? ppt.ShapeType[t.preset]
@@ -220,6 +233,7 @@ export async function editablePptx(deck: Deck) {
                 : ppt.ShapeType.rect,
           {
             ...pos,
+            objectName: "LaminaDiagram-" + j,
             rotate,
             flipH: t.flipX,
             flipV: t.flipY,
@@ -240,6 +254,7 @@ export async function editablePptx(deck: Deck) {
       if (t.kind === "arrow" || t.kind === "line") {
         p.addShape(ppt.ShapeType.line, {
           ...pos,
+          objectName: "LaminaDiagram-" + j,
           y: pos.y + pos.h / 2,
           h: 0,
           rotate,
@@ -247,6 +262,9 @@ export async function editablePptx(deck: Deck) {
             color,
             width: (t.stroke ?? 4) * 0.75,
             transparency,
+            dashType: t.dashed ? "dash" : "solid",
+            beginArrowType:
+              t.kind === "arrow" && t.both ? "triangle" : undefined,
             endArrowType: t.kind === "arrow" ? "triangle" : undefined,
           },
         });
@@ -348,8 +366,12 @@ export async function editablePptx(deck: Deck) {
         h,
         data,
         rotate,
+        objectName: isNode(t) ? "LaminaDiagram-" + j : undefined,
         altText:
-          t.kind === "chart" || t.kind === "math" || t.kind === "text"
+          isNode(t) ||
+          t.kind === "chart" ||
+          t.kind === "math" ||
+          t.kind === "text"
             ? formulaSource(t)
             : t.kind,
       });
@@ -372,6 +394,7 @@ export async function editablePptx(deck: Deck) {
     const ids = Array.from(xml.getElementsByTagNameNS("*", "cNvPr"));
     ids.forEach((el, j) => el.setAttribute("id", String(j + 1)));
     const visible = s.items.filter((t) => !t.hidden);
+    writeDiagram(xml, ids, visible);
     for (const el of ids) {
       const match = el.getAttribute("name")?.match(/^LaminaText-(\d+)$/);
       if (!match) continue;

@@ -42,6 +42,10 @@ export function copyStyle(t: Item) {
     stroke,
     noFill,
     radius,
+    labelColor,
+    valign,
+    both,
+    dashed,
   } = t;
   return {
     size,
@@ -58,6 +62,10 @@ export function copyStyle(t: Item) {
     stroke,
     noFill,
     radius,
+    labelColor,
+    valign,
+    both,
+    dashed,
   };
 }
 export function paragraph(

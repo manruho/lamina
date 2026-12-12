@@ -1,3 +1,4 @@
+import { isNode, route } from "./diagram";
 import { fonts } from "./formatting";
 import { validAxis } from "./axes";
 import { restoreSource } from "./drawingText";
@@ -502,6 +503,8 @@ export async function readPptx(file: File): Promise<ImportResult> {
       if (first(bg, "gradFill")) notice("背景のグラデーション");
       break;
     }
+    const shapeRefs = new Map<string, Item>();
+    const connections: [Item, string, string][] = [];
     function walk(
       tree: NodeRef,
       lookup: typeof links,
@@ -544,6 +547,7 @@ export async function readPptx(file: File): Promise<ImportResult> {
           continue;
         }
         const t = geometry(xf, tr);
+        if (!back) shapeRefs.set(attr(first(el, "cNvPr"), "id"), t);
         if (back) t.locked = true;
         if (group) t.group = group;
         if (kind === "grpSp") {
@@ -669,7 +673,18 @@ export async function readPptx(file: File): Promise<ImportResult> {
         ) {
           const head = attr(child(ln, "headEnd"), "type"),
             tail = attr(child(ln, "tailEnd"), "type");
-          const reversed = head && head !== "none";
+          t.both = !!head && head !== "none" && !!tail && tail !== "none";
+          const reversed = !t.both && head && head !== "none";
+          const dash = attr(child(ln, "prstDash"), "val");
+          t.dashed = !!dash && dash !== "solid";
+          const start = attr(first(el, "stCxn"), "id"),
+            end = attr(first(el, "endCxn"), "id");
+          if (!back && start && end)
+            connections.push([
+              t,
+              reversed ? end : start,
+              reversed ? start : end,
+            ]);
           t.kind = reversed || (tail && tail !== "none") ? "arrow" : "line";
           const w = Math.hypot(t.w, t.h);
           t.angle +=
@@ -702,6 +717,7 @@ export async function readPptx(file: File): Promise<ImportResult> {
         )
           notice("図形の近似");
         if (
+          attr(first(el, "cNvPr"), "name").startsWith("LaminaDiagram-") ||
           background ||
           (strokeColor && !child(ln, "noFill")) ||
           (!body && geom)
@@ -740,8 +756,35 @@ export async function readPptx(file: File): Promise<ImportResult> {
           );
           if (text.value.trim()) {
             if (s.items.at(-1) === t) {
-              t.group ??= uid();
-              text.group = t.group;
+              const anchor = attr(child(body, "bodyPr"), "anchor");
+              t.valign =
+                anchor === "ctr" ? "middle" : anchor === "b" ? "bottom" : "top";
+              t.labelColor = text.color;
+              const {
+                value,
+                size,
+                font,
+                bold,
+                italic,
+                underline,
+                lineHeight,
+                align,
+                runs,
+                inlineTex,
+              } = text;
+              Object.assign(t, {
+                value,
+                size,
+                font,
+                bold,
+                italic,
+                underline,
+                lineHeight,
+                align,
+                runs,
+                inlineTex,
+              });
+              continue;
             }
             text.opacity = 1;
             s.items.push(text);
@@ -758,6 +801,22 @@ export async function readPptx(file: File): Promise<ImportResult> {
         continue;
       walk(first(src, "spTree"), lookup, transform, src !== page);
     }
+    const validNodes = new Set(s.items.filter(isNode));
+    for (const [line, a, b] of connections) {
+      const start = shapeRefs.get(a),
+        end = shapeRefs.get(b);
+      if (
+        start &&
+        end &&
+        start !== end &&
+        validNodes.has(start) &&
+        validNodes.has(end)
+      ) {
+        line.from = start.id;
+        line.to = end.id;
+      }
+    }
+    s.items = route(s.items);
     deck.slides.push(s);
     warnings.push([...issues]);
     if (i % 5 === 0) await new Promise((resolve) => setTimeout(resolve, 0));

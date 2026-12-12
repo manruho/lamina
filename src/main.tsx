@@ -1,3 +1,13 @@
+import {
+  route,
+  hit,
+  isNode,
+  hasText,
+  connect,
+  edge,
+  diagram,
+  textColor,
+} from "./diagram";
 import { PictureEditor } from "./PictureEditor";
 import { LinkBox } from "./LinkBox";
 import * as I from "lucide-react";
@@ -182,14 +192,29 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
   const [painter, paint] = useState<Item>();
   const [context, anchorAt] = useState({ x: 0, y: 0 });
   const clip = useRef<{ items?: Item[]; deck?: Deck; text?: string }>({});
+  const [wire, drawWire] = useState<{
+    source: Item;
+    x: number;
+    y: number;
+    target?: Item;
+  }>();
   const selectedRun =
     chosen.length === 1 &&
-    e?.kind === "text" &&
+    e &&
+    hasText(e) &&
     range?.id === e.id &&
     range.end <= e.value.length
       ? segments(e).find((v) => v.start <= range.start && v.end > range.start)
       : undefined;
-  const current = e ? { ...e, ...selectedRun } : nextText;
+  const current = e
+    ? {
+        ...e,
+        ...selectedRun,
+        ...(isNode(e)
+          ? { color: e.color, labelColor: selectedRun?.color ?? e.labelColor }
+          : {}),
+      }
+    : nextText;
   function styleNow(a: Partial<Item>) {
     if (!e) {
       defaults({ ...nextText, ...a });
@@ -200,7 +225,8 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       range &&
       !(range.start === 0 && range.end === e.value.length && "runs" in a)
     ) {
-      const { size, color, bold, italic, underline } = a;
+      const { size, bold, italic, underline } = a;
+      const color = isNode(e) ? a.labelColor : a.color;
       const marks = Object.fromEntries(
         Object.entries({ size, color, bold, italic, underline }).filter(
           ([, v]) => v !== undefined,
@@ -216,7 +242,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
   function doList(k: string) {
     change({
       items: s.items.map((v) =>
-        ids.includes(v.id) && v.kind === "text"
+        ids.includes(v.id) && hasText(v)
           ? paragraph(
               v,
               k,
@@ -240,12 +266,25 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     defaults({ ...nextText, color: palettes[index][1] });
   }
   const type = "application/x-lamina-selection";
+  function withConnections(items: Item[], selection: string[]) {
+    const keys = new Set(selection);
+    return items.filter(
+      (t) =>
+        keys.has(t.id) ||
+        (t.from && t.to && keys.has(t.from) && keys.has(t.to)),
+    );
+  }
   function writeSelection(ev: ClipboardEvent) {
-    const page = e ? { ...slide(), items: chosen } : s;
-    clip.current = e ? { items: chosen } : { deck: subset(d, [page]) };
+    const page = e ? { ...slide(), items: withConnections(s.items, ids) } : s;
+    clip.current = e
+      ? { items: withConnections(s.items, ids) }
+      : { deck: subset(d, [page]) };
     const text = page.items
       .filter(
-        (t) => ["text", "math", "table", "chart"].includes(t.kind) && !t.hidden,
+        (t) =>
+          ["text", "rect", "ellipse", "math", "table", "chart"].includes(
+            t.kind,
+          ) && !t.hidden,
       )
       .map((t) => t.value)
       .join("\n");
@@ -278,7 +317,9 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       document.removeEventListener("copy", transfer, true);
     }
     if (!written) {
-      clip.current = e ? { items: chosen } : { deck: subset(d, [page]) };
+      clip.current = e
+        ? { items: withConnections(s.items, ids) }
+        : { deck: subset(d, [page]) };
       if (cut) return say("Ctrl / ⌘ + X で切り取り");
     }
     if (cut) e ? remove() : removeSlide();
@@ -435,6 +476,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     update({ d: newD, n: index });
   }
   function clear() {
+    drawWire(undefined);
     highlight(undefined);
     select([]);
     edit("");
@@ -449,6 +491,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     setMaster("");
   }
   function change(a: Partial<Slide>, tag = "") {
+    if (a.items) a = { ...a, items: route(a.items) };
     if (master)
       return commit(
         {
@@ -517,7 +560,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     });
   }
   function rangeTools(t: Item) {
-    if (!range || range.id !== t.id || t.kind !== "text") return null;
+    if (!range || range.id !== t.id || !hasText(t)) return null;
     const { start, end } = range;
     const r = segments(t).find((v) => v.start <= start && v.end > start);
     if (!r) return null;
@@ -611,6 +654,57 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     change({ items: s.items.filter((t) => !ids.includes(t.id)) });
     clear();
   }
+  function extendNode(t: Item) {
+    const next = {
+      ...cloneSet([t])[0],
+      value: "テキスト",
+      runs: undefined,
+      group: undefined,
+      animation: undefined,
+      link: undefined,
+    };
+    const candidates = [
+      [1, 0],
+      [0, 1],
+      [0, -1],
+      [-1, 0],
+      [1, 1],
+      [1, -1],
+      [-1, 1],
+      [-1, -1],
+    ];
+    for (const [dx, dy] of candidates) {
+      next.x = t.x + dx * (t.w + 72);
+      next.y = t.y + dy * (t.h + 64);
+      const b = rotated(next);
+      if (b.x < 0 || b.y < 0 || b.x + b.w > W || b.y + b.h > 720) continue;
+      if (
+        s.items.some((other) => {
+          if (
+            other.hidden ||
+            other.from ||
+            other.kind === "wave" ||
+            other.w * other.h > W * 720 * 0.9
+          )
+            return false;
+          const a = rotated(other);
+          return (
+            b.x < a.x + a.w &&
+            b.x + b.w > a.x &&
+            b.y < a.y + a.h &&
+            b.y + b.h > a.y
+          );
+        })
+      )
+        continue;
+      add(connect(t, next), next);
+      select([next.id]);
+      edit(next.id);
+      setTab("ホーム");
+      return;
+    }
+    say("周囲に図形を追加できる余白がありません");
+  }
   function insert(k: Kind, value = "", preset?: Preset) {
     const [w, h] =
       k === "text"
@@ -633,6 +727,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       palettes[d.palette ?? 0][["text", "math", "table"].includes(k) ? 1 : 0],
     );
     if (k === "text") Object.assign(obj, copyStyle(nextText));
+    if (isNode(obj)) Object.assign(obj, { align: "center", size: 32 });
     if (preset) obj.preset = preset;
     const obstacles = s.items.filter(
       (t) => !t.hidden && t.w * t.h < W * 720 * 0.85,
@@ -1094,7 +1189,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         return;
       }
       if ((ev.target as Element).closest("input,textarea,select")) return;
-      if (k === "f2" && e?.kind === "text") {
+      if (k === "f2" && e && hasText(e)) {
         ev.preventDefault();
         select([e.id]);
         edit(e.id);
@@ -1141,7 +1236,8 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         else if (k === "u" && e) modify({ underline: !e.underline });
         else if (k === "m") {
           if (!master) addSlide();
-        } else if (k === "d") e ? paste(chosen) : !master && duplicate();
+        } else if (k === "d")
+          e ? paste(withConnections(s.items, ids)) : !master && duplicate();
         else return;
       } else if (k === "delete" || k === "backspace")
         e ? remove() : !master && removeSlide();
@@ -1184,6 +1280,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     highlight(undefined);
     const group = pick(t.id, ev.shiftKey);
     select(group);
+    if (t.from && group.length === 1) return;
     ev.currentTarget.setPointerCapture(ev.pointerId);
     drag.current = {
       start: snap,
@@ -1196,6 +1293,17 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     };
   }
   function moving(ev: PE) {
+    if (wire) {
+      const p = point(ev);
+      drawWire({
+        ...wire,
+        ...p,
+        target: [...s.items]
+          .reverse()
+          .find((t) => t.id !== wire.source.id && hit(t, p)),
+      });
+      return;
+    }
     const a = drag.current;
     if (!a || !ev.buttons) return;
     if (a.mode === "marquee") {
@@ -1228,7 +1336,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     ).items;
     if (a.copy && a.ids.length) {
       if (!a.original) {
-        const copies = cloneSet(original.filter((t) => a.ids.includes(t.id)));
+        const copies = cloneSet(withConnections(original, a.ids));
         a.ids = copies.map((t) => t.id);
         select(a.ids);
         a.original = appendMotion(original, copies);
@@ -1279,29 +1387,33 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       if (Math.abs(dx) > Math.abs(dy)) dy = 0;
       else dx = 0;
     }
-    const items = original.map((t) => {
-      if (!a.ids.includes(t.id)) return t;
-      if (a.mode === "rotate") {
-        const p = point(ev);
-        const angle =
-          90 +
-          (Math.atan2(p.y - t.y - t.h / 2, p.x - t.x - t.w / 2) * 180) /
-            Math.PI;
-        return {
-          ...t,
-          angle: ev.shiftKey ? Math.round(angle / 15) * 15 : Math.round(angle),
-        };
-      }
-      if (a.mode)
-        return resize(
-          t,
-          a.mode,
-          dx,
-          dy,
-          t.kind === "image" ? !ev.shiftKey : ev.shiftKey,
-        );
-      return { ...t, x: t.x + dx, y: t.y + dy };
-    });
+    const items = route(
+      original.map((t) => {
+        if (!a.ids.includes(t.id)) return t;
+        if (a.mode === "rotate") {
+          const p = point(ev);
+          const angle =
+            90 +
+            (Math.atan2(p.y - t.y - t.h / 2, p.x - t.x - t.w / 2) * 180) /
+              Math.PI;
+          return {
+            ...t,
+            angle: ev.shiftKey
+              ? Math.round(angle / 15) * 15
+              : Math.round(angle),
+          };
+        }
+        if (a.mode)
+          return resize(
+            t,
+            a.mode,
+            dx,
+            dy,
+            t.kind === "image" ? !ev.shiftKey : ev.shiftKey,
+          );
+        return { ...t, x: t.x + dx, y: t.y + dy };
+      }),
+    );
     update({
       n,
       d: master
@@ -1471,6 +1583,63 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
   const grouped =
     chosen.length > 1 && chosen.every((v) => v.group && v.group === e?.group);
   const commands: Record<string, Command> = {
+    process: cmd("工程図", I.Workflow, () =>
+      add(...diagram("process", W, palettes[d.palette ?? 0][0])),
+    ),
+    tree: cmd("階層図", I.Network, () =>
+      add(...diagram("tree", W, palettes[d.palette ?? 0][0])),
+    ),
+    cycle: cmd("循環図", I.RefreshCw, () =>
+      add(...diagram("cycle", W, palettes[d.palette ?? 0][0])),
+    ),
+    decision: cmd("分岐図", I.GitFork, () =>
+      add(...diagram("decision", W, palettes[d.palette ?? 0][0])),
+    ),
+    label: cmd(
+      "文字を編集",
+      I.TextCursorInput,
+      () => {
+        if (e) {
+          select([e.id]);
+          edit(e.id);
+          setTab("ホーム");
+        }
+      },
+      "F2",
+      !e || !hasText(e) || ids.length !== 1,
+    ),
+    connect: cmd(
+      "矢印で接続",
+      I.MoveRight,
+      () =>
+        add(
+          connect(
+            chosen.find((t) => t.id === ids[0])!,
+            chosen.find((t) => t.id === ids[1])!,
+          ),
+        ),
+      "",
+      chosen.length !== 2 || !chosen.every(isNode),
+    ),
+    detach: cmd(
+      "接続を解除",
+      I.Unlink,
+      () => modify({ from: undefined, to: undefined }),
+      "",
+      !e?.from || chosen.length !== 1,
+    ),
+    reverse: cmd(
+      "向きを反転",
+      I.ArrowLeftRight,
+      () => {
+        if (e)
+          modify(
+            e.from ? { from: e.to, to: e.from } : { angle: e.angle + 180 },
+          );
+      },
+      "",
+      !e || !["arrow", "line"].includes(e.kind) || chosen.length !== 1,
+    ),
     paste: cmd("貼り付け", I.ClipboardPaste, pasteClip, "Ctrl V"),
     cut: cmd(
       "切り取り",
@@ -1690,7 +1859,13 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       "",
       !e,
     ),
-    duplicate: cmd("複製", I.CopyPlus, () => paste(chosen), "Ctrl D", !e),
+    duplicate: cmd(
+      "複製",
+      I.CopyPlus,
+      () => paste(withConnections(s.items, ids)),
+      "Ctrl D",
+      !e,
+    ),
     remove: cmd("削除", Trash2, remove, "Delete", !e),
     data: cmd(
       "データ編集",
@@ -2160,8 +2335,15 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
               ref={stage}
               onPointerDown={selectRect}
               onPointerMove={moving}
-              onPointerUp={dragEnd}
-              onPointerCancel={dragEnd}
+              onPointerUp={() => {
+                if (wire?.target) add(connect(wire.source, wire.target));
+                drawWire(undefined);
+                dragEnd();
+              }}
+              onPointerCancel={() => {
+                drawWire(undefined);
+                dragEnd();
+              }}
               onDragOver={(a) => a.preventDefault()}
               onDrop={(a) => {
                 a.preventDefault();
@@ -2194,7 +2376,9 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                         key={t.id}
                         data-item={t.id}
                         className={
-                          "element " + (ids.includes(t.id) ? "selected" : "")
+                          "element " +
+                          (wire?.target === t ? "wireTarget " : "") +
+                          (ids.includes(t.id) ? "selected" : "")
                         }
                         style={
                           {
@@ -2205,7 +2389,8 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                         }
                         onPointerDown={(ev) => begin(ev, t)}
                         onDoubleClick={() => {
-                          if (t.kind === "text") {
+                          if (hasText(t)) {
+                            if (isNode(t)) setTab("ホーム");
                             select([t.id]);
                             edit(t.id);
                           } else if (t.kind === "image") {
@@ -2218,23 +2403,68 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                         }}
                       >
                         {editing === t.id ? (
-                          <textarea
-                            onKeyDown={listEnter}
-                            onSelect={(a) =>
-                              selectedText(t.id, a.currentTarget)
-                            }
-                            autoFocus
-                            onFocus={(a) => a.target.select()}
-                            onPointerDown={(a) => a.stopPropagation()}
-                            onBlur={() => edit("")}
-                            value={t.value}
-                            onChange={(a) =>
-                              modify({ value: a.target.value }, t.id)
-                            }
-                          />
+                          (() => {
+                            const editor = (
+                              <textarea
+                                onKeyDown={listEnter}
+                                onSelect={(a) =>
+                                  selectedText(t.id, a.currentTarget)
+                                }
+                                autoFocus
+                                onFocus={(a) => a.target.select()}
+                                onPointerDown={(a) => a.stopPropagation()}
+                                onBlur={() => edit("")}
+                                value={t.value}
+                                onChange={(a) =>
+                                  modify({ value: a.target.value }, t.id)
+                                }
+                              />
+                            );
+                            return isNode(t) ? (
+                              <Visual e={t}>{editor}</Visual>
+                            ) : (
+                              editor
+                            );
+                          })()
                         ) : (
                           <Visual e={master ? field(t, d, n) : t} />
                         )}
+                        {ids.length === 1 &&
+                          ids.includes(t.id) &&
+                          isNode(t) &&
+                          !editing && (
+                            <button
+                              className="wireStart"
+                              title="クリックで図形を追加・ドラッグで接続"
+                              onClick={(ev) => {
+                                if (!ev.detail) extendNode(t);
+                              }}
+                              onPointerUp={(ev) => {
+                                if (
+                                  wire &&
+                                  !wire.target &&
+                                  ev.currentTarget ===
+                                    document
+                                      .elementFromPoint(ev.clientX, ev.clientY)
+                                      ?.closest("button")
+                                ) {
+                                  ev.stopPropagation();
+                                  drawWire(undefined);
+                                  extendNode(t);
+                                }
+                              }}
+                              onPointerDown={(ev) => {
+                                ev.stopPropagation();
+                                ev.preventDefault();
+                                ev.currentTarget.setPointerCapture(
+                                  ev.pointerId,
+                                );
+                                drawWire({ source: t, ...point(ev) });
+                              }}
+                            >
+                              <I.MoveRight />
+                            </button>
+                          )}
                         {t.link && <I.Link className="linkFlag" size={15} />}
                         {!master && t.animation && (
                           <span className="animationOrder">
@@ -2243,6 +2473,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                         )}
                         {ids.includes(t.id) &&
                           ids.length === 1 &&
+                          !t.from &&
                           [
                             "tl",
                             "tr",
@@ -2264,6 +2495,17 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                           ))}
                       </div>
                     ))}
+                  {wire && (
+                    <svg className="wirePreview" width={W} height={720}>
+                      <line
+                        x1={edge(wire.source, wire).x}
+                        y1={edge(wire.source, wire).y}
+                        x2={wire.x}
+                        y2={wire.y}
+                      />
+                      <circle cx={wire.x} cy={wire.y} r={6 / Z} />
+                    </svg>
+                  )}
                   {master && ghost && (
                     <div className="inherited ghost">
                       <Render s={page} />
@@ -2317,7 +2559,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                     <SelectionBar
                       items={chosen}
                       group={group}
-                      copy={() => paste(chosen)}
+                      copy={() => paste(withConnections(s.items, ids))}
                       remove={remove}
                       lock={() => {
                         modify({ locked: true });
@@ -2560,7 +2802,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                       </button>
                     </article>
                   )}
-                  {ids.length === 1 && ["text", "math"].includes(e.kind) && (
+                  {ids.length === 1 && (hasText(e) || e.kind === "math") && (
                     <article>
                       {e.kind === "math" ? (
                         <FormulaEditor
@@ -2584,6 +2826,14 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                             }}
                           />
                           {rangeTools(e)}
+                          {isNode(e) && (
+                            <label className="row">
+                              文字色
+                              {color(textColor(e), (labelColor) =>
+                                modify({ labelColor }, "label"),
+                              )}
+                            </label>
+                          )}
                           <label className="inlineToggle">
                             <input
                               type="checkbox"
@@ -2596,7 +2846,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                           </label>
                         </>
                       )}
-                      {e.kind === "text" && (
+                      {hasText(e) && (
                         <select
                           value={e.font}
                           onChange={(a) => modify({ font: a.target.value })}
@@ -2609,7 +2859,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                         </select>
                       )}
                       {num("size", "文字サイズ")}
-                      {e.kind === "text" && (
+                      {hasText(e) && (
                         <div className="row">
                           <button
                             className={e.bold ? "active" : ""}
@@ -2674,7 +2924,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                             }
                           />
                         </label>
-                        {e.kind === "text" && (
+                        {hasText(e) && (
                           <label className="row">
                             行間
                             <input
@@ -2851,7 +3101,9 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                       <ArrowDownToLine />
                       最背面へ
                     </button>
-                    <button onClick={() => paste(chosen)}>
+                    <button
+                      onClick={() => paste(withConnections(s.items, ids))}
+                    >
                       <Copy />
                       複製
                     </button>
@@ -2961,7 +3213,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
             modal === "commands"
               ? Object.values(commands)
               : (modal === "objectMenu"
-                  ? "cut copy paste duplicate paint link crop data group front back rotate lock timeline format remove"
+                  ? "label connect reverse detach cut copy paste duplicate paint link crop data group front back rotate lock timeline format remove"
                   : modal === "slideMenu"
                     ? "newSlide duplicateSlide copy cut paste previous next skip play deleteSlide"
                     : "paste newSlide text image templates master all grid ruler guides sorter"
