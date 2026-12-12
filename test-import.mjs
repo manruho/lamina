@@ -145,6 +145,15 @@ await p.keyboard.press("Escape");
 await p.locator(".stage .mathInText .katex").waitFor();
 const bytes = await exportFile("PowerPoint（編集可能）");
 await writeFile("/tmp/reexport.pptx", bytes);
+const reexport = unzipSync(bytes);
+const slide2 = strFromU8(reexport["ppt/slides/slide2.xml"]);
+const rich = slide2.match(
+  /<a:p>(?:(?!<\/a:p>)[\s\S])*?測定値[\s\S]*?<\/a:p>/,
+)?.[0];
+assert.ok(rich);
+assert.equal(rich.match(/<a:pPr/g).length, 1);
+assert.match(rich, /b="1"[\s\S]*b="0"/);
+
 await open({ ...file, buffer: bytes });
 await click("新しい資料で開く");
 const copy = await project();

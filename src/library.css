@@ -1,0 +1,170 @@
+.overlay .libraryDialog {
+  display: flex;
+  flex-direction: column;
+  width: min(1120px, 96vw);
+  height: min(820px, 94dvh);
+  max-height: 94dvh;
+  padding: 0;
+  overflow: hidden;
+}
+.libraryHeader,
+.libraryActions,
+.libraryActions label,
+.openDeck strong {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.libraryHeader,
+.libraryActions {
+  padding: 16px 24px;
+}
+.libraryHeader {
+  border-bottom: 1px solid var(--edge);
+}
+.libraryActions label {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--edge);
+  padding: 6px 12px;
+  border-radius: 8px;
+  color: #6a7791;
+}
+.libraryActions input {
+  font-size: 14px;
+  font-weight: 400;
+  width: 100%;
+  min-width: 0;
+  color: #1c2b42;
+  outline: none;
+}
+.libraryActions label:focus-within {
+  border-color: var(--primary);
+}
+.libraryGrid {
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 18px;
+  padding: 10px 24px 20px;
+}
+.libraryTile {
+  min-width: 0;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.libraryTile:hover {
+  border-color: #8fb5ff;
+  box-shadow: 0 4px 16px #1727440d;
+}
+.libraryTile button.openDeck {
+  display: block;
+  width: 100%;
+  padding: 0;
+  text-align: left;
+  border-radius: 0;
+}
+.libraryTile button.openDeck:hover {
+  background: white;
+  color: #2458e4;
+}
+.coverSpace {
+  background: #f3f5f8;
+  aspect-ratio: 16/9;
+  display: grid;
+  place-items: center;
+}
+.libraryCover {
+  container-type: inline-size;
+  width: 100%;
+  overflow: hidden;
+  box-shadow: 0 2px 6px #15234412;
+}
+.coverSpace .libraryCover {
+  max-height: 100%;
+  width: auto;
+  max-width: 100%;
+  height: 100%;
+}
+.openDeck strong {
+  display: block;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  padding: 10px 12px 0;
+}
+.openDeck strong svg {
+  vertical-align: middle;
+  color: var(--primary);
+  margin-right: 6px;
+}
+.libraryTile .row {
+  padding: 3px 8px 8px 12px;
+}
+.libraryTile .row button {
+  padding: 6px;
+}
+.libraryTile .row svg {
+  width: 16px;
+}
+.versionArea {
+  display: grid;
+  grid-template-columns: 25% 1fr;
+  flex: 1;
+  min-height: 0;
+  border-top: 1px solid var(--edge);
+}
+.versionList {
+  overflow: auto;
+  padding: 12px;
+}
+.versionList button {
+  display: block;
+  width: 100%;
+  text-align: left;
+}
+.versionList strong {
+  display: block;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.versionPreview {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: #f3f5f9;
+  gap: 20px;
+  padding: 20px;
+}
+.versionPaper {
+  display: grid;
+  align-items: center;
+  overflow: auto;
+  flex: 1;
+}
+.versionPreview .row {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+@media (max-width: 670px) {
+  .libraryHeader,
+  .libraryActions {
+    padding: 8px;
+    gap: 4px;
+  }
+  .libraryDialog button {
+    font-size: 12px;
+    padding: 8px 6px;
+  }
+  .versionArea {
+    grid-template-columns: 100%;
+    grid-template-rows: 120px 1fr;
+  }
+}
+.brand {
+  padding: 0;
+}
+.libraryDialog > .libraryActions button {
+  font-size: 13px;
+}

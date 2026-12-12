@@ -1,3 +1,4 @@
+import { restoreSource } from "./drawingText";
 import Papa from "papaparse";
 import { strFromU8, unzipSync } from "fflate";
 import {
@@ -179,6 +180,13 @@ function readChart(node: NodeRef, t: Item, notice: Notice) {
     attr(child(chart, "grouping"), "val").includes("tacked")
   )
     notice("グラフの種類・配置");
+  if (
+    all(chart, "ptCount").some((c) => num(c, "val") > 999) ||
+    all(chart, "pt").some((pt) => num(pt, "idx") >= 999)
+  ) {
+    notice("グラフの点数が上限を超過");
+    return false;
+  }
   const series = children(chart, "ser").map((s, i) => ({
     name: first(child(s, "tx"), "v")?.textContent || "系列 " + (i + 1),
     x: values(child(s, "cat") ?? child(s, "xVal")),
@@ -329,6 +337,7 @@ function readText(
     }
   }
   text.value = value;
+  text.inlineTex = false;
   if (
     runs.some(
       (r) =>
@@ -534,7 +543,16 @@ export async function readPptx(file: File): Promise<ImportResult> {
           const math = alt.match(
             /^Lamina:TeX:([\d.]+):(#[0-9a-f]{6}):([\s\S]+)$/i,
           );
-          if (inline) {
+          if (alt.startsWith("Lamina:v2:")) {
+            try {
+              restoreSource(t, alt, scale * 9525);
+            } catch {
+              t.kind = "image";
+              t.value = src;
+              assetSize += src.length;
+              notice("数式ソース");
+            }
+          } else if (inline) {
             t.kind = "text";
             t.value = decodeURIComponent(inline[3]);
             t.size = Number(inline[1]) * scale * 9525;
