@@ -1,0 +1,139 @@
+.screen {
+  position: relative;
+  container-type: inline-size;
+  overflow: hidden;
+  width: 100%;
+}
+.ink,
+.overview,
+.blackout {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.ink {
+  touch-action: none;
+}
+.pen {
+  cursor: crosshair;
+}
+.laser {
+  cursor: none;
+}
+.redDot {
+  position: absolute;
+  pointer-events: none;
+  translate: -50% -50%;
+  width: 13px;
+  height: 13px;
+  background: #ff2d49;
+  border: 2px solid white;
+  box-shadow: 0 0 13px 4px #e00a;
+  border-radius: 50%;
+  display: none;
+}
+.ink:hover + .redDot {
+  display: block;
+}
+.blackout {
+  background: black;
+}
+.overview {
+  display: grid;
+  gap: 18px;
+  align-content: start;
+  padding: 4vw;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  background: #101725;
+  overflow: auto;
+}
+.overview button {
+  display: block;
+  text-align: left;
+  color: white;
+  font-size: 16px;
+}
+.overview button:hover,
+.overview button.active {
+  background: #265dea;
+  color: white;
+}
+.controls small {
+  padding: 0 5px;
+  color: #c5c8d8;
+}
+.desk {
+  background: #121928;
+  color: #f7f8ff;
+  display: flex;
+  flex-direction: column;
+  padding: 25px;
+  height: 100vh;
+  gap: 20px;
+  overflow: auto;
+}
+.deskGrid {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 25px;
+}
+.desk button:hover {
+  background: #39435b;
+}
+.desk small {
+  color: #bec5d3;
+  margin: 0 12px;
+}
+.clock {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 28px;
+  font-variant-numeric: tabular-nums;
+}
+.speakerNotes {
+  background: #212b40;
+  padding: 24px;
+  white-space: pre-wrap;
+  overflow: auto;
+  min-height: 130px;
+  flex: 1;
+  font-size: 23px;
+  line-height: 1.6;
+}
+.zoom {
+  animation: pop 0.35s ease-out;
+}
+@keyframes pop {
+  from {
+    scale: 0.7;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slide,
+  .fade,
+  .zoom {
+    animation: none;
+  }
+}
+@media (pointer: coarse) {
+  .controls {
+    opacity: 0.65;
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+}
+.animationOrder {
+  position: absolute;
+  top: 0;
+  left: 0;
+  translate: -100% 0;
+  color: white;
+  background: #e87821;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font: 600 17px Arial;
+  pointer-events: none;
+}

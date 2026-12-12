@@ -1,3 +1,5 @@
+import { Presenter, openConsole } from "./Presenter";
+import { MonitorPlay } from "lucide-react";
 import { Gallery, palettes, themed } from "./Gallery";
 import { PanelsTopLeft } from "lucide-react";
 import { editablePptx, exportImage } from "./files";
@@ -15,8 +17,6 @@ import {
   Undo2,
   Redo2,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   Play,
   Download,
   MousePointer2,
@@ -489,18 +489,28 @@ function App({ initial }: { initial: Deck }) {
     document.addEventListener("pointerdown", close);
     return () => document.removeEventListener("pointerdown", close);
   }, []);
-  function start() {
+  const desk = useRef<Window | null>(null);
+  function start(withNotes = false) {
+    if (withNotes) {
+      desk.current = openConsole();
+      if (!desk.current) {
+        say("発表者ツールを開くにはポップアップを許可してください");
+        return;
+      }
+    }
     clear();
     play(true);
     document.documentElement.requestFullscreen?.().catch(() => {});
   }
   function stop() {
+    desk.current?.close();
+    desk.current = null;
     play(false);
     if (document.fullscreenElement) document.exitFullscreen();
   }
   useEffect(() => {
     const resize = () => {
-      if (!document.fullscreenElement) play(false);
+      if (!document.fullscreenElement) stop();
     };
     document.addEventListener("fullscreenchange", resize);
     return () => document.removeEventListener("fullscreenchange", resize);
@@ -514,14 +524,7 @@ function App({ initial }: { initial: Deck }) {
         if (k === "escape") show("");
         return;
       }
-      if (present) {
-        if (k === "escape") stop();
-        if (["arrowdown", "arrowright", " ", "enter", "pagedown"].includes(k))
-          move(n + 1);
-        if (["arrowup", "arrowleft", "pageup"].includes(k)) move(n - 1);
-        ev.preventDefault();
-        return;
-      }
+      if (present) return;
       if (cmd && k === "s") {
         ev.preventDefault();
         save(ev.shiftKey);
@@ -786,7 +789,7 @@ function App({ initial }: { initial: Deck }) {
           a.target.value = "";
         }}
       />
-      <main>
+      <main inert={present || !!modal || busy}>
         <header>
           <div className="brand">
             <img width={33} src="./logo.svg" />
@@ -858,7 +861,10 @@ function App({ initial }: { initial: Deck }) {
             </>,
             "export",
           )}
-          <button className="primary" onClick={start}>
+          <button title="発表者ツール" onClick={() => start(true)}>
+            <MonitorPlay />
+          </button>
+          <button className="primary" onClick={() => start()}>
             <Play size={16} fill="currentColor" />
             発表
           </button>
@@ -1062,6 +1068,13 @@ function App({ initial }: { initial: Deck }) {
                           />
                         ) : (
                           <Visual e={t} />
+                        )}
+                        {t.animation && (
+                          <span className="animationOrder">
+                            {s.items
+                              .filter((x) => !x.hidden && x.animation)
+                              .indexOf(t) + 1}
+                          </span>
                         )}
                         {ids.includes(t.id) &&
                           ids.length === 1 &&
@@ -1503,6 +1516,23 @@ function App({ initial }: { initial: Deck }) {
                             </label>
                           </>
                         )}
+                        <label>クリックで表示</label>
+                        <select
+                          aria-label="アニメーション"
+                          value={e.animation ?? ""}
+                          onChange={(a) =>
+                            modify({
+                              animation:
+                                (a.target.value as Item["animation"]) ||
+                                undefined,
+                            })
+                          }
+                        >
+                          <option value="">なし</option>
+                          <option value="fade">フェード</option>
+                          <option value="slide">スライド</option>
+                          <option value="zoom">ズーム</option>
+                        </select>
                         <label>位置とサイズ</label>
                         <div className="pairs">
                           {num("x", "X")}
@@ -1594,49 +1624,7 @@ function App({ initial }: { initial: Deck }) {
         </footer>
       </main>
       {present && (
-        <div className="present" onClick={() => move(n + 1)}>
-          <div
-            style={{
-              width: "min(100vw, " + W / 7.2 + "vh)",
-              aspectRatio: W + "/720",
-              containerType: "inline-size",
-            }}
-          >
-            <div
-              className="paper"
-              style={{
-                width: W,
-                background: s.bg,
-                transform: "scale(calc(100cqw / " + W + "px))",
-              }}
-            >
-              <div
-                key={s.id}
-                className={
-                  s.transition === "なし"
-                    ? ""
-                    : s.transition === "フェード"
-                      ? "fade"
-                      : "slide"
-                }
-              >
-                <Render s={s} />
-              </div>
-            </div>
-          </div>
-          <div className="controls" onClick={(a) => a.stopPropagation()}>
-            <button onClick={() => move(n - 1)}>
-              <ChevronLeft />
-            </button>
-            {n + 1} / {d.slides.length}
-            <button onClick={() => move(n + 1)}>
-              <ChevronRight />
-            </button>
-            <button onClick={stop}>
-              <X />
-            </button>
-          </div>
-        </div>
+        <Presenter desk={desk.current} n={n} deck={d} move={move} stop={stop} />
       )}
       <style>{"@page{size:" + W + "px 720px;margin:0}"}</style>
       <div className="print">

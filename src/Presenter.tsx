@@ -1,0 +1,335 @@
+import { useState, useEffect, useRef, type PointerEvent } from "react";
+import { createPortal } from "react-dom";
+import {
+  MousePointer2,
+  PenLine,
+  ChevronLeft,
+  ChevronRight,
+  Pause,
+  Play,
+  RotateCcw,
+  MonitorOff,
+  X,
+  Timer,
+  Dot,
+  Eraser,
+  Grid2X2,
+} from "lucide-react";
+import { type Deck, type Slide } from "./model";
+import { Render, Visual, style } from "./Visual";
+import "./presenter.css";
+
+export function openConsole() {
+  const desk = window.open("", "_blank", "popup,width=1080,height=730");
+  if (!desk) return null;
+  desk.document.title = "Lamina • 発表者ツール";
+  desk.document.documentElement.lang = "ja";
+  document.querySelectorAll("style,link[rel=stylesheet]").forEach((tag) => {
+    const copy = tag.cloneNode(true) as HTMLLinkElement;
+    if (copy.tagName === "LINK") copy.href = (tag as HTMLLinkElement).href;
+    desk.document.head.appendChild(copy);
+  });
+  desk.document.body.style.margin = "0";
+  return desk;
+}
+function Clock() {
+  const [elapsed, tick] = useState(0),
+    [running, run] = useState(true);
+  useEffect(() => {
+    if (!running) return;
+    const start = Date.now() - elapsed;
+    const timer = setInterval(() => tick(Date.now() - start), 250);
+    return () => clearInterval(timer);
+  }, [running]);
+  return (
+    <div className="clock">
+      <Timer />
+      {[Math.floor(elapsed / 60000), Math.floor(elapsed / 1000) % 60]
+        .map((v) => String(v).padStart(2, "0"))
+        .join(":")}
+      <button
+        title={running ? "一時停止" : "再開"}
+        onClick={() => run(!running)}
+      >
+        {running ? <Pause /> : <Play />}
+      </button>
+      <button
+        title="タイマーをリセット"
+        onClick={() => {
+          tick(0);
+          run(false);
+        }}
+      >
+        <RotateCcw />
+      </button>
+    </div>
+  );
+}
+function Paper({ s, width, step }: { s: Slide; width: number; step?: number }) {
+  let order = 0;
+  return (
+    <div
+      className="paper"
+      style={{
+        width,
+        background: s.bg,
+        transform: "scale(calc(100cqw / " + width + "px))",
+      }}
+    >
+      <div
+        key={s.id}
+        className={
+          step === undefined
+            ? ""
+            : s.transition === "フェード"
+              ? "fade"
+              : s.transition === "スライド"
+                ? "slide"
+                : ""
+        }
+      >
+        {step === undefined ? (
+          <Render s={s} />
+        ) : (
+          s.items
+            .filter((t) => !t.hidden)
+            .map((e) => {
+              if (e.animation && ++order > step) return null;
+              return (
+                <div
+                  className={"element " + (e.animation || "")}
+                  key={e.id}
+                  style={style(e)}
+                >
+                  <Visual e={e} />
+                </div>
+              );
+            })
+        )}
+      </div>
+    </div>
+  );
+}
+type Tool = "pointer" | "pen" | "laser";
+export function Presenter({
+  deck,
+  n,
+  move,
+  stop,
+  desk,
+}: {
+  deck: Deck;
+  n: number;
+  move: (i: number) => void;
+  stop: () => void;
+  desk: Window | null;
+}) {
+  const { width, slides } = deck,
+    s = slides[n];
+  const [step, reveal] = useState(0),
+    [black, blank] = useState(false),
+    [tool, setTool] = useState<Tool>("pointer"),
+    [overview, grid] = useState(false);
+  const [strokes, draw] = useState<Record<string, string[]>>({});
+  const laser = useRef<HTMLDivElement>(null);
+  const count = (i: number) =>
+    slides[i]?.items.filter((t) => !t.hidden && t.animation).length ?? 0;
+  const max = count(n);
+  const lines = strokes[s.id] ?? [];
+  function jump(i: number, last = false) {
+    if (i < 0 || i >= slides.length) return;
+    blank(false);
+    grid(false);
+    reveal(last ? count(i) : 0);
+    move(i);
+  }
+  function next() {
+    if (black) return blank(false);
+    if (step < max) reveal(step + 1);
+    else jump(n + 1);
+  }
+  function prev() {
+    if (black) return blank(false);
+    if (step > 0) reveal(step - 1);
+    else jump(n - 1, true);
+  }
+  useEffect(() => {
+    function key(ev: KeyboardEvent) {
+      const k = ev.key.toLowerCase();
+      if (k === "escape") overview ? grid(false) : stop();
+      else if (
+        ["arrowright", "arrowdown", "pagedown", " ", "enter"].includes(k)
+      )
+        next();
+      else if (["arrowleft", "arrowup", "pageup"].includes(k)) prev();
+      else if (k === "home") jump(0);
+      else if (k === "end") jump(slides.length - 1, true);
+      else if (k === "b") blank(!black);
+      else if (k === "g") grid(!overview);
+      else if (k === "p") setTool(tool === "pen" ? "pointer" : "pen");
+      else if (k === "l") setTool(tool === "laser" ? "pointer" : "laser");
+      else if (k === "e") draw({ ...strokes, [s.id]: [] });
+      else return;
+      ev.preventDefault();
+    }
+    window.addEventListener("keydown", key);
+    desk?.addEventListener("keydown", key);
+    return () => {
+      window.removeEventListener("keydown", key);
+      desk?.removeEventListener("keydown", key);
+    };
+  });
+  function point(ev: PointerEvent<SVGSVGElement>, start: boolean) {
+    const r = ev.currentTarget.getBoundingClientRect();
+    const x = ((ev.clientX - r.x) * width) / r.width,
+      y = ((ev.clientY - r.y) * 720) / r.height;
+    if (tool === "laser" && laser.current) {
+      laser.current.style.left = (x / width) * 100 + "%";
+      laser.current.style.top = (y / 720) * 100 + "%";
+    }
+    if (tool !== "pen" || !ev.buttons) return;
+    if (start) ev.currentTarget.setPointerCapture(ev.pointerId);
+    const pair = Math.round(x) + " " + Math.round(y);
+    draw((prev) => {
+      const paths = [...(prev[s.id] ?? [])];
+      if (start) paths.push("M" + pair);
+      else if (paths.length) paths[paths.length - 1] += " L" + pair;
+      return { ...prev, [s.id]: paths };
+    });
+  }
+  const nav = (
+    <>
+      <button title="戻る" onClick={prev}>
+        <ChevronLeft />
+      </button>
+      {n + 1} / {slides.length}
+      {max > 0 && (
+        <small>
+          {step} / {max}
+        </small>
+      )}
+      <button title="進む" onClick={next}>
+        <ChevronRight />
+      </button>
+      <button
+        title="暗転 (B)"
+        className={black ? "active" : ""}
+        onClick={() => blank(!black)}
+      >
+        <MonitorOff />
+      </button>
+      <button title="終了" onClick={stop}>
+        <X />
+      </button>
+    </>
+  );
+  return (
+    <>
+      <div
+        className="present"
+        onClick={() => {
+          if (tool !== "pen" || black) next();
+        }}
+      >
+        <div
+          className="screen"
+          style={{
+            width: "min(100vw, " + width / 7.2 + "vh)",
+            aspectRatio: width + "/720",
+          }}
+        >
+          <Paper s={s} width={width} step={step} />
+          <svg
+            className={"ink " + tool}
+            viewBox={"0 0 " + width + " 720"}
+            onPointerDown={(ev) => point(ev, true)}
+            onPointerMove={(ev) => point(ev, false)}
+          >
+            {lines.map((path, i) => (
+              <path
+                d={path}
+                key={i}
+                fill="none"
+                stroke="#fa3458"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="5"
+              />
+            ))}
+          </svg>
+          {tool === "laser" && <div className="redDot" ref={laser} />}
+        </div>
+        {overview && (
+          <div className="overview" onClick={(ev) => ev.stopPropagation()}>
+            {slides.map((v, i) => (
+              <button
+                key={v.id}
+                className={i === n ? "active" : ""}
+                onClick={() => jump(i)}
+              >
+                <div className="screen" style={{ aspectRatio: width + "/720" }}>
+                  <Paper s={v} width={width} />
+                </div>
+                {i + 1}
+              </button>
+            ))}
+          </div>
+        )}
+        {black && <div className="blackout" />}
+        <div className="controls" onClick={(ev) => ev.stopPropagation()}>
+          {(["pointer", "pen", "laser"] as Tool[]).map((mode, i) => (
+            <button
+              key={mode}
+              className={mode === tool ? "active" : ""}
+              title={["ポインター", "ペン (P)", "レーザー (L)"][i]}
+              onClick={() => setTool(mode)}
+            >
+              {[<MousePointer2 />, <PenLine />, <Dot />][i]}
+            </button>
+          ))}
+          <button
+            title="消去 (E)"
+            onClick={() => draw({ ...strokes, [s.id]: [] })}
+          >
+            <Eraser />
+          </button>
+          <button title="一覧 (G)" onClick={() => grid(!overview)}>
+            <Grid2X2 />
+          </button>
+          <i />
+          {nav}
+        </div>
+      </div>
+      {desk &&
+        !desk.closed &&
+        createPortal(
+          <div className="desk">
+            <div className="row">
+              <Clock />
+              <div className="row">{nav}</div>
+            </div>
+            <div className="deskGrid">
+              <div>
+                <div className="screen" style={{ aspectRatio: width + "/720" }}>
+                  <Paper width={width} s={s} step={step} />
+                </div>
+              </div>
+              <div>
+                <h3>次のスライド</h3>
+                {slides[n + 1] && (
+                  <div
+                    className="screen"
+                    style={{ aspectRatio: width + "/720" }}
+                  >
+                    <Paper width={width} s={slides[n + 1]} />
+                  </div>
+                )}
+              </div>
+            </div>
+            <div className="speakerNotes">{s.notes}</div>
+          </div>,
+          desk.document.body,
+        )}
+    </>
+  );
+}
