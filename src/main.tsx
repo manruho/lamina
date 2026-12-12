@@ -1,3 +1,9 @@
+import { FormulaEditor } from "./Formula";
+import { ImportDialog } from "./ImportDialog";
+import { type ImportResult } from "./pptx";
+import { shapes, type Preset } from "./shapes";
+import { patchItem, format, segments } from "./runs";
+import { Import } from "lucide-react";
 import { Presenter, openConsole } from "./Presenter";
 import { MonitorPlay } from "lucide-react";
 import { Gallery, palettes, themed } from "./Gallery";
@@ -106,6 +112,14 @@ const key = (id: string) => "lamina:deck:" + id;
 
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 function App({ initial }: { initial: Deck }) {
+  const [incoming, preview] = useState<ImportResult>();
+  const [range, highlight] = useState<{
+    id: string;
+    start: number;
+    end: number;
+  }>();
+  const pptFile = useRef<HTMLInputElement>(null);
+  const [reading, loading] = useState(false);
   const [snap, update] = useState<Snap>({ d: initial, n: 0 });
   const { d, n } = snap,
     s = d.slides[n],
@@ -219,6 +233,7 @@ function App({ initial }: { initial: Deck }) {
     update({ d: newD, n: index });
   }
   function clear() {
+    highlight(undefined);
     select([]);
     edit("");
     toggle("");
@@ -236,8 +251,66 @@ function App({ initial }: { initial: Deck }) {
   }
   function modify(a: Partial<Item>, tag = "") {
     change(
-      { items: s.items.map((t) => (ids.includes(t.id) ? { ...t, ...a } : t)) },
+      { items: s.items.map((t) => (ids.includes(t.id) ? patchItem(t, a) : t)) },
       tag,
+    );
+  }
+  function selectedText(id: string, el: HTMLTextAreaElement) {
+    const { selectionStart: start, selectionEnd: end } = el;
+    highlight(start !== end ? { id, start, end } : undefined);
+  }
+  function rangeTools(t: Item) {
+    if (!range || range.id !== t.id || t.kind !== "text") return null;
+    const { start, end } = range;
+    const r = segments(t).find((v) => v.start <= start && v.end > start);
+    if (!r) return null;
+    function mark(m: Parameters<typeof format>[3]) {
+      modify({ runs: format(t, start, end, m) });
+    }
+    return (
+      <div
+        className="rangeTools"
+        onPointerDown={(ev) => {
+          if ((ev.target as Element).closest("button")) ev.preventDefault();
+        }}
+      >
+        <button
+          title="選択範囲を太字"
+          className={r.bold ? "active" : ""}
+          onClick={() => mark({ bold: !r.bold })}
+        >
+          <Bold />
+        </button>
+        <button
+          title="選択範囲を斜体"
+          className={r.italic ? "active" : ""}
+          onClick={() => mark({ italic: !r.italic })}
+        >
+          <Italic />
+        </button>
+        <button
+          title="選択範囲に下線"
+          className={r.underline ? "active" : ""}
+          onClick={() => mark({ underline: !r.underline })}
+        >
+          <Underline />
+        </button>
+        <input
+          aria-label="選択範囲の色"
+          type="color"
+          value={r.color}
+          onChange={(ev) => mark({ color: ev.target.value })}
+        />
+        <button
+          title="文字を小さく"
+          onClick={() => mark({ size: Math.max(1, r.size - 2) })}
+        >
+          <Minus />
+        </button>
+        <button title="文字を大きく" onClick={() => mark({ size: r.size + 2 })}>
+          <Plus />
+        </button>
+      </div>
     );
   }
   function history(back = true) {
@@ -281,7 +354,7 @@ function App({ initial }: { initial: Deck }) {
     change({ items: s.items.filter((t) => !ids.includes(t.id)) });
     clear();
   }
-  function insert(k: Kind, value = "") {
+  function insert(k: Kind, value = "", preset?: Preset) {
     const [w, h] =
       k === "text"
         ? [480, 80]
@@ -302,6 +375,7 @@ function App({ initial }: { initial: Deck }) {
       k === "table" ? 26 : 40,
       palettes[d.palette ?? 0][["text", "math", "table"].includes(k) ? 1 : 0],
     );
+    if (preset) obj.preset = preset;
     const obstacles = s.items.filter(
       (t) => !t.hidden && t.w * t.h < W * 720 * 0.85,
     );
@@ -332,7 +406,10 @@ function App({ initial }: { initial: Deck }) {
     }
     add(obj);
     if (["table", "chart", "math"].includes(k)) panel(true);
-    if (k === "text") edit(obj.id);
+    if (k === "text") {
+      edit(obj.id);
+      highlight(undefined);
+    }
   }
   const session = useRef(0);
   const saving = useRef(false);
@@ -347,7 +424,52 @@ function App({ initial }: { initial: Deck }) {
     magnify(1);
     update({ d: v, n: 0 });
   }
+  function importDeck(data: Deck, insert: boolean) {
+    preview(undefined);
+    if (!insert) return newDeck(data);
+    const factor = Math.min(1, W / data.width);
+    const slides = d.slides.slice();
+    slides.splice(
+      n + 1,
+      0,
+      ...data.slides.map((v) => ({
+        ...v,
+        items: v.items.map((t) => ({
+          ...t,
+          x: t.x * factor + (W - data.width * factor) / 2,
+          y: t.y * factor + 360 * (1 - factor),
+          w: t.w * factor,
+          h: t.h * factor,
+          size: t.size * factor,
+          runs: t.runs?.map((r) => ({ ...r, size: r.size * factor })),
+        })),
+      })),
+    );
+    commit({ ...d, slides }, n + 1);
+    clear();
+    show("");
+  }
   async function load(file: File, handle?: FileSystemFileHandle) {
+    if (/\.pptx$/i.test(file.name)) {
+      loading(true);
+      wait(true);
+      try {
+        const { readPptx } = await import("./pptx");
+        const result = await readPptx(file);
+        preview(result);
+        show("import");
+      } catch (err) {
+        say(
+          err instanceof Error && err.message === "size"
+            ? "この資料は読み込み上限を超えています"
+            : "PPTX を開けません。ファイル形式とパスワード保護を確認してください。",
+        );
+      } finally {
+        loading(false);
+        wait(false);
+      }
+      return;
+    }
     try {
       newDeck(
         await unpack(file),
@@ -366,7 +488,14 @@ function App({ initial }: { initial: Deck }) {
   async function open() {
     if (!("showOpenFilePicker" in window)) return openInput.current?.click();
     try {
-      const [handle] = await window.showOpenFilePicker(pickerOptions);
+      const [handle] = await window.showOpenFilePicker({
+        types: [
+          {
+            description: "Lamina / PowerPoint",
+            accept: { "application/zip": [".lamina", ".pptx"] },
+          },
+        ],
+      });
       await load(await handle.getFile(), handle);
     } catch (err) {
       problem(err);
@@ -573,7 +702,10 @@ function App({ initial }: { initial: Deck }) {
       const k = ev.key.toLowerCase(),
         cmd = ev.metaKey || ev.ctrlKey;
       if (modal) {
-        if (k === "escape") show("");
+        if (k === "escape") {
+          preview(undefined);
+          show("");
+        }
         return;
       }
       if (present) return;
@@ -831,7 +963,7 @@ function App({ initial }: { initial: Deck }) {
         hidden
         ref={openInput}
         type="file"
-        accept=".lamina"
+        accept=".lamina,.pptx"
         onChange={(a) => {
           const f = a.target.files?.[0];
           if (f) load(f);
@@ -848,6 +980,17 @@ function App({ initial }: { initial: Deck }) {
           a.target.value = "";
         }}
       />
+      <input
+        ref={pptFile}
+        type="file"
+        hidden
+        accept=".pptx"
+        onChange={(ev) => {
+          const f = ev.target.files?.[0];
+          if (f) load(f);
+          ev.target.value = "";
+        }}
+      />
       <main inert={present || !!modal || busy}>
         <header>
           <div className="brand">
@@ -861,6 +1004,9 @@ function App({ initial }: { initial: Deck }) {
             <>
               {action("新規作成", <FilePlus />, () => newDeck(blank()))}
               {action("開く", <FolderOpen />, open, "Ctrl O")}
+              {action("PowerPoint を取り込む", <Import />, () =>
+                pptFile.current?.click(),
+              )}
               {action("この端末の資料", <HardDrive />, recent)}
               <hr />
               {action("保存", <Save />, () => save(), "Ctrl S")}
@@ -967,6 +1113,20 @@ function App({ initial }: { initial: Deck }) {
               {action("楕円", <Circle />, () => insert("ellipse"))}
               {action("直線", <Minus />, () => insert("line"))}
               {action("矢印", <ArrowUpRight />, () => insert("arrow"))}
+              <hr />
+              <div className="presets">
+                {(Object.keys(shapes) as Preset[]).map((name) => (
+                  <button
+                    key={name}
+                    onClick={() => insert("rect", "", name)}
+                    title={shapes[name][0]}
+                  >
+                    <svg viewBox="0 0 100 100">
+                      <polygon points={shapes[name][1]} />
+                    </svg>
+                  </button>
+                ))}
+              </div>
             </>,
           )}
           <button onClick={() => pic.current?.click()}>
@@ -1075,7 +1235,7 @@ function App({ initial }: { initial: Deck }) {
               onDrop={(a) => {
                 a.preventDefault();
                 const f = a.dataTransfer.files[0];
-                if (f) f.name.endsWith(".lamina") ? load(f) : picture(f);
+                if (f) /\.(lamina|pptx)$/i.test(f.name) ? load(f) : picture(f);
               }}
             >
               <div className="sheet" style={{ width: W * Z, height: 720 * Z }}>
@@ -1116,6 +1276,9 @@ function App({ initial }: { initial: Deck }) {
                       >
                         {editing === t.id ? (
                           <textarea
+                            onSelect={(a) =>
+                              selectedText(t.id, a.currentTarget)
+                            }
                             autoFocus
                             onFocus={(a) => a.target.select()}
                             onPointerDown={(a) => a.stopPropagation()}
@@ -1286,6 +1449,10 @@ function App({ initial }: { initial: Deck }) {
                               w: t.w * r,
                               x: t.x * r,
                               size: t.size * r,
+                              runs: t.runs?.map((run) => ({
+                                ...run,
+                                size: run.size * r,
+                              })),
                             })),
                           })),
                         });
@@ -1395,20 +1562,29 @@ function App({ initial }: { initial: Deck }) {
                     )}
                   {ids.length === 1 && ["text", "math"].includes(e.kind) && (
                     <article>
-                      <label>
-                        {e.kind === "math"
-                          ? "LaTeX"
-                          : e.kind === "table"
-                            ? "表（カンマ区切り）"
-                            : "テキスト"}
-                      </label>
-                      <textarea
-                        key={e.id}
-                        value={e.value}
-                        onChange={(a) =>
-                          modify({ value: a.target.value }, e.id)
-                        }
-                      />
+                      {e.kind === "math" ? (
+                        <FormulaEditor
+                          key={e.id}
+                          value={e.value}
+                          set={(value) => modify({ value }, e.id)}
+                        />
+                      ) : (
+                        <>
+                          <label>テキスト</label>
+                          <textarea
+                            key={e.id}
+                            onSelect={(a) =>
+                              selectedText(e.id, a.currentTarget)
+                            }
+                            value={e.value}
+                            onChange={(a) => {
+                              highlight(undefined);
+                              modify({ value: a.target.value }, e.id);
+                            }}
+                          />
+                          {rangeTools(e)}
+                        </>
+                      )}
                       {e.kind === "text" && (
                         <select
                           value={e.font}
@@ -1535,7 +1711,7 @@ function App({ initial }: { initial: Deck }) {
                             </div>
                           </>
                         )}
-                        {["rect", "image"].includes(e.kind) && (
+                        {["rect", "image"].includes(e.kind) && !e.preset && (
                           <label className="row">
                             角丸
                             <input
@@ -1592,6 +1768,35 @@ function App({ initial }: { initial: Deck }) {
                           <option value="slide">スライド</option>
                           <option value="zoom">ズーム</option>
                         </select>
+                        {["rect", "ellipse"].includes(e.kind) && (
+                          <label>
+                            <input
+                              type="checkbox"
+                              checked={!!e.noFill}
+                              onChange={() =>
+                                modify({
+                                  noFill: !e.noFill,
+                                  stroke: e.stroke || 2,
+                                })
+                              }
+                            />{" "}
+                            塗りつぶしなし
+                          </label>
+                        )}
+                        {["line", "arrow"].includes(e.kind) && (
+                          <label className="row">
+                            線幅
+                            <input
+                              type="range"
+                              min="1"
+                              max="24"
+                              value={e.stroke ?? 4}
+                              onChange={(a) =>
+                                modify({ stroke: +a.target.value }, "stroke")
+                              }
+                            />
+                          </label>
+                        )}
                         <label>位置とサイズ</label>
                         <div className="pairs">
                           {num("x", "X")}
@@ -1715,69 +1920,86 @@ function App({ initial }: { initial: Deck }) {
           create={newDeck}
         />
       )}
-      {modal !== "gallery" && modal !== "data" && (modal || busy) && (
-        <div className="overlay" onClick={() => show("")}>
-          <section onClick={(a) => a.stopPropagation()}>
-            {!busy && (
-              <button style={{ float: "right" }} onClick={() => show("")}>
-                <X />
-              </button>
-            )}
-            {busy ? (
-              "PowerPoint を作成中…"
-            ) : modal === "library" ? (
-              <>
-                <h3>この端末の資料</h3>
-                {library.map((v) => (
-                  <button key={v.id} onClick={() => newDeck(v)}>
-                    {v.title || "無題"}（{v.slides.length}枚）
-                  </button>
-                ))}
-              </>
-            ) : (
-              <>
-                <h3>
-                  {modal === "sync"
-                    ? "同期フォルダを使う"
-                    : "ファイルが更新されています"}
-                </h3>
-                <p>
-                  {modal === "sync"
-                    ? "Google Drive や OneDrive のデスクトップアプリで同期しているフォルダに保存してください。別の端末からは同期後に「開く」で読み込めます。編集内容を反映するには毎回ファイルに保存してください。"
-                    : "変更が競合しています。別名で保存し、両方の内容を確認してください。"}
-                </p>
-                {modal === "sync" && "showDirectoryPicker" in window && (
-                  <>
-                    <p>
-                      自動バックアップを有効にすると、この資料を開いている間、編集が10秒止まるたびに選んだフォルダに新しいファイルを作ります。古いファイルは残ります。
-                    </p>
-                    {backup ? (
-                      <button onClick={() => folder(null)}>
-                        {backup.name} への保存を停止
-                      </button>
-                    ) : (
-                      <button onClick={enableBackup}>
-                        <FolderSync />
-                        自動バックアップを有効化
-                      </button>
-                    )}
-                    <hr />
-                  </>
-                )}
-                <button
-                  className="primary"
-                  onClick={() => {
-                    show("");
-                    save(true);
-                  }}
-                >
-                  名前を付けて保存
-                </button>
-              </>
-            )}
-          </section>
-        </div>
+      {modal === "import" && incoming && (
+        <ImportDialog
+          data={incoming}
+          close={() => {
+            preview(undefined);
+            show("");
+          }}
+          apply={importDeck}
+        />
       )}
+      {modal !== "import" &&
+        modal !== "gallery" &&
+        modal !== "data" &&
+        (modal || busy) && (
+          <div className="overlay" onClick={() => show("")}>
+            <section onClick={(a) => a.stopPropagation()}>
+              {!busy && (
+                <button style={{ float: "right" }} onClick={() => show("")}>
+                  <X />
+                </button>
+              )}
+              {busy ? (
+                reading ? (
+                  "PowerPoint を読み込み中…"
+                ) : (
+                  "PowerPoint を作成中…"
+                )
+              ) : modal === "library" ? (
+                <>
+                  <h3>この端末の資料</h3>
+                  {library.map((v) => (
+                    <button key={v.id} onClick={() => newDeck(v)}>
+                      {v.title || "無題"}（{v.slides.length}枚）
+                    </button>
+                  ))}
+                </>
+              ) : (
+                <>
+                  <h3>
+                    {modal === "sync"
+                      ? "同期フォルダを使う"
+                      : "ファイルが更新されています"}
+                  </h3>
+                  <p>
+                    {modal === "sync"
+                      ? "Google Drive や OneDrive のデスクトップアプリで同期しているフォルダに保存してください。別の端末からは同期後に「開く」で読み込めます。編集内容を反映するには毎回ファイルに保存してください。"
+                      : "変更が競合しています。別名で保存し、両方の内容を確認してください。"}
+                  </p>
+                  {modal === "sync" && "showDirectoryPicker" in window && (
+                    <>
+                      <p>
+                        自動バックアップを有効にすると、この資料を開いている間、編集が10秒止まるたびに選んだフォルダに新しいファイルを作ります。古いファイルは残ります。
+                      </p>
+                      {backup ? (
+                        <button onClick={() => folder(null)}>
+                          {backup.name} への保存を停止
+                        </button>
+                      ) : (
+                        <button onClick={enableBackup}>
+                          <FolderSync />
+                          自動バックアップを有効化
+                        </button>
+                      )}
+                      <hr />
+                    </>
+                  )}
+                  <button
+                    className="primary"
+                    onClick={() => {
+                      show("");
+                      save(true);
+                    }}
+                  >
+                    名前を付けて保存
+                  </button>
+                </>
+              )}
+            </section>
+          </div>
+        )}
       {toast && <div className="toast">{toast}</div>}
     </>
   );

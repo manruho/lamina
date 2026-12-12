@@ -40,7 +40,7 @@ export async function raster(node: HTMLElement, ratio = 2, element = false) {
   const layer = node.cloneNode(true) as HTMLElement;
   if (element)
     Object.assign(layer.style, { top: "0", left: "0", transform: "none" });
-  if (element && node.querySelector(".equation,table")) {
+  if (element && node.querySelector(".equation,table,.mathInText")) {
     // Measure overflow before clipping. Equal padding keeps the rotation pivot.
     const staging = document.createElement("div");
     Object.assign(staging.style, {
@@ -67,13 +67,22 @@ export async function raster(node: HTMLElement, ratio = 2, element = false) {
     h += 2 * top;
     Object.assign(layer.style, { left: left + "px", top: top + "px" });
   }
+  // Keep the logical bounds separate from the physical bitmap. A rotated
+  // or overflowing table can be much taller than the full slide.
+  if (!w || !h) throw Error("empty image");
+  const resolution = Math.min(
+    ratio,
+    8192 / w,
+    8192 / h,
+    Math.sqrt(12_000_000 / (w * h)),
+  );
   root.append(style, layer);
   const xml = new XMLSerializer().serializeToString(root);
   const svg =
     '<svg xmlns="http://www.w3.org/2000/svg" width="' +
-    w * ratio +
+    w * resolution +
     '" height="' +
-    h * ratio +
+    h * resolution +
     '" viewBox="0 0 ' +
     w +
     " " +
@@ -85,8 +94,10 @@ export async function raster(node: HTMLElement, ratio = 2, element = false) {
   img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   await img.decode();
   const canvas = document.createElement("canvas");
-  canvas.width = Math.round(w * ratio);
-  canvas.height = Math.round(h * ratio);
-  canvas.getContext("2d")!.drawImage(img, 0, 0);
+  canvas.dataset.logicalWidth = String(w);
+  canvas.dataset.logicalHeight = String(h);
+  canvas.width = Math.max(1, Math.round(w * resolution));
+  canvas.height = Math.max(1, Math.round(h * resolution));
+  canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
   return canvas;
 }

@@ -1,3 +1,13 @@
+import type { Preset } from "./shapes";
+export type Run = {
+  start: number;
+  end: number;
+  size: number;
+  color: string;
+  bold: boolean;
+  italic: boolean;
+  underline: boolean;
+};
 export type Kind =
   | "text"
   | "math"
@@ -10,6 +20,9 @@ export type Kind =
   | "chart"
   | "table";
 export type Item = {
+  runs?: Run[];
+  preset?: Preset;
+  noFill?: boolean;
   id: string;
   kind: Kind;
   x: number;

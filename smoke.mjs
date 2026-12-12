@@ -37,7 +37,7 @@ await click("スライドを追加");
 assert.equal(await p.locator(".thumb").count(), 2);
 await click("元に戻す");
 assert.equal(await p.locator(".thumb").count(), 1);
-await p.locator('input[accept=".lamina"]').setInputFiles(file);
+await p.locator('input[accept*=".lamina"]').setInputFiles(file);
 await p.waitForSelector(".sheet .katex");
 await click("発表");
 await p.waitForSelector(".present");
