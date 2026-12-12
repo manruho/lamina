@@ -17,7 +17,7 @@ import {
   Grid2X2,
 } from "lucide-react";
 import { type Deck, type Slide } from "./model";
-import { Motion, timing } from "./motion";
+import { Motion, timing, effects } from "./motion";
 import { Render } from "./Visual";
 import "./presenter.css";
 
@@ -90,13 +90,12 @@ function Paper({
       <div
         key={s.id}
         className={
-          step === undefined
+          "transitionSheet " +
+          (step === undefined
             ? ""
-            : s.transition === "フェード"
-              ? "fade"
-              : s.transition === "スライド"
-                ? "slide"
-                : ""
+            : (Object.entries(effects).find(
+                ([, v]) => v === s.transition,
+              )?.[0] ?? ""))
         }
       >
         {step === undefined ? (
@@ -235,7 +234,17 @@ export function Presenter({
     <>
       <div
         className="present"
-        onClick={() => {
+        onClick={(ev) => {
+          const link = (ev.target as Element).closest<HTMLElement>(
+            "[data-link]",
+          )?.dataset.link;
+          if (tool === "pointer" && !black && link) {
+            if (link.startsWith("#"))
+              jump(slides.findIndex((v) => "#" + v.id === link));
+            else if (/^https?:\/\//i.test(link))
+              window.open(link, "_blank", "noopener,noreferrer");
+            return;
+          }
           if (tool !== "pen" || black) next();
         }}
       >

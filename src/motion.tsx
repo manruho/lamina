@@ -61,6 +61,8 @@ export function Motion({
       return (
         <div
           key={t.id}
+          data-link={t.link}
+          title={t.link?.startsWith("#") ? "スライドへ移動" : t.link}
           className={
             "element " + (play ? t.animation + (t.exit ? " leaving" : "") : "")
           }

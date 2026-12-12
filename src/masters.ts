@@ -59,12 +59,17 @@ export function resizePage(v: Slide, r: number) {
 }
 export function insertPages(d: Deck, n: number, data: Deck): Deck {
   const factor = Math.min(1, d.width / data.width);
+  const newIds = new Map(data.slides.map((s) => [s.id, uid()]));
   function scale(v: Slide) {
     return {
       ...v,
-      id: uid(),
+      id: newIds.get(v.id) ?? uid(),
       items: cloneSet(v.items).map((t) => ({
         ...t,
+        link:
+          t.link?.startsWith("#") && newIds.has(t.link.slice(1))
+            ? "#" + newIds.get(t.link.slice(1))
+            : t.link,
         x: t.x * factor + (d.width - data.width * factor) / 2,
         y: t.y * factor + 360 * (1 - factor),
         w: t.w * factor,
