@@ -1,3 +1,4 @@
+import { compose } from "./masters";
 import { useEffect, useState } from "react";
 import {
   Check,
@@ -32,8 +33,8 @@ const stamp = (v: number) =>
         minute: "2-digit",
       })
     : "";
-function Cover({ d }: { d: Deck }) {
-  const s = d.slides[0];
+function Cover({ d, page = 0 }: { d: Deck; page?: number }) {
+  const s = compose(d, page);
   return (
     <div
       className="libraryCover"
@@ -260,9 +261,7 @@ export function Library({ current, versions, close, open, insert }: Props) {
               {snap ? (
                 <div className="versionPreview">
                   <div className="versionPaper">
-                    <Cover
-                      d={{ ...snap.deck, slides: [snap.deck.slides[page]] }}
-                    />
+                    <Cover d={snap.deck} page={page} />
                   </div>
                   <div className="row">
                     <input

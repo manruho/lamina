@@ -1,0 +1,101 @@
+import { type Deck, type Item, type Slide, uid } from "./model";
+import { patchItem } from "./runs";
+import { cloneSet } from "./geometry";
+
+export function field(t: Item, d: Deck, i: number) {
+  if (t.kind !== "text" || !t.value.includes("{{")) return t;
+  let out = t;
+  for (const m of [...t.value.matchAll(/{{(page|pages|title)}}/g)].reverse()) {
+    const text =
+      m[1] === "title"
+        ? d.title
+        : String(m[1] === "page" ? i + 1 : d.slides.length);
+    out = patchItem(out, {
+      value:
+        out.value.slice(0, m.index) +
+        text +
+        out.value.slice(m.index! + m[0].length),
+    });
+  }
+  return out;
+}
+export function background(d: Deck, i: number) {
+  const master = d.masters?.find((m) => m.id === d.slides[i].masterId);
+  return (
+    master?.items.map((t) => ({ ...field(t, d, i), animation: undefined })) ??
+    []
+  );
+}
+export function compose(d: Deck, i: number) {
+  const s = d.slides[i];
+  return s.masterId ? { ...s, items: [...background(d, i), ...s.items] } : s;
+}
+export function composed(d: Deck) {
+  return d.masters?.length
+    ? { ...d, slides: d.slides.map((_, i) => compose(d, i)) }
+    : d;
+}
+export function subset(d: Deck, slides: Slide[]) {
+  const ids = new Set(slides.map((s) => s.masterId));
+  return {
+    ...d,
+    id: uid(),
+    slides,
+    masters: d.masters?.filter((m) => ids.has(m.id)),
+    defaultMaster: ids.has(d.defaultMaster) ? d.defaultMaster : undefined,
+  };
+}
+export function resizePage(v: Slide, r: number) {
+  return {
+    ...v,
+    items: v.items.map((t) => ({
+      ...t,
+      w: t.w * r,
+      x: t.x * r,
+      size: t.size * r,
+      runs: t.runs?.map((run) => ({ ...run, size: run.size * r })),
+    })),
+  };
+}
+export function insertPages(d: Deck, n: number, data: Deck): Deck {
+  const factor = Math.min(1, d.width / data.width);
+  function scale(v: Slide) {
+    return {
+      ...v,
+      id: uid(),
+      items: cloneSet(v.items).map((t) => ({
+        ...t,
+        x: t.x * factor + (d.width - data.width * factor) / 2,
+        y: t.y * factor + 360 * (1 - factor),
+        w: t.w * factor,
+        h: t.h * factor,
+        size: t.size * factor,
+        runs: t.runs?.map((r) => ({ ...r, size: r.size * factor })),
+      })),
+    };
+  }
+  const masters = [...(d.masters ?? [])];
+  const mapping = new Map<string, string>();
+  for (const m of data.masters ?? []) {
+    if (!data.slides.some((s) => s.masterId === m.id)) continue;
+    const same = masters.find(
+      (v) =>
+        v.id === m.id &&
+        d.width === data.width &&
+        JSON.stringify(v) === JSON.stringify(m),
+    );
+    const target = same ?? scale(m);
+    if (!same) masters.push(target);
+    mapping.set(m.id, target.id);
+  }
+  const slides = d.slides.slice();
+  slides.splice(
+    n + 1,
+    0,
+    ...data.slides.map((v) => ({
+      ...scale(v),
+      masterId: v.masterId ? mapping.get(v.masterId) : undefined,
+    })),
+  );
+  return { ...d, masters, slides };
+}

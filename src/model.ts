@@ -55,6 +55,8 @@ export type Item = {
   animation?: "fade" | "slide" | "zoom";
 };
 export type Slide = {
+  masterId?: string;
+  name?: string;
   id: string;
   items: Item[];
   bg: string;
@@ -62,6 +64,8 @@ export type Slide = {
   transition: string;
 };
 export type Deck = {
+  masters?: Slide[];
+  defaultMaster?: string;
   palette?: number;
   version: 1;
   id: string;
@@ -119,10 +123,9 @@ const label = (v: string, x: number, y: number) =>
   item("text", x, y, 460, 36, v, 20, blue, true);
 const line = (x: number, y: number, w: number) =>
   item("rect", x, y, w, 5, "", 1, blue);
-const heading = (v: string, n: number) => [
+const heading = (v: string) => [
   title(v, 74, 58, 1100, 48),
   line(76, 145, 72),
-  label("0" + n, 1170, 630),
 ];
 export function example(): Deck {
   const cover = slide([
@@ -137,7 +140,7 @@ export function example(): Deck {
   ]);
   cover.notes = "波が重なるとき、振幅がどのように変化するかを紹介します。";
   const agenda = slide([
-    ...heading("本日の内容", 2),
+    ...heading("本日の内容"),
     ...[
       "研究背景と目的",
       "重ね合わせの原理",
@@ -151,7 +154,7 @@ export function example(): Deck {
   ]);
   const graph = item("chart", 615, 193, 575, 390, "", 30, blue);
   const bg = slide([
-    ...heading("研究背景と目的", 3),
+    ...heading("研究背景と目的"),
     title("波の干渉とは", 80, 214, 500, 35),
     item(
       "text",
@@ -165,7 +168,7 @@ export function example(): Deck {
     graph,
   ]);
   const theory = slide([
-    ...heading("重ね合わせの原理", 4),
+    ...heading("重ね合わせの原理"),
     item(
       "text",
       83,
@@ -188,7 +191,7 @@ export function example(): Deck {
     ),
   ]);
   const result = slide([
-    ...heading("実験方法と結果", 5),
+    ...heading("実験方法と結果"),
     { ...graph, id: uid(), x: 75, w: 640 },
     title("位相差と振幅", 760, 240, 480, 36),
     item(
@@ -202,7 +205,7 @@ export function example(): Deck {
     ),
   ]);
   const end = slide([
-    ...heading("まとめと今後の展望", 6),
+    ...heading("まとめと今後の展望"),
     item(
       "text",
       88,

@@ -1,0 +1,156 @@
+.overlay .masters {
+  width: min(900px, 96vw);
+  max-height: 94dvh;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+.masterScroll {
+  overflow: auto;
+  padding: 4px 22px 24px;
+  background: #f4f6fa;
+}
+.masterGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(235px, 42%), 1fr));
+  gap: 16px;
+}
+.masterGroup,
+.masterBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.masterGroup {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 14px 0 8px;
+}
+.masterTile {
+  display: block;
+  padding: 7px;
+  border: 2px solid transparent;
+  background: white;
+  min-width: 0;
+  white-space: normal;
+  text-align: left;
+  box-shadow: 0 1px 4px #18204812;
+}
+.masterTile[aria-pressed="true"] {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.masterTile .mini {
+  background: white;
+  border-radius: 3px;
+}
+.masterTile .row {
+  padding: 8px 3px 0;
+  gap: 6px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.noMaster {
+  display: grid;
+  place-items: center;
+  color: #8794aa;
+}
+.masterBar {
+  padding: 14px 22px;
+  border-top: 1px solid var(--edge);
+}
+.masterBar select,
+.masterHeader input {
+  border: 1px solid var(--edge);
+  padding: 8px;
+  border-radius: 7px;
+  background: white;
+  min-width: 0;
+}
+.masterHeader {
+  background: #edf2ff;
+}
+.masterHeader input {
+  max-width: 260px;
+  flex: 1;
+}
+.masterHeader strong {
+  color: #244ba4;
+}
+.stage .inherited,
+.stage .inherited * {
+  pointer-events: none !important;
+}
+.ghost {
+  opacity: 0.22;
+}
+.masterLink {
+  color: var(--primary);
+  background: #f0f5ff;
+  justify-content: flex-start;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 700px) {
+  .masterHeader strong,
+  .masterHeader span,
+  .masterBar span {
+    display: none;
+  }
+  .masterBar {
+    padding: 10px 6px;
+    gap: 2px;
+  }
+  .masterBar button,
+  .masterHeader button {
+    padding: 7px;
+  }
+  .masterScroll {
+    padding: 0 12px 12px;
+  }
+  .masterGrid {
+    gap: 9px;
+  }
+}
+.masterBar select {
+  width: auto;
+  max-width: 42%;
+}
+.masterSample {
+  position: absolute;
+  left: 9%;
+  top: 15%;
+  width: 78%;
+  opacity: 0.48;
+}
+.masterSample div {
+  width: 95%;
+  height: 20px;
+  margin-bottom: 36px;
+  background: #dae3f0;
+  border-radius: 6px;
+}
+.masterSample div:first-child {
+  width: 52%;
+  height: 48px;
+  margin-bottom: 90px;
+  background: #b6c6de;
+}
+.masterSample div:last-child {
+  width: 66%;
+}
+.sortMasters {
+  padding: 10px 20px;
+  border-top: 1px solid var(--edge);
+}
+.sortMasters label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+.sortMasters select {
+  max-width: 200px;
+}
