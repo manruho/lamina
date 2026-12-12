@@ -78,13 +78,24 @@ export function insertPages(d: Deck, n: number, data: Deck): Deck {
   const mapping = new Map<string, string>();
   for (const m of data.masters ?? []) {
     if (!data.slides.some((s) => s.masterId === m.id)) continue;
+    // Keep the source identity across separate pastes. Compare scaled content
+    // too, so edits made in either document are never silently discarded.
+    const candidate = { ...scale(m), origin: m.id };
+    const signature = (v: Slide) => {
+      const groups = new Map<string, number>();
+      return JSON.stringify([
+        v.name,
+        v.items.map(({ id, group, ...item }) => {
+          if (group && !groups.has(group)) groups.set(group, groups.size);
+          return { ...item, group: group ? groups.get(group) : undefined };
+        }),
+      ]);
+    };
+    const sig = signature(candidate);
     const same = masters.find(
-      (v) =>
-        v.id === m.id &&
-        d.width === data.width &&
-        JSON.stringify(v) === JSON.stringify(m),
+      (v) => (v.id === m.id || v.origin === m.id) && signature(v) === sig,
     );
-    const target = same ?? scale(m);
+    const target = same ?? candidate;
     if (!same) masters.push(target);
     mapping.set(m.id, target.id);
   }

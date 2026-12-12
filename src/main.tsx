@@ -1,3 +1,6 @@
+import { Timeline, EffectSelect } from "./Timeline";
+import { setEffect, timing } from "./motion";
+import { Sparkles } from "lucide-react";
 import { Masters, masterFields } from "./MasterDialog";
 import {
   background,
@@ -28,6 +31,7 @@ import { DataEditor, SwitchType, sample } from "./Data";
 import {
   useState,
   useEffect,
+  useLayoutEffect,
   useRef,
   type PointerEvent as PE,
   type ReactNode,
@@ -144,6 +148,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     page = d.slides[n],
     s = master ?? page,
     W = d.width;
+  const cues = timing(s).byId;
   const [ids, select] = useState<string[]>([]),
     chosen = s.items.filter((e) => ids.includes(e.id)),
     e = chosen.at(-1);
@@ -648,7 +653,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     };
     reader.readAsDataURL(file);
   }
-  useEffect(() => {
+  useLayoutEffect(() => {
     let active = true;
     status("保存中");
     const owner = writer.current;
@@ -1501,9 +1506,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                         )}
                         {!master && t.animation && (
                           <span className="animationOrder">
-                            {s.items
-                              .filter((x) => !x.hidden && x.animation)
-                              .indexOf(t) + 1}
+                            {cues.get(t.id)?.click || "▶"}
                           </span>
                         )}
                         {ids.includes(t.id) &&
@@ -1642,6 +1645,10 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                     >
                       <PanelsLeftBottom />
                       スライドマスター
+                    </button>
+                    <button onClick={() => show("timeline")}>
+                      <Sparkles />
+                      アニメーション
                     </button>
                     <label>テーマ</label>
                     <div className="themes">
@@ -1997,23 +2004,22 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                         )}
                         {!master && (
                           <>
-                            <label>クリックで表示</label>
-                            <select
-                              aria-label="アニメーション"
-                              value={e.animation ?? ""}
-                              onChange={(a) =>
-                                modify({
-                                  animation:
-                                    (a.target.value as Item["animation"]) ||
-                                    undefined,
+                            <label>アニメーション</label>
+                            <EffectSelect
+                              value={e.animation}
+                              set={(animation) =>
+                                change({
+                                  items: setEffect(s.items, ids, animation),
                                 })
                               }
+                            />
+                            <button
+                              title="アニメーションの順序"
+                              onClick={() => show("timeline")}
                             >
-                              <option value="">なし</option>
-                              <option value="fade">フェード</option>
-                              <option value="slide">スライド</option>
-                              <option value="zoom">ズーム</option>
-                            </select>
+                              <Sparkles />
+                              順序とタイミング
+                            </button>
                           </>
                         )}
                         {["rect", "ellipse"].includes(e.kind) && (
@@ -2178,6 +2184,19 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
           }}
         />
       )}
+      {modal === "timeline" && (
+        <Timeline
+          s={page}
+          behind={background(d, n)}
+          width={W}
+          focus={e?.id}
+          close={() => show("")}
+          apply={(items) => {
+            if (items !== page.items) change({ items });
+            show("");
+          }}
+        />
+      )}
       {modal === "masters" && (
         <Masters
           d={d}
@@ -2257,6 +2276,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         modal !== "library" &&
         modal !== "versions" &&
         modal !== "import" &&
+        modal !== "timeline" &&
         modal !== "masters" &&
         modal !== "sorter" &&
         modal !== "gallery" &&

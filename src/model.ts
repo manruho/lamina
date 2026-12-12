@@ -52,10 +52,16 @@ export type Item = {
   flipX?: boolean;
   flipY?: boolean;
   crop?: "contain" | "cover" | "fill";
-  animation?: "fade" | "slide" | "zoom";
+  animation?: "fade" | "slide" | "zoom" | "wipe" | "rise" | "drop";
+  cue?: number;
+  trigger?: "click" | "with" | "after";
+  delay?: number;
+  duration?: number;
+  exit?: boolean;
 };
 export type Slide = {
   masterId?: string;
+  origin?: string;
   name?: string;
   id: string;
   items: Item[];
