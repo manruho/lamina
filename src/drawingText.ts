@@ -1,3 +1,4 @@
+import { officeFont, fonts } from "./formatting";
 import { type Item } from "./model";
 import { segments } from "./runs";
 
@@ -14,12 +15,7 @@ export function writeParagraphs(doc: Document, body: Element, t: Item) {
   for (const p of Array.from(body.children))
     if (p.localName === "p") p.remove();
   const pieces = segments(t);
-  const typeface =
-    t.font === "serif"
-      ? "Yu Mincho"
-      : t.font === "monospace"
-        ? "MS Gothic"
-        : "Yu Gothic";
+  const typeface = officeFont(t.font);
   let start = 0,
     runIndex = 0;
   for (const line of t.value.split("\n")) {

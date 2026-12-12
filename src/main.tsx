@@ -1,3 +1,9 @@
+import { LinkBox } from "./LinkBox";
+import * as I from "lucide-react";
+import { Ribbon } from "./Ribbon";
+import { Commands, type Command } from "./Commands";
+import { copyStyle, fonts, paragraph } from "./formatting";
+import { effects } from "./motion";
 import { Timeline, EffectSelect } from "./Timeline";
 import { appendMotion, setEffect, timing } from "./motion";
 import { Sparkles } from "lucide-react";
@@ -120,6 +126,7 @@ import {
 } from "lucide-react";
 import "./style.css";
 import "./studio.css";
+import "./workbench.css";
 
 type Snap = { d: Deck; n: number };
 type Link = { handle: FileSystemFileHandle; stamp: number };
@@ -166,6 +173,122 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
   const [backupStatus, report] = useState("");
   const [present, play] = useState(false),
     [busy, wait] = useState(false);
+  const [tab, setTab] = useState("ホーム");
+  const [ruler, rulers] = useState(false),
+    [centers, center] = useState(false),
+    [rail, film] = useState(true);
+  const [nextText, defaults] = useState(() => item("text", 0, 0, 0, 0, "", 40));
+  const [painter, paint] = useState<Item>();
+  const [context, anchorAt] = useState({ x: 0, y: 0 });
+  const clip = useRef<{ items?: Item[]; deck?: Deck }>({});
+  const selectedRun =
+    e?.kind === "text" && range?.id === e.id
+      ? segments(e).find((v) => v.start <= range.start && v.end > range.start)
+      : undefined;
+  const current = e ? { ...e, ...selectedRun } : nextText;
+  function styleNow(a: Partial<Item>) {
+    if (!e) {
+      defaults({ ...nextText, ...a });
+      return;
+    }
+    if (selectedRun && range) {
+      const { size, color, bold, italic, underline } = a;
+      const marks = Object.fromEntries(
+        Object.entries({ size, color, bold, italic, underline }).filter(
+          ([, v]) => v !== undefined,
+        ),
+      );
+      if (Object.keys(marks).length) {
+        modify({ runs: format(e, range.start, range.end, marks) });
+        return;
+      }
+    }
+    modify(a);
+  }
+  function doList(k: string) {
+    change({
+      items: s.items.map((v) =>
+        ids.includes(v.id) && v.kind === "text"
+          ? paragraph(
+              v,
+              k,
+              range?.id === v.id ? range.start : 0,
+              range?.id === v.id ? range.end : v.value.length,
+            )
+          : v,
+      ),
+    });
+    highlight(undefined);
+  }
+  function theme(index: number) {
+    const apply = (v: Slide) =>
+      themed(v, palettes[index], palettes[d.palette ?? 0]);
+    commit({
+      ...d,
+      palette: index,
+      masters: d.masters?.map(apply),
+      slides: d.slides.map(apply),
+    });
+    defaults({ ...nextText, color: palettes[index][1] });
+  }
+  function storeClip(cut = false) {
+    clip.current = e ? { items: chosen } : { deck: subset(d, [page]) };
+    if (cut) e ? remove() : removeSlide();
+    else say(e ? "オブジェクトをコピーしました" : "スライドをコピーしました");
+  }
+  async function pasteClip() {
+    const data = clip.current;
+    if (data.items) return paste(data.items);
+    if (data.deck) return importDeck(data.deck, true);
+    const token = session.current;
+    try {
+      const entries = await navigator.clipboard.read();
+      if (token !== session.current || latest.current.snap !== snap) return;
+      for (const entry of entries) {
+        const image = entry.types.find((v) => v.startsWith("image/"));
+        if (image) {
+          const blob = await entry.getType(image);
+          if (token === session.current)
+            picture(new File([blob], "image", { type: image }));
+          return;
+        }
+        if (entry.types.includes("text/plain")) {
+          const value = await (await entry.getType("text/plain")).text();
+          if (token === session.current && latest.current.snap === snap) {
+            const tabular = value.includes("\t");
+            insert(
+              tabular ? "table" : "text",
+              tabular
+                ? Papa.unparse(
+                    Papa.parse<string[]>(value, { delimiter: "\t" }).data,
+                  )
+                : value,
+            );
+          }
+          return;
+        }
+      }
+    } catch {}
+    say("Ctrl / ⌘ + V で貼り付け");
+  }
+  function shiftSlide(dir: number) {
+    const slides = d.slides.slice();
+    slides.splice(n + dir, 0, ...slides.splice(n, 1));
+    commit({ ...d, slides }, n + dir);
+    clear();
+  }
+  function extreme(front: boolean) {
+    const rest = s.items.filter((v) => !ids.includes(v.id));
+    change({ items: front ? [...rest, ...chosen] : [...chosen, ...rest] });
+  }
+  function props() {
+    panel(true);
+    setLayers(false);
+  }
+  function slideChange(a: Partial<Slide>, all = false) {
+    if (all) commit({ ...d, slides: d.slides.map((v) => ({ ...v, ...a })) });
+    else change(a);
+  }
   const Z = fit * zoom;
   const [layers, setLayers] = useState(false);
   const [guides, guide] = useState<{ x?: number; y?: number }>({});
@@ -239,6 +362,8 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       x: number;
       y: number;
       mode: string;
+      copy?: boolean;
+      original?: Item[];
       moved: boolean;
       ids: string[];
     } | null>(null);
@@ -294,6 +419,30 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
   function selectedText(id: string, el: HTMLTextAreaElement) {
     const { selectionStart: start, selectionEnd: end } = el;
     highlight(start !== end ? { id, start, end } : undefined);
+  }
+  function listEnter(ev: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (ev.key !== "Enter" || ev.shiftKey || ev.nativeEvent.isComposing) return;
+    const el = ev.currentTarget;
+    const { value, selectionStart: pos, selectionEnd: end } = el;
+    if (pos !== end) return;
+    const start = value.lastIndexOf("\n", pos - 1) + 1;
+    const prefix = value.slice(start, pos).match(/^([ \t　]*)(• |(\d+)\. )/);
+    if (!prefix) return;
+    ev.preventDefault();
+    const empty =
+      pos === start + prefix[0].length && (!value[pos] || value[pos] === "\n");
+    const next = empty
+      ? ""
+      : "\n" +
+        prefix[1] +
+        (prefix[3] ? String(Number(prefix[3]) + 1) + ". " : "• ");
+    const at = empty ? start : pos;
+    const output = value.slice(0, at) + next + value.slice(pos);
+    modify({ value: output }, e?.id);
+    requestAnimationFrame(() => {
+      if (document.activeElement === el)
+        el.setSelectionRange(at + next.length, at + next.length);
+    });
   }
   function rangeTools(t: Item) {
     if (!range || range.id !== t.id || t.kind !== "text") return null;
@@ -411,6 +560,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       k === "table" ? 26 : 40,
       palettes[d.palette ?? 0][["text", "math", "table"].includes(k) ? 1 : 0],
     );
+    if (k === "text") Object.assign(obj, copyStyle(nextText));
     if (preset) obj.preset = preset;
     const obstacles = s.items.filter(
       (t) => !t.hidden && t.w * t.h < W * 720 * 0.85,
@@ -451,6 +601,9 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
   const saving = useRef(false);
   function newDeck(v: Deck, l: Link | null = null, existing?: DocumentRef) {
     setMaster("");
+    paint(undefined);
+    setTab("ホーム");
+    defaults(item("text", 0, 0, 0, 0, "", 40));
     writer.current = new Writer(existing);
     session.current++;
     folder(null);
@@ -706,8 +859,21 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     document.addEventListener("pointerdown", close);
     return () => document.removeEventListener("pointerdown", close);
   }, []);
+  useEffect(() => {
+    const el = stage.current!;
+    function wheel(ev: WheelEvent) {
+      if (!ev.ctrlKey && !ev.metaKey) return;
+      ev.preventDefault();
+      magnify((z) => clamp(z + (ev.deltaY < 0 ? 0.1 : -0.1), 0.4, 2));
+    }
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => el.removeEventListener("wheel", wheel);
+  }, []);
   const desk = useRef<Window | null>(null);
-  function start(withNotes = false) {
+  function start(withNotes = false, first = false) {
+    const index = d.slides.findIndex((v, i) => !v.skip && (first || i >= n));
+    const fallback = d.slides.findIndex((v) => !v.skip);
+    move(index >= 0 ? index : Math.max(0, fallback));
     if (withNotes) {
       desk.current = openConsole();
       if (!desk.current) {
@@ -745,6 +911,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     function copy(ev: ClipboardEvent) {
       if (!canHandle(ev) || (master && !e)) return;
       const page = e ? { ...slide(), items: chosen } : s;
+      clip.current = e ? { items: chosen } : { deck: subset(d, [page]) };
       const text = page.items
         .filter(
           (t) =>
@@ -838,7 +1005,23 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         return;
       }
       if (present) return;
-      if (cmd && k === "f") {
+      if (cmd && k === "/" && !master) {
+        ev.preventDefault();
+        show("commands");
+        return;
+      }
+      if (cmd && k === "k" && e && !master) {
+        ev.preventDefault();
+        show("link");
+        return;
+      }
+      if (cmd && ["b", "i", "u"].includes(k) && range && selectedRun) {
+        ev.preventDefault();
+        const mark = k === "b" ? "bold" : k === "i" ? "italic" : "underline";
+        styleNow({ [mark]: !selectedRun[mark] });
+        return;
+      }
+      if (cmd && (k === "f" || k === "h")) {
         ev.preventDefault();
         exitMaster();
         show("search");
@@ -850,16 +1033,47 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         return;
       }
       if (k === "escape") {
+        paint(undefined);
         if (master && !ids.length && !editing) setMaster("");
         clear();
         (document.activeElement as HTMLElement)?.blur();
         return;
       }
       if ((ev.target as Element).closest("input,textarea,select")) return;
+      if (k === "f2" && e?.kind === "text") {
+        ev.preventDefault();
+        select([e.id]);
+        edit(e.id);
+        return;
+      }
+      if (k === "pagedown" || k === "pageup") {
+        ev.preventDefault();
+        move(n + (k === "pagedown" ? 1 : -1));
+        return;
+      }
+      if (k === "tab" && e && document.activeElement === document.body) {
+        const available = s.items.filter((v) => !v.hidden && !locked(v));
+        if (available.length) {
+          ev.preventDefault();
+          const i = available.indexOf(e);
+          select(
+            expand(s.items, [
+              available[
+                (i + (ev.shiftKey ? -1 : 1) + available.length) %
+                  available.length
+              ].id,
+            ]),
+          );
+          return;
+        }
+      }
+
       if (cmd) {
         if (k === "z") history(!ev.shiftKey);
         else if (k === "y") history(false);
         else if (k === "o") open();
+        else if (k === "]" && e) layer(1);
+        else if (k === "[" && e) layer(-1);
         else if (k === "a")
           select(
             expand(
@@ -877,7 +1091,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         else return;
       } else if (k === "delete" || k === "backspace")
         e ? remove() : !master && removeSlide();
-      else if (k === "f5") start();
+      else if (k === "f5") start(false, !ev.shiftKey);
       else if (k.startsWith("arrow")) {
         const step = ev.shiftKey ? 10 : 1;
         const x = k === "arrowleft" ? -step : k === "arrowright" ? step : 0,
@@ -902,6 +1116,18 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     if (editing === t.id || ev.button !== 0) return;
     ev.stopPropagation();
     edit("");
+    if (painter) {
+      const targets = expand(s.items, [t.id]);
+      change({
+        items: s.items.map((v) =>
+          targets.includes(v.id) ? patchItem(v, copyStyle(painter)) : v,
+        ),
+      });
+      paint(undefined);
+      select(targets);
+      return;
+    }
+    highlight(undefined);
     const group = pick(t.id, ev.shiftKey);
     select(group);
     ev.currentTarget.setPointerCapture(ev.pointerId);
@@ -910,6 +1136,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       x: ev.clientX,
       y: ev.clientY,
       mode,
+      copy: !mode && (ev.ctrlKey || ev.metaKey),
       moved: false,
       ids: group,
     };
@@ -942,9 +1169,18 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       future.current = [];
       a.moved = true;
     }
-    const original = (
+    let original = (
       a.start.d.masters?.find((m) => m.id === master?.id) ?? a.start.d.slides[n]
     ).items;
+    if (a.copy && a.ids.length) {
+      if (!a.original) {
+        const copies = cloneSet(original.filter((t) => a.ids.includes(t.id)));
+        a.ids = copies.map((t) => t.id);
+        select(a.ids);
+        a.original = appendMotion(original, copies);
+      }
+      original = a.original;
+    }
     if (!a.mode && a.ids.length) {
       const r = bounds(
         original.filter((t) => a.ids.includes(t.id)).map(rotated),
@@ -985,6 +1221,10 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         guide({ x: sx.guide, y: sy.guide });
       } else guide({});
     }
+    if (!a.mode && ev.shiftKey) {
+      if (Math.abs(dx) > Math.abs(dy)) dy = 0;
+      else dx = 0;
+    }
     const items = original.map((t) => {
       if (!a.ids.includes(t.id)) return t;
       if (a.mode === "rotate") {
@@ -1022,6 +1262,74 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
             slides: d.slides.map((v, i) => (i === n ? { ...v, items } : v)),
           },
     });
+  }
+  function insertTools() {
+    return (
+      <>
+        {" "}
+        {master ? (
+          <button title="マスター一覧" onClick={() => show("masters")}>
+            <PanelsLeftBottom />
+            マスター
+          </button>
+        ) : (
+          <button onClick={() => show("gallery")}>
+            <PanelsTopLeft />
+            テンプレート
+          </button>
+        )}
+        <button onClick={() => insert("text", "テキスト")}>
+          <Type />
+          テキスト
+        </button>
+        {drop(
+          "shape",
+          <>
+            <Shapes />
+            図形
+          </>,
+          <>
+            {action("四角形", <Square />, () => insert("rect"))}
+            {action("楕円", <Circle />, () => insert("ellipse"))}
+            {action("直線", <Minus />, () => insert("line"))}
+            {action("矢印", <ArrowUpRight />, () => insert("arrow"))}
+            <hr />
+            <div className="presets">
+              {(Object.keys(shapes) as Preset[]).map((name) => (
+                <button
+                  key={name}
+                  onClick={() => insert("rect", "", name)}
+                  title={shapes[name][0]}
+                >
+                  <svg viewBox="0 0 100 100">
+                    <polygon points={shapes[name][1]} />
+                  </svg>
+                </button>
+              ))}
+            </div>
+          </>,
+        )}
+        <button onClick={() => pic.current?.click()}>
+          <Picture />
+          画像
+        </button>
+        <button onClick={() => insert("math", "E = mc^2")}>
+          <Sigma />
+          数式
+        </button>
+        <button
+          onClick={() =>
+            insert("table", "項目,測定値,理論値\nA,1.02,1.00\nB,2.01,2.00")
+          }
+        >
+          <Table2 />表
+        </button>
+        <button onClick={() => insert("chart", sample)}>
+          <ChartColumn />
+          グラフ
+        </button>
+      </>
+    );
   }
   function drop(id: string, button: ReactNode, children: ReactNode, cls = "") {
     return (
@@ -1098,6 +1406,315 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       wait(false);
     }
   }
+  const cmd = (
+    label: string,
+    icon: Command["icon"],
+    run: () => void,
+    key = "",
+    disabled = false,
+    active = false,
+  ): Command => ({ label, icon, run, key, disabled, active });
+  const grouped =
+    chosen.length > 1 && chosen.every((v) => v.group && v.group === e?.group);
+  const commands: Record<string, Command> = {
+    paste: cmd("貼り付け", I.ClipboardPaste, pasteClip, "Ctrl V"),
+    cut: cmd(
+      "切り取り",
+      I.Scissors,
+      () => storeClip(true),
+      "Ctrl X",
+      !e && d.slides.length === 1,
+    ),
+    copy: cmd("コピー", Copy, () => storeClip(), "Ctrl C"),
+    paint: cmd(
+      "書式コピー",
+      I.Paintbrush,
+      () => paint(painter ? undefined : e),
+      "",
+      !e,
+      !!painter,
+    ),
+    newSlide: cmd(
+      "新しいスライド",
+      I.GalleryVerticalEnd,
+      () => addSlide(),
+      "Ctrl M",
+    ),
+    duplicateSlide: cmd("スライドの複製", I.CopyPlus, duplicate),
+    deleteSlide: cmd(
+      "スライドの削除",
+      Trash2,
+      removeSlide,
+      "Delete",
+      d.slides.length === 1,
+    ),
+    sorter: cmd("一覧表示", LayoutGrid, () => {
+      clear();
+      show("sorter");
+    }),
+    templates: cmd("テンプレート", PanelsTopLeft, () => show("gallery")),
+    master: cmd("マスター", PanelsLeftBottom, () => show("masters")),
+    find: cmd("検索", Search, () => show("search"), "Ctrl F"),
+    replace: cmd("置換", I.Replace, () => show("search"), "Ctrl H"),
+    layers: cmd(
+      "レイヤー",
+      Layers,
+      () => {
+        panel(true);
+        setLayers(!layers);
+      },
+      "",
+      false,
+      layers && side,
+    ),
+    props: cmd(
+      "プロパティ",
+      SlidersHorizontal,
+      () => panel(!side),
+      "",
+      false,
+      side,
+    ),
+    grid: cmd(
+      "グリッドと吸着",
+      Grid2X2,
+      () => showGrid(!grid),
+      "",
+      false,
+      grid,
+    ),
+    guides: cmd(
+      "ガイド",
+      I.ScanLine,
+      () => center(!centers),
+      "",
+      false,
+      centers,
+    ),
+    ruler: cmd("ルーラー", I.Ruler, () => rulers(!ruler), "", false, ruler),
+    thumbs: cmd("サムネイル", I.PanelLeft, () => film(!rail), "", false, rail),
+    commands: cmd("操作を検索", Search, () => show("commands"), "Ctrl /"),
+    undo: cmd(
+      "元に戻す",
+      Undo2,
+      () => history(),
+      "Ctrl Z",
+      !past.current.length,
+    ),
+    redo: cmd(
+      "やり直す",
+      Redo2,
+      () => history(false),
+      "Ctrl Y",
+      !future.current.length,
+    ),
+    notes: cmd(
+      "発表者ノート",
+      StickyNote,
+      () => note(!notes),
+      "",
+      false,
+      notes,
+    ),
+    play: cmd("現在のページから", Play, () => start(), "Shift F5"),
+    start: cmd("最初から", I.Presentation, () => start(false, true), "F5"),
+    desk: cmd("発表者画面", MonitorPlay, () => start(true)),
+    skip: cmd(
+      page.skip ? "非表示を解除" : "スライドを非表示",
+      page.skip ? Eye : I.EyeOff,
+      () => change({ skip: !page.skip }),
+      "",
+      !page.skip && d.slides.filter((v) => !v.skip).length < 2,
+      !!page.skip,
+    ),
+    previous: cmd("前に移動", I.ArrowUp, () => shiftSlide(-1), "", !n),
+    next: cmd(
+      "後ろに移動",
+      I.ArrowDown,
+      () => shiftSlide(1),
+      "",
+      n === d.slides.length - 1,
+    ),
+    background: cmd("背景を全ページに", I.PaintBucket, () =>
+      slideChange({ bg: page.bg }, true),
+    ),
+    size: cmd("スライドのサイズ", I.Proportions, () => {
+      clear();
+      props();
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLSelectElement>(".props select")?.focus(),
+      );
+    }),
+    applyTransition: cmd("すべてに適用", I.CopyCheck, () =>
+      slideChange({ transition: page.transition }, true),
+    ),
+    timeline: cmd("順序とタイミング", Sparkles, () => show("timeline")),
+    removeFx: cmd(
+      "効果なし",
+      I.Eraser,
+      () => change({ items: setEffect(s.items, ids, undefined) }),
+      "",
+      !e,
+    ),
+    out: cmd("縮小", I.ZoomOut, () => magnify(Math.max(0.4, zoom - 0.1))),
+    in: cmd("拡大", I.ZoomIn, () => magnify(Math.min(2, zoom + 0.1))),
+    fit: cmd("全体を表示", Maximize, () => magnify(1)),
+    table: cmd("表", Table2, () =>
+      insert("table", "項目,測定値,理論値\nA,1.02,1.00\nB,2.01,2.00"),
+    ),
+    chart: cmd("グラフ", ChartColumn, () => insert("chart", sample)),
+    image: cmd("画像", Picture, () => pic.current?.click()),
+    text: cmd("テキスト", Type, () => insert("text", "テキスト")),
+    math: cmd("数式", Sigma, () => insert("math", "E = mc^2")),
+    matrix: cmd("行列", Grid2X2, () =>
+      insert("math", String.raw`\begin{pmatrix}a&b\\c&d\end{pmatrix}`),
+    ),
+    sum: cmd("総和", Sigma, () => insert("math", String.raw`\sum_{i=1}^n x_i`)),
+    integral: cmd("積分", I.Inspect, () =>
+      insert("math", String.raw`\int_a^b f(x)\,dx`),
+    ),
+    fraction: cmd("分数", I.Divide, () =>
+      insert("math", String.raw`\frac{a}{b}`),
+    ),
+    stamp: cmd("日付", I.Calendar, () =>
+      insert("text", new Date().toLocaleDateString("ja-JP")),
+    ),
+    link: cmd("リンク", I.Link, () => show("link"), "Ctrl K", !e),
+    front: cmd("前面へ", I.BringToFront, () => layer(1), "Ctrl ]", !e),
+    back: cmd("背面へ", I.SendToBack, () => layer(-1), "Ctrl [", !e),
+    top: cmd("最前面へ", ArrowUpToLine, () => extreme(true), "", !e),
+    bottom: cmd("最背面へ", ArrowDownToLine, () => extreme(false), "", !e),
+    group: cmd(
+      grouped ? "グループの解除" : "グループ",
+      grouped ? I.Ungroup : I.Group,
+      group,
+      "Ctrl G",
+      chosen.length < 2,
+    ),
+    lock: cmd(
+      "位置を固定",
+      I.Lock,
+      () => {
+        modify({ locked: true });
+        clear();
+        panel(true);
+        setLayers(true);
+      },
+      "",
+      !e,
+    ),
+    width: cmd(
+      "幅を揃える",
+      I.MoveHorizontal,
+      () => modify({ w: chosen[0].w }),
+      "",
+      chosen.length < 2,
+    ),
+    height: cmd(
+      "高さを揃える",
+      I.MoveVertical,
+      () => modify({ h: chosen[0].h }),
+      "",
+      chosen.length < 2,
+    ),
+    equal: cmd(
+      "同じサイズ",
+      I.Scaling,
+      () => modify({ w: chosen[0].w, h: chosen[0].h }),
+      "",
+      chosen.length < 2,
+    ),
+    rotate: cmd(
+      "90° 回転",
+      RotateCw,
+      () =>
+        change({
+          items: s.items.map((v) =>
+            ids.includes(v.id) ? { ...v, angle: (v.angle + 90) % 360 } : v,
+          ),
+        }),
+      "",
+      !e,
+    ),
+    duplicate: cmd("複製", I.CopyPlus, () => paste(chosen), "Ctrl D", !e),
+    remove: cmd("削除", Trash2, remove, "Delete", !e),
+    data: cmd(
+      "データ編集",
+      Table2,
+      () => show("data"),
+      "",
+      !e || !["table", "chart"].includes(e.kind),
+    ),
+    all: cmd(
+      "すべて選択",
+      I.SquareDashedMousePointer,
+      () =>
+        select(
+          expand(
+            s.items,
+            s.items.map((v) => v.id),
+          ),
+        ),
+      "Ctrl A",
+    ),
+    format: cmd("書式設定", SlidersHorizontal, props),
+    save: cmd("保存", Save, () => save(), "Ctrl S"),
+    open: cmd("開く", FolderOpen, open, "Ctrl O"),
+    pdf: cmd("PDF / 印刷", FileDown, () => window.print()),
+    ppt: cmd("PowerPoint に書き出し", Download, () => ppt(true)),
+    versions: cmd("変更履歴", History, () => show("versions")),
+    library: cmd("ライブラリ", I.Library, recent),
+  };
+  const alignIcons = [
+    I.AlignStartVertical,
+    I.AlignCenterVertical,
+    I.AlignEndVertical,
+    I.AlignStartHorizontal,
+    I.AlignCenterHorizontal,
+    I.AlignEndHorizontal,
+    I.AlignHorizontalSpaceAround,
+    I.AlignVerticalSpaceAround,
+  ];
+  [
+    "左端に揃える",
+    "左右の中央",
+    "右端に揃える",
+    "上端に揃える",
+    "上下の中央",
+    "下端に揃える",
+    "横方向に等間隔",
+    "縦方向に等間隔",
+  ].forEach(
+    (v, i) =>
+      (commands["align" + i] = cmd(
+        v,
+        alignIcons[i],
+        () => change({ items: arrange(s.items, ids, W, i) }),
+        "",
+        !e || (i > 5 && ids.length < 3),
+      )),
+  );
+  Object.entries(effects).forEach(
+    ([k, v]) =>
+      (commands["fx" + k] = cmd(
+        v + " 効果",
+        Sparkles,
+        () =>
+          change({ items: setEffect(s.items, ids, k as Item["animation"]) }),
+        "",
+        !e,
+      )),
+  );
+  const presenting = present
+    ? composed(d)
+        .slides.map((v, i) => ({ v, i }))
+        .filter(({ v }) => !v.skip)
+    : [];
+  const showing = presenting.length
+    ? presenting
+    : present
+      ? [{ v: page, i: n }]
+      : [];
   return (
     <>
       <input
@@ -1132,7 +1749,12 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
           ev.target.value = "";
         }}
       />
-      <main inert={present || !!modal || busy}>
+      <main
+        className={
+          (master ? "masterMode" : "office") + (painter ? " painting" : "")
+        }
+        inert={present || !!modal || busy}
+      >
         {master ? (
           <header className="masterHeader">
             <button title="マスター一覧" onClick={() => show("masters")}>
@@ -1181,43 +1803,25 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
               Lamina
             </button>
             <i />
-            {drop(
-              "files",
-              "ファイル",
-              <>
-                {action("新規作成", <FilePlus />, () => newDeck(blank()))}
-                {action("開く", <FolderOpen />, open, "Ctrl O")}
-                {action("PowerPoint を取り込む", <Import />, () =>
-                  pptFile.current?.click(),
-                )}
-                {action("スライドマスター", <PanelsLeftBottom />, () =>
-                  show("masters"),
-                )}
-                {action(
-                  "検索と置換",
-                  <Search />,
-                  () => show("search"),
-                  "Ctrl F",
-                )}
-                {action("この端末の資料", <HardDrive />, recent)}
-                {action("変更履歴", <History />, () => show("versions"))}
-                <hr />
-                {action("保存", <Save />, () => save(), "Ctrl S")}
-                {action(
-                  "名前を付けて保存",
-                  <Copy />,
-                  () => save(true),
-                  "Ctrl Shift S",
-                )}
-                {action("同期フォルダを使う", <FolderSync />, () =>
-                  show("sync"),
-                )}
-                <hr />
-                {action("サンプルを開く", <Monitor />, () =>
-                  newDeck(example()),
-                )}
-              </>,
-            )}
+            <div className="quickAccess">
+              <button title="保存 (Ctrl S)" onClick={() => save()}>
+                <Save />
+              </button>
+              <button
+                title="元に戻す"
+                disabled={!past.current.length}
+                onClick={() => history()}
+              >
+                <Undo2 />
+              </button>
+              <button
+                title="やり直す"
+                disabled={!future.current.length}
+                onClick={() => history(false)}
+              >
+                <Redo2 />
+              </button>
+            </div>
             <input
               aria-label="資料名"
               className="title"
@@ -1263,6 +1867,13 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
               </>,
               "export",
             )}
+            <button
+              className="historyBtn"
+              title="変更履歴を表示"
+              onClick={() => show("versions")}
+            >
+              <History />
+            </button>
             <button title="発表者ツール" onClick={() => start(true)}>
               <MonitorPlay />
             </button>
@@ -1272,165 +1883,208 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
             </button>
           </header>
         )}
-        <nav>
-          <button
-            title="元に戻す"
-            disabled={!past.current.length}
-            onClick={() => history()}
-          >
-            <Undo2 />
-          </button>
-          <button
-            title="やり直す"
-            disabled={!future.current.length}
-            onClick={() => history(false)}
-          >
-            <Redo2 />
-          </button>
-          <i />
-          <button className="active" title="選択" onClick={clear}>
-            <MousePointer2 fill="currentColor" />
-          </button>
-          <i />
-          {master ? (
-            <button title="マスター一覧" onClick={() => show("masters")}>
-              <PanelsLeftBottom />
-              マスター
+        {master ? (
+          <nav>
+            <button
+              title="元に戻す"
+              disabled={!past.current.length}
+              onClick={() => history()}
+            >
+              <Undo2 />
             </button>
-          ) : (
-            <button onClick={() => show("gallery")}>
-              <PanelsTopLeft />
-              テンプレート
+            <button
+              title="やり直す"
+              disabled={!future.current.length}
+              onClick={() => history(false)}
+            >
+              <Redo2 />
             </button>
-          )}
-          <button onClick={() => insert("text", "テキスト")}>
-            <Type />
-            テキスト
-          </button>
-          {drop(
-            "shape",
-            <>
-              <Shapes />
-              図形
-            </>,
-            <>
-              {action("四角形", <Square />, () => insert("rect"))}
-              {action("楕円", <Circle />, () => insert("ellipse"))}
-              {action("直線", <Minus />, () => insert("line"))}
-              {action("矢印", <ArrowUpRight />, () => insert("arrow"))}
-              <hr />
-              <div className="presets">
-                {(Object.keys(shapes) as Preset[]).map((name) => (
+            <i />
+            <button className="active" title="選択" onClick={clear}>
+              <MousePointer2 fill="currentColor" />
+            </button>
+            <i />
+            {insertTools()}
+            <b />
+            <button
+              title="レイヤー"
+              className={layers ? "active" : ""}
+              onClick={() => {
+                panel(true);
+                setLayers(!layers);
+              }}
+            >
+              <Layers />
+            </button>
+            <button
+              title="グリッドと吸着"
+              className={grid ? "active" : ""}
+              onClick={() => showGrid(!grid)}
+            >
+              <Grid2X2 />
+            </button>
+            <button
+              title="プロパティ"
+              className={side ? "active" : ""}
+              onClick={() => panel(!side)}
+            >
+              <SlidersHorizontal />
+            </button>
+          </nav>
+        ) : (
+          <Ribbon
+            file={drop(
+              "files",
+              "ファイル",
+              <>
+                {action("新規作成", <FilePlus />, () => newDeck(blank()))}
+                {action("開く", <FolderOpen />, open, "Ctrl O")}
+                {action("PowerPoint を取り込む", <Import />, () =>
+                  pptFile.current?.click(),
+                )}
+                {action("スライドマスター", <PanelsLeftBottom />, () =>
+                  show("masters"),
+                )}
+                {action(
+                  "検索と置換",
+                  <Search />,
+                  () => show("search"),
+                  "Ctrl F",
+                )}
+                {action("この端末の資料", <HardDrive />, recent)}
+                {action("変更履歴", <History />, () => show("versions"))}
+                <hr />
+                {action("保存", <Save />, () => save(), "Ctrl S")}
+                {action(
+                  "名前を付けて保存",
+                  <Copy />,
+                  () => save(true),
+                  "Ctrl Shift S",
+                )}
+                {action("同期フォルダを使う", <FolderSync />, () =>
+                  show("sync"),
+                )}
+                <hr />
+                {action("サンプルを開く", <Monitor />, () =>
+                  newDeck(example()),
+                )}
+              </>,
+            )}
+            tab={tab}
+            setTab={(v) => {
+              toggle("");
+              setTab(v);
+            }}
+            d={d}
+            s={s}
+            target={e}
+            current={current}
+            commands={commands}
+            change={styleNow}
+            slideChange={slideChange}
+            add={addSlide}
+            theme={theme}
+            insert={insert}
+            list={doList}
+          >
+            <nav className="quickInsert">
+              {insertTools()}
+              <button
+                title="グリッドと吸着"
+                className={grid ? "active" : ""}
+                onClick={() => showGrid(!grid)}
+              >
+                <Grid2X2 />
+                グリッド
+              </button>
+            </nav>
+          </Ribbon>
+        )}
+        <div className="workspace">
+          {rail && (
+            <aside className="slides">
+              <h3>
+                スライド <small>{d.slides.length}</small>
+                <b />
+                <button title="スライドを追加" onClick={() => addSlide()}>
+                  <Plus />
+                </button>
+              </h3>
+              <div className="thumbs">
+                {d.slides.map((v, j) => (
                   <button
-                    key={name}
-                    onClick={() => insert("rect", "", name)}
-                    title={shapes[name][0]}
+                    key={v.id}
+                    ref={(el) => {
+                      if (el && j === n)
+                        el.scrollIntoView({ block: "nearest" });
+                    }}
+                    draggable
+                    onDragStart={() => (dragIndex.current = j)}
+                    onDragOver={(a) => a.preventDefault()}
+                    onDrop={() => {
+                      const slides = d.slides.slice();
+                      if (dragIndex.current < 0) return;
+                      slides.splice(
+                        j,
+                        0,
+                        ...slides.splice(dragIndex.current, 1),
+                      );
+                      dragIndex.current = -1;
+                      commit({ ...d, slides }, j);
+                      clear();
+                    }}
+                    onContextMenu={(ev) => {
+                      if (master) return;
+                      ev.preventDefault();
+                      move(j);
+                      anchorAt({ x: ev.clientX, y: ev.clientY });
+                      show("slideMenu");
+                    }}
+                    className={
+                      "thumb " +
+                      (j === n ? "current" : "") +
+                      (v.skip ? " skipped" : "")
+                    }
+                    onClick={() => move(j)}
                   >
-                    <svg viewBox="0 0 100 100">
-                      <polygon points={shapes[name][1]} />
-                    </svg>
+                    <span>
+                      {j + 1}
+                      {v.skip && <I.EyeOff size={13} />}
+                    </span>
+                    <div
+                      className="mini"
+                      style={{ aspectRatio: W + "/720", background: v.bg }}
+                    >
+                      <div
+                        className="paper"
+                        style={{
+                          width: W,
+                          transform: "scale(calc(100cqw / " + W + "px))",
+                        }}
+                      >
+                        <Render s={compose(d, j)} />
+                      </div>
+                    </div>
                   </button>
                 ))}
               </div>
-            </>,
+            </aside>
           )}
-          <button onClick={() => pic.current?.click()}>
-            <Picture />
-            画像
-          </button>
-          <button onClick={() => insert("math", "E = mc^2")}>
-            <Sigma />
-            数式
-          </button>
-          <button
-            onClick={() =>
-              insert("table", "項目,測定値,理論値\nA,1.02,1.00\nB,2.01,2.00")
-            }
-          >
-            <Table2 />表
-          </button>
-          <button onClick={() => insert("chart", sample)}>
-            <ChartColumn />
-            グラフ
-          </button>
-          <b />
-          <button
-            title="レイヤー"
-            className={layers ? "active" : ""}
-            onClick={() => {
-              panel(true);
-              setLayers(!layers);
-            }}
-          >
-            <Layers />
-          </button>
-          <button
-            title="グリッドと吸着"
-            className={grid ? "active" : ""}
-            onClick={() => showGrid(!grid)}
-          >
-            <Grid2X2 />
-          </button>
-          <button
-            title="プロパティ"
-            className={side ? "active" : ""}
-            onClick={() => panel(!side)}
-          >
-            <SlidersHorizontal />
-          </button>
-        </nav>
-        <div className="workspace">
-          <aside className="slides">
-            <h3>
-              スライド <small>{d.slides.length}</small>
-              <b />
-              <button title="スライドを追加" onClick={() => addSlide()}>
-                <Plus />
-              </button>
-            </h3>
-            <div className="thumbs">
-              {d.slides.map((v, j) => (
-                <button
-                  key={v.id}
-                  ref={(el) => {
-                    if (el && j === n) el.scrollIntoView({ block: "nearest" });
-                  }}
-                  draggable
-                  onDragStart={() => (dragIndex.current = j)}
-                  onDragOver={(a) => a.preventDefault()}
-                  onDrop={() => {
-                    const slides = d.slides.slice();
-                    if (dragIndex.current < 0) return;
-                    slides.splice(j, 0, ...slides.splice(dragIndex.current, 1));
-                    dragIndex.current = -1;
-                    commit({ ...d, slides }, j);
-                    clear();
-                  }}
-                  className={"thumb " + (j === n ? "current" : "")}
-                  onClick={() => move(j)}
-                >
-                  <span>{j + 1}</span>
-                  <div
-                    className="mini"
-                    style={{ aspectRatio: W + "/720", background: v.bg }}
-                  >
-                    <div
-                      className="paper"
-                      style={{
-                        width: W,
-                        transform: "scale(calc(100cqw / " + W + "px))",
-                      }}
-                    >
-                      <Render s={compose(d, j)} />
-                    </div>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </aside>
           <section className="center">
             <div
               className="stage"
+              onContextMenu={(ev) => {
+                if (master || (ev.target as Element).closest("textarea"))
+                  return;
+                ev.preventDefault();
+                const id = (ev.target as Element).closest<HTMLElement>(
+                  "[data-item]",
+                )?.dataset.item;
+                if (!id) clear();
+                else if (!ids.includes(id)) select(expand(s.items, [id]));
+                anchorAt({ x: ev.clientX, y: ev.clientY });
+                show(id ? "objectMenu" : "canvasMenu");
+              }}
               ref={stage}
               onPointerDown={selectRect}
               onPointerMove={moving}
@@ -1466,6 +2120,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                     .map((t) => (
                       <div
                         key={t.id}
+                        data-item={t.id}
                         className={
                           "element " + (ids.includes(t.id) ? "selected" : "")
                         }
@@ -1489,6 +2144,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                       >
                         {editing === t.id ? (
                           <textarea
+                            onKeyDown={listEnter}
                             onSelect={(a) =>
                               selectedText(t.id, a.currentTarget)
                             }
@@ -1504,6 +2160,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                         ) : (
                           <Visual e={master ? field(t, d, n) : t} />
                         )}
+                        {t.link && <I.Link className="linkFlag" size={15} />}
                         {!master && t.animation && (
                           <span className="animationOrder">
                             {cues.get(t.id)?.click || "▶"}
@@ -1538,6 +2195,22 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                     </div>
                   )}
                 </div>
+                {centers && <div className="centerLines" />}
+                {ruler &&
+                  (["x", "y"] as const).map((axis) => (
+                    <div
+                      className={"measurement " + axis}
+                      key={axis}
+                      style={{ "--tick": 50 * Z + "px" } as React.CSSProperties}
+                    >
+                      {Array.from(
+                        { length: Math.ceil((axis === "x" ? W : 720) / 100) },
+                        (_, i) => (
+                          <span key={i}>{i * 100}</span>
+                        ),
+                      )}
+                    </div>
+                  ))}
                 {guides.x !== undefined && (
                   <div className="guide gx" style={{ left: guides.x * Z }} />
                 )}
@@ -1761,7 +2434,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                       value={s.transition}
                       onChange={(a) => change({ transition: a.target.value })}
                     >
-                      {["なし", "フェード", "スライド"].map((t) => (
+                      {["なし", ...Object.values(effects)].map((t) => (
                         <option key={t}>{t}</option>
                       ))}
                     </select>
@@ -1813,6 +2486,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                         <>
                           <label>テキスト</label>
                           <textarea
+                            onKeyDown={listEnter}
                             key={e.id}
                             onSelect={(a) =>
                               selectedText(e.id, a.currentTarget)
@@ -1841,9 +2515,11 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                           value={e.font}
                           onChange={(a) => modify({ font: a.target.value })}
                         >
-                          <option value="sans-serif">ゴシック</option>
-                          <option value="serif">明朝</option>
-                          <option value="monospace">等幅</option>
+                          {Object.entries(fonts).map(([v, label]) => (
+                            <option key={v} value={v}>
+                              {label}
+                            </option>
+                          ))}
                         </select>
                       )}
                       {num("size", "文字サイズ")}
@@ -2156,9 +2832,12 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       {present && (
         <Presenter
           desk={desk.current}
-          n={n}
-          deck={composed(d)}
-          move={move}
+          n={Math.max(
+            0,
+            showing.findIndex((v) => v.i === n),
+          )}
+          deck={{ ...d, slides: showing.map((v) => v.v) }}
+          move={(i) => move(showing[i].i)}
           stop={stop}
         />
       )}
@@ -2180,6 +2859,37 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
           close={() => show("")}
           apply={(item) => {
             modify(item);
+            show("");
+          }}
+        />
+      )}
+      {["objectMenu", "slideMenu", "canvasMenu", "commands"].includes(
+        modal,
+      ) && (
+        <Commands
+          close={() => show("")}
+          at={modal === "commands" ? undefined : context}
+          items={
+            modal === "commands"
+              ? Object.values(commands)
+              : (modal === "objectMenu"
+                  ? "cut copy paste duplicate paint link data group front back rotate lock timeline format remove"
+                  : modal === "slideMenu"
+                    ? "newSlide duplicateSlide copy cut paste previous next skip play deleteSlide"
+                    : "paste newSlide text image templates master all grid ruler guides sorter"
+                )
+                  .split(" ")
+                  .map((key) => commands[key])
+          }
+        />
+      )}
+      {modal === "link" && e && (
+        <LinkBox
+          deck={d}
+          target={e}
+          close={() => show("")}
+          save={(link) => {
+            modify({ link });
             show("");
           }}
         />
@@ -2276,6 +2986,9 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         modal !== "library" &&
         modal !== "versions" &&
         modal !== "import" &&
+        !["link", "objectMenu", "slideMenu", "canvasMenu", "commands"].includes(
+          modal,
+        ) &&
         modal !== "timeline" &&
         modal !== "masters" &&
         modal !== "sorter" &&

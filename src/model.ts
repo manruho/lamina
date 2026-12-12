@@ -26,6 +26,7 @@ export type Axis = {
   log?: boolean;
 };
 export type Item = {
+  link?: string;
   xAxis?: Axis;
   yAxis?: Axis;
   regression?: boolean;
@@ -69,6 +70,7 @@ export type Item = {
   exit?: boolean;
 };
 export type Slide = {
+  skip?: boolean;
   masterId?: string;
   origin?: string;
   name?: string;

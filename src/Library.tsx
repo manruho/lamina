@@ -191,15 +191,7 @@ export function Library({ current, versions, close, open, insert }: Props) {
                       <button title="コピーを作成" onClick={() => duplicate(d)}>
                         <Copy />
                       </button>
-                      <button
-                        title="ページを挿入"
-                        onClick={() =>
-                          insert({
-                            ...d,
-                            slides: d.slides.map((s) => ({ ...s, id: uid() })),
-                          })
-                        }
-                      >
+                      <button title="ページを挿入" onClick={() => insert(d)}>
                         <Import />
                       </button>
                       <button

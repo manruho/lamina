@@ -1,3 +1,4 @@
+import { fonts } from "./formatting";
 import { validAxis } from "./axes";
 import { restoreSource } from "./drawingText";
 import Papa from "papaparse";
@@ -358,11 +359,13 @@ function readText(
         underline: !!get("u") && get("u") !== "none",
       };
       if (!runs.length) {
-        text.font = /Mincho|Times|明朝/i.test(face)
-          ? "serif"
-          : /Courier|Mono|Consolas/i.test(face)
-            ? "monospace"
-            : "sans-serif";
+        text.font = Object.hasOwn(fonts, face)
+          ? face
+          : /Mincho|Times|明朝/i.test(face)
+            ? "serif"
+            : /Courier|Mono|Consolas/i.test(face)
+              ? "monospace"
+              : "sans-serif";
         text.size = run.size;
         text.bold = run.bold;
         text.color = run.color;

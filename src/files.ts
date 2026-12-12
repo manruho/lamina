@@ -1,3 +1,4 @@
+import { officeFont, fonts } from "./formatting";
 import { validAxis } from "./axes";
 import { composed } from "./masters";
 import { containsMath } from "./Formula";
@@ -19,6 +20,8 @@ export function valid(d: Deck) {
   function check(e: Item) {
     return (
       typeof e.id === "string" &&
+      (e.link === undefined ||
+        (typeof e.link === "string" && /^(#|https?:\/\/)/i.test(e.link))) &&
       [
         "text",
         "wave",
@@ -82,7 +85,8 @@ export function valid(d: Deck) {
         /^data:image\/(png|jpg|jpeg|webp|gif|svg\+xml);base64,/.test(
           e.value,
         )) &&
-      ["serif", "sans-serif", "monospace"].includes(e.font)
+      typeof e.font === "string" &&
+      Object.hasOwn(fonts, e.font)
     );
   }
   return (
@@ -101,6 +105,7 @@ export function valid(d: Deck) {
     [...d.slides, ...(d.masters ?? [])].every(
       (s) =>
         typeof s.id === "string" &&
+        (s.skip === undefined || typeof s.skip === "boolean") &&
         (s.masterId === undefined ||
           d.masters?.some((m) => m.id === s.masterId) === true) &&
         typeof s.notes === "string" &&
@@ -168,12 +173,7 @@ export async function editablePptx(deck: Deck) {
       const color = t.color.slice(1);
       const transparency = Math.round(100 * (1 - (t.opacity ?? 1)));
       const fontSize = t.size * 0.75;
-      const fontFace =
-        t.font === "serif"
-          ? "Yu Mincho"
-          : t.font === "monospace"
-            ? "MS Gothic"
-            : "Yu Gothic";
+      const fontFace = officeFont(t.font);
       if (
         t.kind === "text" &&
         (t.inlineTex === false || !containsMath(t.value))
