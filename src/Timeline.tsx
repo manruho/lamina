@@ -1,3 +1,4 @@
+import { hasText } from "./diagram";
 import { locked } from "./geometry";
 import { applyMotion, ordered } from "./motion";
 import { useState, useEffect } from "react";
@@ -63,7 +64,7 @@ const labels = {
   chart: "グラフ",
 };
 function name(t: Item) {
-  return (t.kind === "text" || t.kind === "math") && t.value
+  return (hasText(t) || t.kind === "math") && t.value
     ? t.value.slice(0, 40)
     : labels[t.kind];
 }

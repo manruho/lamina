@@ -63,7 +63,7 @@ export function arrange(
   action: number,
 ) {
   const sets = new Map<string, Item[]>();
-  for (const t of items.filter((t) => ids.includes(t.id))) {
+  for (const t of items.filter((t) => ids.includes(t.id) && !t.from)) {
     const k = t.group || t.id;
     sets.set(k, [...(sets.get(k) ?? []), t]);
   }
@@ -72,6 +72,7 @@ export function arrange(
     box: bounds(group.map(rotated)),
   }));
   if (!blocks.length) return items;
+  if (action >= 6 && blocks.length < 3) return items;
   const area =
     blocks.length === 1
       ? { x: 0, y: 0, w: width, h: 720 }
@@ -147,4 +148,67 @@ export function resize(
     x: t.x + (t.w - w) / 2 + a * c - b * s,
     y: t.y + (t.h - h) / 2 + a * s + b * c,
   };
+}
+
+export type EqualGap = {
+  axis: "x" | "y";
+  starts: number[];
+  gap: number;
+  cross: number;
+};
+// Compare only adjacent, non-overlapping neighbours in the same row or column.
+export function spaceSnap(
+  axis: "x" | "y",
+  box: Box,
+  dx: number,
+  dy: number,
+  others: Box[],
+  tolerance: number,
+) {
+  const horizontal = axis === "x",
+    prop = horizontal ? "w" : "h",
+    cross = horizontal ? "y" : "x",
+    depth = horizontal ? "h" : "w";
+  const target = box[axis] + (horizontal ? dx : dy),
+    length = box[prop];
+  const mid = box[cross] + (horizontal ? dy : dx) + box[depth] / 2;
+  const neighbours = others.filter(
+    (b) => b[cross] <= mid && b[cross] + b[depth] >= mid,
+  );
+  const left = neighbours
+    .filter((b) => b[axis] + b[prop] <= target)
+    .sort((a, b) => b[axis] + b[prop] - a[axis] - a[prop]);
+  const right = neighbours
+    .filter((b) => b[axis] >= target + length)
+    .sort((a, b) => a[axis] - b[axis]);
+  let best: { value: number; marker: EqualGap } | undefined;
+  let distance = tolerance;
+  function candidate(position: number, gap: number, starts: number[]) {
+    const diff = Math.abs(position - target);
+    if (gap < 4 || diff >= distance) return;
+    distance = diff;
+    best = {
+      value: position - box[axis],
+      marker: { axis, starts, gap, cross: mid },
+    };
+  }
+  const [a, b] = left,
+    [c, d] = right;
+  if (a && c) {
+    const x = a[axis] + a[prop],
+      gap = (c[axis] - x - length) / 2;
+    candidate(x + gap, gap, [x, c[axis] - gap]);
+  }
+  if (a && b) {
+    const x = b[axis] + b[prop],
+      gap = a[axis] - x,
+      end = a[axis] + a[prop];
+    candidate(end + gap, gap, [x, end]);
+  }
+  if (c && d) {
+    const x = c[axis] + c[prop],
+      gap = d[axis] - x;
+    candidate(c[axis] - gap - length, gap, [c[axis] - gap, x]);
+  }
+  return best;
 }

@@ -1,3 +1,4 @@
+import { hasText } from "./diagram";
 import { compose } from "./masters";
 import { useEffect, useState } from "react";
 import {
@@ -97,8 +98,7 @@ export function Library({ current, versions, close, open, insert }: Props) {
           s.notes.toLowerCase().includes(query.toLowerCase()) ||
           s.items.some(
             (e) =>
-              e.kind === "text" &&
-              e.value.toLowerCase().includes(query.toLowerCase()),
+              hasText(e) && e.value.toLowerCase().includes(query.toLowerCase()),
           ),
       ),
   );

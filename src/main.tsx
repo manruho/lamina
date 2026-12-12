@@ -123,6 +123,8 @@ import {
   resize,
   rotated,
   snapAxis,
+  spaceSnap,
+  type EqualGap,
   type Box,
 } from "./geometry";
 import { Align, SelectionBar, LayersPanel } from "./Arrange";
@@ -386,7 +388,11 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
   }
   const Z = fit * zoom;
   const [layers, setLayers] = useState(false);
-  const [guides, guide] = useState<{ x?: number; y?: number }>({});
+  const [guides, guide] = useState<{
+    x?: number;
+    y?: number;
+    gaps?: EqualGap[];
+  }>({});
   const [marquee, marque] = useState<Box>();
   const paper = useRef<HTMLDivElement>(null);
   const box = chosen.length ? bounds(chosen.map(rotated)) : null;
@@ -1352,7 +1358,13 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         dy = Math.round((r.y + dy) / 20) * 20 - r.y;
       } else if (!ev.altKey) {
         const others = original
-          .filter((t) => !a.ids.includes(t.id) && !t.hidden)
+          .filter(
+            (t) =>
+              !a.ids.includes(t.id) &&
+              !t.hidden &&
+              !t.from &&
+              t.kind !== "wave",
+          )
           .map(rotated);
         const sx = snapAxis(
           r.x,
@@ -1378,9 +1390,35 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
           ],
           5 / Z,
         );
-        dx = sx.value;
-        dy = sy.value;
-        guide({ x: sx.guide, y: sy.guide });
+        const lockY = ev.shiftKey && Math.abs(dx) > Math.abs(dy),
+          lockX = ev.shiftKey && !lockY;
+        const gx = lockX
+          ? undefined
+          : spaceSnap(
+              "x",
+              r,
+              dx,
+              lockY ? 0 : sy.value,
+              others,
+              sx.guide === undefined ? 5 / Z : Math.abs(dx - sx.value) + 0.001,
+            );
+        const gy = lockY
+          ? undefined
+          : spaceSnap(
+              "y",
+              r,
+              lockX ? 0 : sx.value,
+              dy,
+              others,
+              sy.guide === undefined ? 5 / Z : Math.abs(dy - sy.value) + 0.001,
+            );
+        dx = lockX ? 0 : (gx?.value ?? sx.value);
+        dy = lockY ? 0 : (gy?.value ?? sy.value);
+        guide({
+          x: lockX || gx ? undefined : sx.guide,
+          y: lockY || gy ? undefined : sy.guide,
+          gaps: [...(gx ? [gx.marker] : []), ...(gy ? [gy.marker] : [])],
+        });
       } else guide({});
     }
     if (!a.mode && ev.shiftKey) {
@@ -2528,6 +2566,21 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                       )}
                     </div>
                   ))}
+                {guides.gaps?.map(({ axis, starts, gap, cross }) =>
+                  starts.map((start, i) => (
+                    <div
+                      key={axis + i}
+                      className={"gapGuide gap-" + axis}
+                      style={
+                        axis === "x"
+                          ? { left: start * Z, top: cross * Z, width: gap * Z }
+                          : { left: cross * Z, top: start * Z, height: gap * Z }
+                      }
+                    >
+                      <span>{+gap.toFixed(1)}</span>
+                    </div>
+                  )),
+                )}
                 {guides.x !== undefined && (
                   <div className="guide gx" style={{ left: guides.x * Z }} />
                 )}
@@ -2827,12 +2880,12 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                           />
                           {rangeTools(e)}
                           {isNode(e) && (
-                            <label className="row">
-                              文字色
+                            <>
+                              <label>文字色</label>
                               {color(textColor(e), (labelColor) =>
                                 modify({ labelColor }, "label"),
                               )}
-                            </label>
+                            </>
                           )}
                           <label className="inlineToggle">
                             <input

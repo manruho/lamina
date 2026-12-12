@@ -802,3 +802,70 @@
 .stage .element.wireTarget {
   outline: calc(3px * var(--unit)) solid #099e88;
 }
+.gapGuide {
+  position: absolute;
+  z-index: 8;
+  pointer-events: none;
+  border: solid #dc327b;
+  border-width: 0;
+  background: #dc327b;
+  display: grid;
+  place-items: center;
+}
+.gapGuide::before,
+.gapGuide::after {
+  content: "";
+  position: absolute;
+  background: #dc327b;
+}
+.gap-x {
+  height: 1px;
+}
+.gap-y {
+  width: 1px;
+}
+.gap-x::before,
+.gap-x::after {
+  height: 11px;
+  width: 1px;
+  top: -5px;
+}
+.gap-y::before,
+.gap-y::after {
+  width: 11px;
+  height: 1px;
+  left: -5px;
+}
+.gap-x::before {
+  left: 0;
+}
+.gap-x::after {
+  right: 0;
+}
+.gap-y::before {
+  top: 0;
+}
+.gap-y::after {
+  bottom: 0;
+}
+.gapGuide span {
+  position: absolute;
+  background: #cb226b;
+  color: white;
+  border-radius: 4px;
+  font: 600 10px/16px sans-serif;
+  padding: 0 4px;
+}
+.gap-x span {
+  bottom: 7px;
+}
+.gap-y span {
+  left: 7px;
+}
+
+.shapeStrip:has(button:nth-child(17)) {
+  grid-template-columns: repeat(9, auto);
+}
+.sheet:has(.gapGuide) .wireStart {
+  visibility: hidden;
+}

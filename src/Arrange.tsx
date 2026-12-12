@@ -1,3 +1,4 @@
+import { hasText } from "./diagram";
 import {
   AlignStartVertical,
   AlignCenterVertical,
@@ -153,7 +154,7 @@ export function LayersPanel({
             <span style={{ background: t.color }} />
             {t.group && <Group />}
             <strong>
-              {t.kind === "text" || t.kind === "math"
+              {(hasText(t) || t.kind === "math") && t.value
                 ? t.value
                 : namesByKind[t.kind]}
             </strong>

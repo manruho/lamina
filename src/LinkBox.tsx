@@ -1,3 +1,4 @@
+import { hasText } from "./diagram";
 import { useState } from "react";
 import { Link, Unlink, X } from "lucide-react";
 import type { Item, Deck } from "./model";
@@ -68,7 +69,7 @@ export function LinkBox({
                 <option disabled={s.skip} key={s.id} value={"#" + s.id}>
                   {i + 1}.{" "}
                   {s.items
-                    .find((t) => t.kind === "text" && !t.hidden)
+                    .find((t) => hasText(t) && t.value && !t.hidden)
                     ?.value.slice(0, 30)}
                 </option>
               ))}
