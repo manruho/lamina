@@ -34,7 +34,7 @@ export const rowsOf = (value: string) =>
   value
     ? Papa.parse<string[]>(value, { delimiter: ",", skipEmptyLines: false })
         .data
-    : [["位置", "合成波", "波 1", "波 2"], ...waveData];
+    : [["位置", "合成波", "波 1", "波 2"], ...waveData.map((row) => [...row])];
 export const mode = (e: Item) => e.chartType ?? (e.value ? "bar" : "line");
 export const seriesColors = (color: string) => [
   color,
@@ -46,9 +46,13 @@ export const seriesColors = (color: string) => [
   "#789142",
 ];
 export function Chart({ e }: { e: Item }) {
-  const [header, ...rows] = rowsOf(e.value),
+  const [header, ...source] = rowsOf(e.value),
     kind = mode(e),
     palette = seriesColors(e.color);
+  const rows =
+    kind === "scatter"
+      ? source.filter((r) => r[0]?.trim() && Number.isFinite(Number(r[0])))
+      : source;
   const values = header
     .slice(1)
     .map((_, i) =>
@@ -64,8 +68,10 @@ export function Chart({ e }: { e: Item }) {
   const minX = xs.reduce((a, b) => Math.min(a, b), Infinity),
     maxX = xs.reduce((a, b) => Math.max(a, b), -Infinity);
   const x = (i: number) =>
-    kind === "scatter" && maxX > minX
-      ? 60 + (520 * (xs[i] - minX)) / (maxX - minX)
+    kind === "scatter"
+      ? maxX === minX
+        ? 320
+        : 60 + (520 * (xs[i] - minX)) / (maxX - minX)
       : 60 + step * (i + 0.5);
   const pie = values[0].map((v) => (Number.isFinite(v) && v > 0 ? v : 0));
   const total = pie.reduce((a, b) => a + b, 0);
@@ -133,20 +139,26 @@ export function Chart({ e }: { e: Item }) {
             </g>
           ))}
           <path d={"M60 " + y(0) + "h520"} stroke="#98a7be" />
-          {kind === "scatter" && maxX > minX
-            ? Array.from({ length: 6 }, (_, i) => (
-                <text key={i} textAnchor="middle" x={60 + 104 * i} y="343">
-                  {fmt(minX + (i * (maxX - minX)) / 5)}
-                </text>
-              ))
-            : rows.map(
-                (row, i) =>
-                  i % Math.ceil(rows.length / 9) === 0 && (
-                    <text key={i} textAnchor="middle" x={x(i)} y="343">
-                      {row[0]}
-                    </text>
-                  ),
-              )}
+          {kind === "scatter" && maxX === minX ? (
+            <text x="320" y="343" textAnchor="middle">
+              {fmt(minX)}
+            </text>
+          ) : kind === "scatter" && maxX > minX ? (
+            Array.from({ length: 6 }, (_, i) => (
+              <text key={i} textAnchor="middle" x={60 + 104 * i} y="343">
+                {fmt(minX + (i * (maxX - minX)) / 5)}
+              </text>
+            ))
+          ) : (
+            rows.map(
+              (row, i) =>
+                i % Math.ceil(rows.length / 9) === 0 && (
+                  <text key={i} textAnchor="middle" x={x(i)} y="343">
+                    {row[0]}
+                  </text>
+                ),
+            )
+          )}
           {values.map((data, j) => {
             const c = palette[j % palette.length],
               width = (step * 0.75) / values.length;
@@ -306,19 +318,26 @@ export function DataEditor({
       return;
     }
     warn("");
-    set({ ...e, value: Papa.unparse(data, { newline: "\n" }) });
+    const value = Papa.unparse(data, { newline: "\n" });
+    set({ ...e, chartType: mode(e), value: value || '""' });
   };
-  function paste(text: string, at?: [number, number]) {
-    const data = Papa.parse<string[]>(text.trimEnd(), {
-      delimiter: text.includes("\t") ? "\t" : ",",
-      skipEmptyLines: true,
+  function paste(text: string, at?: [number, number], extension = "") {
+    const data = Papa.parse<string[]>(text.replace(/(\r\n|\r|\n)$/, ""), {
+      delimiter:
+        extension === "csv"
+          ? ","
+          : extension === "tsv" || text.includes("\t")
+            ? "\t"
+            : ",",
+      skipEmptyLines: false,
     }).data;
     if (!data.length) return;
     if (!at) return replace(data);
     const [i, j] = at;
+    const width = data.reduce((w, r) => Math.max(w, r.length), 0);
     data.forEach((r, y) => {
       rows[i + y] ??= [];
-      r.forEach((v, x) => (rows[i + y][j + x] = v));
+      for (let x = 0; x < width; x++) rows[i + y][j + x] = r[x] ?? "";
     });
     replace(rows);
   }
@@ -335,7 +354,12 @@ export function DataEditor({
             accept=".csv,.tsv,.txt"
             onChange={async (a) => {
               const f = a.target.files?.[0];
-              if (f) paste(await f.text());
+              if (f)
+                paste(
+                  await f.text(),
+                  undefined,
+                  f.name.toLowerCase().split(".").pop(),
+                );
               a.target.value = "";
             }}
           />
@@ -348,7 +372,10 @@ export function DataEditor({
               download(
                 new Blob([
                   "\ufeff",
-                  Papa.unparse(rows, { escapeFormulae: true }),
+                  Papa.unparse(rows, {
+                    escapeFormulae:
+                      /^(?![+-]?(?:\d+\.?\d*|\.\d+)(?:[Ee][+-]?\d+)?$)[=+\-@\t\r]/,
+                  }),
                 ]),
                 "data.csv",
               )

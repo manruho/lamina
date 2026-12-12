@@ -334,7 +334,10 @@ function App({ initial }: { initial: Deck }) {
     if (["table", "chart", "math"].includes(k)) panel(true);
     if (k === "text") edit(obj.id);
   }
+  const session = useRef(0);
+  const saving = useRef(false);
   function newDeck(v: Deck, l: Link | null = null) {
+    session.current++;
     folder(null);
     link.current = l;
     past.current = [];
@@ -373,6 +376,9 @@ function App({ initial }: { initial: Deck }) {
     const name =
       (d.title || "Lamina").replace(/[\\/:*?"<>|]/g, "_") + ".lamina";
     if (!("showSaveFilePicker" in window)) return download(pack(d), name);
+    if (saving.current) return say("ファイルに保存中です");
+    const token = session.current;
+    saving.current = true;
     try {
       const prev = as ? null : link.current;
       if (prev && (await prev.handle.getFile()).lastModified !== prev.stamp) {
@@ -385,13 +391,29 @@ function App({ initial }: { initial: Deck }) {
           ...pickerOptions,
           suggestedName: name,
         }));
+      const stamp = prev?.stamp ?? (await handle.getFile()).lastModified;
       const stream = await handle.createWritable();
-      await stream.write(pack(d));
-      await stream.close();
-      link.current = { handle, stamp: (await handle.getFile()).lastModified };
+      try {
+        await stream.write(pack(d));
+        if ((await handle.getFile()).lastModified !== stamp) {
+          await stream.abort();
+          if (token === session.current) show("conflict");
+          else say("保存先が更新されたため上書きを中止しました");
+          return;
+        }
+        await stream.close();
+      } catch (err) {
+        await stream.abort().catch(() => {});
+        throw err;
+      }
+      const written = await handle.getFile();
+      if (token !== session.current) return;
+      link.current = { handle, stamp: written.lastModified };
       say("ファイルに保存しました");
     } catch (err) {
       problem(err);
+    } finally {
+      saving.current = false;
     }
   }
   async function recent() {
@@ -440,7 +462,10 @@ function App({ initial }: { initial: Deck }) {
     }, 10000);
     return () => clearTimeout(timer);
   }, [backup, d]);
+  const latest = useRef({ snap, commit, add });
+  latest.current = { snap, commit, add };
   function picture(file?: File) {
+    const token = session.current;
     if (!file) return;
     if (!/^image\/(png|jpeg|jpg|webp|gif|svg\+xml)$/.test(file.type))
       return say("PNG、JPEG、WebP、GIF、SVG を選んでください");
@@ -451,7 +476,27 @@ function App({ initial }: { initial: Deck }) {
         const f = Math.min(720 / img.width, 480 / img.height),
           w = img.width * f,
           h = img.height * f;
-        add(item("image", (W - w) / 2, (720 - h) / 2, w, h, img.src));
+        if (token !== session.current) return;
+        const live = latest.current;
+        const current = live.snap.d;
+        const target = current.slides.findIndex((v) => v.id === s.id);
+        if (target < 0) return;
+        const image = item(
+          "image",
+          (current.width - w) / 2,
+          (720 - h) / 2,
+          w,
+          h,
+          img.src,
+        );
+        if (target === live.snap.n) live.add(image);
+        else
+          live.commit({
+            ...current,
+            slides: current.slides.map((v, i) =>
+              i === target ? { ...v, items: [...v.items, image] } : v,
+            ),
+          });
       };
       img.onerror = () => say("画像を読み込めません");
       img.src = String(reader.result);
@@ -747,8 +792,15 @@ function App({ initial }: { initial: Deck }) {
         {label}
         <input
           type="number"
-          value={Math.round(e![prop])}
+          key={e!.id + prop}
+          defaultValue={Math.round(e![prop])}
+          ref={(node) => {
+            if (node && document.activeElement !== node)
+              node.value = String(Math.round(e![prop]));
+          }}
+          onBlur={(a) => (a.target.value = String(Math.round(e![prop])))}
           onChange={(a) =>
+            a.target.value !== "" &&
             modify(
               {
                 [prop]: Math.max(
