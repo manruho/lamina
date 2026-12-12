@@ -42,6 +42,8 @@ assert.equal(
 );
 await p.getByText("保存済み", { exact: true }).waitFor({ state: "attached" });
 await p.reload();
+await el("波の干渉と").locator(".animationOrder").waitFor();
+assert.equal(await p.locator(".sheet .animationOrder").count(), 4);
 await click("発表");
 const stage = p.locator(".present");
 await stage.waitFor();

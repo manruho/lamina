@@ -31,6 +31,7 @@ import { DataEditor, SwitchType, sample } from "./Data";
 import {
   useState,
   useEffect,
+  useLayoutEffect,
   useRef,
   type PointerEvent as PE,
   type ReactNode,
@@ -652,7 +653,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     };
     reader.readAsDataURL(file);
   }
-  useEffect(() => {
+  useLayoutEffect(() => {
     let active = true;
     status("保存中");
     const owner = writer.current;
