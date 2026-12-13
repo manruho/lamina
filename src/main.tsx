@@ -353,6 +353,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         page,
         width: W,
         paper: d.paper,
+        macros: d.macros,
         whole: !e,
         masters: e ? undefined : subset(d, [page]).masters,
       }),
@@ -864,7 +865,13 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
   function importDeck(data: Deck, insert: boolean) {
     preview(undefined);
     if (!insert) return newDeck(data);
-    commit(insertPages(d, n, data), n + 1);
+    try {
+      commit(insertPages(d, n, data), n + 1);
+    } catch (error) {
+      show("");
+      say((error as Error).message);
+      return;
+    }
     clear();
     show("");
   }
@@ -1220,9 +1227,17 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       const original = data.getData(type);
       if (original) {
         try {
-          const { page, width, paper, whole, masters } = JSON.parse(original);
+          const { page, width, paper, macros, whole, masters } =
+            JSON.parse(original);
           if (whole && master) return;
-          const deck = { ...blank(), width, paper, slides: [page], masters };
+          const deck = {
+            ...blank(),
+            width,
+            paper,
+            macros,
+            slides: [page],
+            masters,
+          };
           if (!valid(deck)) return;
           if (whole)
             importDeck(

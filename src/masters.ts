@@ -1,6 +1,7 @@
 import { hasText, route } from "./diagram";
 import { type Deck, type Item, type Slide, uid } from "./model";
 import { patchItem } from "./runs";
+import { typeset } from "./Formula";
 import { cloneSet } from "./geometry";
 
 export function field(t: Item, d: Deck, i: number) {
@@ -60,6 +61,25 @@ export function resizePage(v: Slide, r: number) {
       })),
     ),
   };
+}
+function mergeMacros(current = "", incoming = "") {
+  if (
+    !incoming ||
+    current === incoming ||
+    ("\n" + current + "\n").includes("\n" + incoming + "\n")
+  )
+    return current || undefined;
+  const source = [current, incoming].filter(Boolean).join("\n");
+  if (source.length > 8000)
+    throw Error("共有マクロが8,000文字を超えるため、ページを挿入できません。");
+  try {
+    typeset("", true, true, source);
+  } catch {
+    throw Error(
+      "ページを挿入できません。共有マクロの重複や定義を確認してください。",
+    );
+  }
+  return source;
 }
 export function insertPages(d: Deck, n: number, data: Deck): Deck {
   const factor = Math.min(1, d.width / data.width);
@@ -126,5 +146,5 @@ export function insertPages(d: Deck, n: number, data: Deck): Deck {
       masterId: v.masterId ? mapping.get(v.masterId) : undefined,
     })),
   );
-  return { ...d, masters, slides };
+  return { ...d, masters, slides, macros: mergeMacros(d.macros, data.macros) };
 }

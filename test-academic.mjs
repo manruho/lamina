@@ -262,6 +262,15 @@ await upload.setInputFiles({
 });
 await click("新しい資料で開く");
 await sheet.locator(".equation .mathbb").first().waitFor();
+await click("ファイル");
+await click("新規作成");
+await upload.setInputFiles({
+  name: "proof.pptx",
+  mimeType: "application/zip",
+  buffer: await readFile(pptx),
+});
+await click("選択したページを挿入");
+await sheet.locator(".equation .mathbb").first().waitFor();
 assert.deepEqual(errors, []);
 await browser.close();
 console.log(
