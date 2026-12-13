@@ -1,6 +1,22 @@
 import type { Item } from "./model";
 import { patchItem } from "./runs";
-export const fonts: Record<string, string> = {
+export const japaneseFonts = {
+  "Zen Kaku Gothic New": "Zen 角ゴシック New",
+  "Shippori Mincho": "しっぽり明朝",
+  "Zen Maru Gothic": "Zen 丸ゴシック",
+};
+export const latinFonts = {
+  Inter: "Inter",
+  "DM Sans": "DM Sans",
+  "Source Sans 3": "Source Sans 3",
+  "Barlow Condensed": "Barlow Condensed",
+  "Playfair Display": "Playfair Display",
+  "Crimson Text": "Crimson Text",
+  "DM Serif Text": "DM Serif Text",
+  "IBM Plex Mono": "IBM Plex Mono",
+  "Space Mono": "Space Mono",
+};
+export const systemFonts = {
   "sans-serif": "ゴシック",
   serif: "明朝",
   monospace: "等幅",
@@ -17,6 +33,11 @@ export const fonts: Record<string, string> = {
   Verdana: "Verdana",
   "Courier New": "Courier New",
   Consolas: "Consolas",
+};
+export const fonts: Record<string, string> = {
+  ...systemFonts,
+  ...japaneseFonts,
+  ...latinFonts,
 };
 export const officeFont = (font: string) =>
   font === "serif"

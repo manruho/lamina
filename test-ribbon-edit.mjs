@@ -58,6 +58,59 @@ await menu("スライドの削除");
 await click("発表");
 await p.locator(".toast").filter({ hasText: "発表できる" }).waitFor();
 assert.equal(await p.locator(".present").count(), 0);
+await click("ファイル");
+await click("新規作成");
+await p.getByRole("tab", { name: "デザイン", exact: true }).click();
+await p.getByLabel("スライドの背景", { exact: true }).fill("#00ff00");
+await p.getByRole("tab", { name: "ホーム", exact: true }).click();
+await click("テキスト");
+await p.locator(".sheet textarea").fill("明るい背景");
+await p.keyboard.press("Escape");
+assert.equal(
+  await el("明るい背景").evaluate((node) => node.style.color),
+  "rgb(16, 33, 66)",
+);
+await click("テンプレート");
+await click("データ解析");
+await click("全5枚で新規作成");
+await p.evaluate(() => navigator.clipboard.writeText("暗い背景"));
+await p.keyboard.press("Control+v");
+assert.equal(
+  await el("暗い背景").evaluate((node) => node.style.color),
+  "rgb(255, 255, 255)",
+);
+await click("ファイル");
+await click("スライドマスター");
+await click("作成して編集");
+await p.evaluate(() => navigator.clipboard.writeText("共通の注記"));
+await p.keyboard.press("Control+v");
+assert.equal(
+  await el("共通の注記").evaluate((node) => node.style.color),
+  "rgb(255, 255, 255)",
+);
+await click("完了");
+await p.locator(".thumb").nth(2).click();
+await p.evaluate(() => navigator.clipboard.writeText("グラフの注記"));
+await p.keyboard.press("Control+v");
+assert.equal(
+  await el("グラフの注記").evaluate((node) => node.style.color),
+  "rgb(7, 30, 50)",
+);
+await click("ファイル");
+await click("新規作成");
+await click("図形");
+await click("四角形");
+const x = p.getByLabel("X", { exact: true });
+if (!(await x.isVisible())) await click("プロパティ");
+await x.fill("80");
+await p.getByLabel("塗りの不透明度").fill("0.5");
+await p.locator(".sheet .element").first().click();
+await p.evaluate(() => navigator.clipboard.writeText("半透明の背景"));
+await p.keyboard.press("Control+v");
+assert.equal(
+  await el("半透明の背景").evaluate((node) => node.style.color),
+  "rgb(16, 33, 66)",
+);
 await b.close();
 console.log(
   "Numbered lists, cut and paste, external clipboard, multi-selection and hidden pages passed",

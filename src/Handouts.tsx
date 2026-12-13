@@ -4,7 +4,7 @@ import { Dialog } from "./DeckTools";
 import { type Deck, headingItem, slideHeading } from "./model";
 import { citationOrder, renumber } from "./numbering";
 import { bibliography } from "./bibliography";
-import { palettes } from "./Gallery";
+import { palettes } from "./themes";
 import { compose } from "./masters";
 import { Render } from "./Visual";
 import { download } from "./files";

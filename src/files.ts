@@ -1,3 +1,4 @@
+import { palettes } from "./themes";
 import { jumpAction } from "./navigation";
 import { writeShow, writeLinks, writeCustomShows } from "./showXml";
 import { writeDiagram } from "./diagramXml";
@@ -223,7 +224,9 @@ export function valid(d: Deck) {
     (d.references === undefined ||
       (Array.isArray(d.references) && d.references.every(reference))) &&
     (d.palette === undefined ||
-      (Number.isInteger(d.palette) && d.palette >= 0 && d.palette < 6)) &&
+      (Number.isInteger(d.palette) &&
+        d.palette >= 0 &&
+        d.palette < palettes.length)) &&
     (d.paper === undefined
       ? [1280, 960].includes(d.width)
       : ["A0", "A1", "A4"].includes(d.paper) && d.width === 1018) &&

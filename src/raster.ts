@@ -1,13 +1,36 @@
-// Preserve KaTeX's relative units and nested layout. Flattening computed styles
-// changes the advance widths and vertical positions of mathematical operators.
-let embedded: Promise<string> | undefined;
-export async function css() {
+import { licenses } from "./typefaces";
+
+const embedded = new Map<string, Promise<string>>();
+
+async function fontData(url: URL) {
+  const res = await fetch(url);
+  if (!res.ok) throw Error("Font loading failed");
+  const blob = await res.blob();
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+// Preserve the KaTeX styles and only embed the extra typefaces used by this export.
+export async function css(container: HTMLElement) {
+  const families = new Set<string>();
+  for (const element of [
+    container,
+    ...container.querySelectorAll<HTMLElement>(".element"),
+  ]) {
+    families.add(element.style.fontFamily.replace(/["']/g, ""));
+  }
   const rules = Array.from(document.styleSheets).flatMap((sheet) =>
     Array.from(sheet.cssRules),
   );
   const styles = await Promise.all(
     rules.map(async (rule) => {
-      if (rule.type !== CSSRule.FONT_FACE_RULE) return rule.cssText;
+      if (!(rule instanceof CSSFontFaceRule)) return rule.cssText;
+      const family = rule.style.fontFamily.replace(/["']/g, "");
+      if (Object.hasOwn(licenses, family) && !families.has(family)) return "";
       const match = rule.cssText.match(/url\(["']?([^"')]*?\.woff2)["']?\)/);
       if (!match) return "";
       const url = new URL(
@@ -15,20 +38,24 @@ export async function css() {
         rule.parentStyleSheet?.href || location.href,
       );
       if (url.origin !== location.origin) return "";
-      const res = await fetch(url);
-      if (!res.ok) throw Error("Font loading failed");
-      const data = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = reject;
-        res.blob().then((blob) => reader.readAsDataURL(blob), reject);
-      });
+      let data = embedded.get(url.href);
+      if (!data) {
+        data = fontData(url).catch((error) => {
+          embedded.delete(url.href);
+          throw error;
+        });
+        embedded.set(url.href, data);
+      }
       return rule.cssText.replace(
         /src:[^;]+;/,
-        'src:url("' + data + '") format("woff2");',
+        'src:url("' + (await data) + '") format("woff2");',
       );
     }),
   );
+  for (const family of families) {
+    if (Object.hasOwn(licenses, family))
+      styles.push("/* " + licenses[family] + " */");
+  }
   return styles.join("\n");
 }
 export async function raster(node: HTMLElement, ratio = 2, element = false) {
@@ -36,7 +63,7 @@ export async function raster(node: HTMLElement, ratio = 2, element = false) {
     h = node.offsetHeight;
   const root = document.createElement("div");
   const style = document.createElement("style");
-  style.textContent = await (embedded ??= css());
+  style.textContent = await css(node);
   const layer = node.cloneNode(true) as HTMLElement;
   if (element)
     Object.assign(layer.style, { top: "0", left: "0", transform: "none" });
