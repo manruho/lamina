@@ -1,3 +1,4 @@
+import { actions, jumpAction, jumpPrefix } from "./navigation";
 import { hasText } from "./diagram";
 import { useState } from "react";
 import { Link, Unlink, X } from "lucide-react";
@@ -14,10 +15,15 @@ export function LinkBox({
   save: (link?: string) => void;
 }) {
   const [link, set] = useState(target.link ?? "");
-  const [page, tab] = useState(link.startsWith("#"));
-  const valid = page
-    ? deck.slides.some((s) => !s.skip && "#" + s.id === link)
-    : /^https?:\/\/[^\s]+$/i.test(link) && URL.canParse(link);
+  const [mode, tab] = useState(
+    jumpAction(link) ? "action" : link.startsWith("#") ? "page" : "web",
+  );
+  const valid =
+    mode === "action"
+      ? !!jumpAction(link)
+      : mode === "page"
+        ? deck.slides.some((s) => !s.skip && "#" + s.id === link)
+        : /^https?:\/\/[^\s]+$/i.test(link) && URL.canParse(link);
   return (
     <div className="overlay" onClick={close}>
       <section onClick={(ev) => ev.stopPropagation()}>
@@ -39,9 +45,9 @@ export function LinkBox({
           <div className="row">
             <button
               type="button"
-              className={!page ? "active" : ""}
+              className={mode === "web" ? "active" : ""}
               onClick={() => {
-                tab(false);
+                tab("web");
                 set("");
               }}
             >
@@ -49,16 +55,38 @@ export function LinkBox({
             </button>
             <button
               type="button"
-              className={page ? "active" : ""}
+              className={mode === "page" ? "active" : ""}
               onClick={() => {
-                tab(true);
+                tab("page");
                 set("");
               }}
             >
               この資料
             </button>
+            <button
+              type="button"
+              className={mode === "action" ? "active" : ""}
+              onClick={() => {
+                tab("action");
+                set(jumpPrefix + "nextslide");
+              }}
+            >
+              動作
+            </button>
           </div>
-          {page ? (
+          {mode === "action" ? (
+            <select
+              aria-label="クリック時の動作"
+              value={link}
+              onChange={(ev) => set(ev.target.value)}
+            >
+              {Object.entries(actions).map(([key, label]) => (
+                <option key={key} value={jumpPrefix + key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          ) : mode === "page" ? (
             <select
               aria-label="リンク先スライド"
               value={link}

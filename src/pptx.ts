@@ -1,3 +1,4 @@
+import { jumpAction } from "./navigation";
 import { isNode, route } from "./diagram";
 import { fonts } from "./formatting";
 import { validAxis } from "./axes";
@@ -635,7 +636,9 @@ export async function readPptx(file: File): Promise<ImportResult> {
         const t = geometry(xf, tr);
         const click = child(first(el, "cNvPr"), "hlinkClick");
         const target = lookup(rel(click));
-        if (pageIds.has(target)) t.link = "#" + pageIds.get(target);
+        const action = attr(click, "action");
+        if (jumpAction(action)) t.link = action;
+        else if (pageIds.has(target)) t.link = "#" + pageIds.get(target);
         else if (/^https?:\/\//i.test(target)) t.link = target;
         else if (click && attr(click, "action") !== "ppaction://media")
           notice("リンク");

@@ -20,7 +20,11 @@ import {
   Shows,
   TimingDialog,
 } from "./DeckTools";
+import { ShareCopy } from "./ShareCopy";
+import { PhotoLab } from "./PhotoLab";
 import { PictureEditor } from "./PictureEditor";
+import { IconLibrary } from "./IconLibrary";
+import { ActionButton, ThumbnailIndex } from "./NavigationTools";
 import { LinkBox } from "./LinkBox";
 import * as I from "lucide-react";
 import { Ribbon } from "./Ribbon";
@@ -154,6 +158,7 @@ import {
   arrange,
   bounds,
   cloneSet,
+  placeInSpace,
   expand,
   frame,
   locked,
@@ -849,39 +854,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     say("周囲に図形を追加できる余白がありません");
   }
   function placeObjects(...items: Item[]) {
-    const obj = bounds(items);
-    const { x, y, w, h } = obj;
-    const obstacles = s.items.filter(
-      (t) => !t.hidden && t.w * t.h < W * 720 * 0.85,
-    );
-    const cost = (x: number, y: number) =>
-      obstacles.reduce((total, t) => {
-        const overlapX = Math.max(
-          0,
-          Math.min(x + w + 10, t.x + t.w) - Math.max(x - 10, t.x),
-        );
-        const overlapY = Math.max(
-          0,
-          Math.min(y + h + 10, t.y + t.h) - Math.max(y - 10, t.y),
-        );
-        return total + overlapX * overlapY;
-      }, 0);
-    let score = cost(obj.x, obj.y);
-    if (score > 0) {
-      search: for (let y = 60; y < 720 - h - 20; y += 20)
-        for (let x = 70; x < W - w - 20; x += 20) {
-          const next = cost(x, y);
-          if (next < score) {
-            obj.x = x;
-            obj.y = y;
-            score = next;
-          }
-          if (score === 0) break search;
-        }
-    }
-    add(
-      ...items.map((t) => ({ ...t, x: t.x + obj.x - x, y: t.y + obj.y - y })),
-    );
+    add(...placeInSpace(items, s.items, W));
   }
   function insert(k: Kind, value = "", preset?: Preset) {
     const [w, h] =
@@ -1868,6 +1841,17 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
   const grouped =
     chosen.length > 1 && chosen.every((v) => v.group && v.group === e?.group);
   const commands: Record<string, Command> = {
+    icons: cmd("アイコン", I.LibraryBig, () => show("icons")),
+    actionButton: cmd("操作ボタン", I.MousePointerClick, () =>
+      show("actionButton"),
+    ),
+    thumbnailIndex: cmd(
+      "サムネイル目次",
+      I.GalleryHorizontalEnd,
+      () => show("thumbnailIndex"),
+      "",
+      !!master,
+    ),
     bulk: cmd("まとめて作成", I.Images, () => show("bulk")),
     fontReplace: cmd("フォントの置換", I.Replace, () => show("fontReplace")),
     ink: cmd("手描き", I.PenLine, () => show("ink")),
@@ -2258,6 +2242,13 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         ),
       "Ctrl A",
     ),
+    photoLab: cmd(
+      "透明色と色調",
+      I.Pipette,
+      () => show("photoLab"),
+      "",
+      e?.kind !== "image" || ids.length !== 1 || locked(e) || !!e.diagramSource,
+    ),
     crop: cmd(
       "画像を編集",
       I.Crop,
@@ -2282,6 +2273,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     format: cmd("書式設定", SlidersHorizontal, props),
     save: cmd("保存", Save, () => save(), "Ctrl S"),
     open: cmd("開く", FolderOpen, open, "Ctrl O"),
+    shareCopy: cmd("配布用コピー", I.FileCheck2, () => show("shareCopy")),
     handouts: cmd("配布資料と一括出力", I.Printer, () => show("handouts")),
     pdf: cmd("PDF / 印刷", FileDown, () => publish("pdf")),
     ppt: cmd("PowerPoint に書き出し", Download, () => ppt(true)),
@@ -2502,6 +2494,9 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
               <>
                 {action("Lamina ファイル", <Save />, () =>
                   download(pack(d), d.title + ".lamina"),
+                )}
+                {action("配布用コピー", <I.FileCheck2 />, () =>
+                  show("shareCopy"),
                 )}
                 {action("配布資料と一括出力", <I.Printer />, () =>
                   show("handouts"),
@@ -3788,6 +3783,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       <div className="print" data-deck={d.id} data-error={output.error}>
         <Papers deck={output.deck} />
       </div>
+      {modal === "shareCopy" && <ShareCopy deck={d} close={() => show("")} />}
       {modal === "handouts" && (
         <Handouts
           deck={d}
@@ -3820,6 +3816,25 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         />
       )}
       {modal === "footer" && <FooterDialog {...deckTools} />}
+      {modal === "icons" && (
+        <IconLibrary
+          insert={(t) => {
+            placeObjects(t);
+            show("");
+          }}
+          close={() => show("")}
+        />
+      )}
+      {modal === "actionButton" && (
+        <ActionButton
+          insert={(t) => {
+            placeObjects(t);
+            show("");
+          }}
+          close={() => show("")}
+        />
+      )}
+      {modal === "thumbnailIndex" && <ThumbnailIndex {...deckTools} />}
       {modal === "bulk" && <BulkSlides {...deckTools} />}
       {modal === "fontReplace" && <ReplaceFonts {...deckTools} />}
       {modal === "sections" && <Sections {...deckTools} />}
@@ -3946,6 +3961,24 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                   .split(" ")
                   .map((key) => commands[key])
           }
+        />
+      )}
+      {modal === "photoLab" && e?.kind === "image" && (
+        <PhotoLab
+          key={e.id}
+          source={e}
+          close={() => show("")}
+          save={(value) => {
+            if (
+              new Blob([JSON.stringify(d)]).size -
+                e.value.length +
+                value.length >
+              265000000
+            )
+              return say("資料が保存できる容量を超えます");
+            modify({ value });
+            show("");
+          }}
         />
       )}
       {modal === "crop" && e && (

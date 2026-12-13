@@ -43,6 +43,7 @@ jobs:
           node test-diagram.mjs
           node test-spacing.mjs
           node test-show.mjs
+          node test-navigation.mjs
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:

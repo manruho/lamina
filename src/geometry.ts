@@ -22,6 +22,39 @@ export function bounds(items: Box[]): Box {
     h: Math.max(...items.map((t) => t.y + t.h)) - y,
   };
 }
+export function placeInSpace(items: Item[], existing: Item[], width: number) {
+  const obj = bounds(items);
+  const { x, y, w, h } = obj;
+  const obstacles = existing.filter(
+    (t) => !t.hidden && t.w * t.h < width * 720 * 0.85,
+  );
+  const cost = (x: number, y: number) =>
+    obstacles.reduce((total, t) => {
+      const overlapX = Math.max(
+        0,
+        Math.min(x + w + 10, t.x + t.w) - Math.max(x - 10, t.x),
+      );
+      const overlapY = Math.max(
+        0,
+        Math.min(y + h + 10, t.y + t.h) - Math.max(y - 10, t.y),
+      );
+      return total + overlapX * overlapY;
+    }, 0);
+  let score = cost(obj.x, obj.y);
+  if (score > 0) {
+    search: for (let y = 60; y < 720 - h - 20; y += 20)
+      for (let x = 70; x < width - w - 20; x += 20) {
+        const next = cost(x, y);
+        if (next < score) {
+          obj.x = x;
+          obj.y = y;
+          score = next;
+        }
+        if (score === 0) break search;
+      }
+  }
+  return items.map((t) => ({ ...t, x: t.x + obj.x - x, y: t.y + obj.y - y }));
+}
 export function rotated(t: Item): Box {
   const r = (t.angle * Math.PI) / 180,
     c = Math.abs(Math.cos(r)),

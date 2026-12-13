@@ -124,6 +124,57 @@
   overflow: auto;
   padding: 6px;
 }
+.copyChoices {
+  display:grid;
+  gap:12px;
+  background:#f5f7fb;
+  border:1px solid #e0e7ef;
+  border-radius:8px;
+  padding:16px;
+  min-width:0;
+}
+.photoLab {
+  display: grid;
+  place-items:center;
+  background: repeating-conic-gradient(#e2e8f0 0 25%, white 0 50%) 0 0 / 18px 18px;
+  border-radius: 8px;
+  padding: 8px;
+}
+.photoLab canvas {max-width:100%; max-height:38dvh; cursor:crosshair;}
+.iconShelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(82px, 1fr));
+  gap: 5px;
+  height: min(290px, 36dvh);
+  align-content: start;
+}
+.iconShelf > p { grid-column: 1/-1; padding: 16px; }
+.overlay .iconShelf button {
+  height: 78px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 7px;
+  font-size: 11px;
+  background: white;
+  border: 1px solid transparent;
+}
+.overlay .iconShelf button[aria-pressed="true"] {
+  background: #ebf1ff;
+  color: #1549bc;
+  border-color: #6993eb;
+}
+.deckTools .iconShelf svg { width: 29px; height: 29px; }
+.iconSample {
+  display:grid;
+  place-items:center;
+  width:60px;
+  height:60px;
+  background: #dfe7f5;
+  border-radius: 8px;
+}
+.iconSample svg {width:42px; height:42px;}
+.deckTools :is(.iconSample,.iconShelf) svg.lucide { stroke-width: inherit; }
 .deckList > label,
 .deckList > .row,
 .deckList article {

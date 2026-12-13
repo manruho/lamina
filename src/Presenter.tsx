@@ -1,8 +1,10 @@
+import { destination, jumpAction } from "./navigation";
 import { useState, useEffect, useRef, type PointerEvent } from "react";
 import { drawStroke, type Stroke } from "./Ink";
 import { createPortal } from "react-dom";
 import {
   Undo2,
+  CornerUpLeft,
   Sun,
   Save,
   Maximize,
@@ -196,6 +198,7 @@ export function Presenter({
   const [search, query] = useState("");
   const [magnify, zoom] = useState(false);
   const [origin, focus] = useState("50% 50%");
+  const previous = useRef<{ index: number; step: number } | null>(null);
   const resume = useRef({ index: 0, step: 0 });
   const firstExtra = slides.findIndex((s) => s.appendix);
   const mainCount = firstExtra < 0 ? slides.length : firstExtra;
@@ -220,8 +223,13 @@ export function Presenter({
     saveInk(Object.fromEntries(pendingInk.filter(([id]) => sourceIds.has(id))));
     draw(Object.fromEntries(pendingInk.filter(([id]) => !sourceIds.has(id))));
   }
+  function goBack() {
+    const last = previous.current;
+    if (last) jump(last.index, true, last.step);
+  }
   function jump(i: number, last = false, savedStep?: number) {
     if (i < 0 || i >= slides.length) return;
+    if (i !== n) previous.current = { index: n, step };
     if (!s.appendix && slides[i].appendix) resume.current = { index: n, step };
     zoom(false);
     blank(false);
@@ -303,6 +311,7 @@ export function Presenter({
         ["arrowright", "arrowdown", "pagedown", " ", "enter"].includes(k)
       )
         next();
+      else if (ev.altKey && k === "arrowleft") goBack();
       else if (["arrowleft", "arrowup", "pageup"].includes(k)) prev();
       else if (k === "home") jump(0);
       else if (k === "end") jump(mainCount - 1, true);
@@ -408,7 +417,12 @@ export function Presenter({
             "[data-link]",
           )?.dataset.link;
           if (tool === "pointer" && !black && link) {
-            if (link.startsWith("#")) {
+            const action = jumpAction(link);
+            if (action === "lastslideviewed") goBack();
+            else if (action) {
+              const target = destination(action, n, endIndex);
+              if (target < endIndex) jump(target);
+            } else if (link.startsWith("#")) {
               const to = slides.findIndex((v) => "#" + v.id === link);
               if (to >= 0) jump(to);
               else next();
@@ -605,6 +619,13 @@ export function Presenter({
               {s.appendix ? "本編へ" : "補足"}
             </button>
           )}
+          <button
+            title="直前に表示したスライド (Alt + ←)"
+            onClick={goBack}
+            disabled={!previous.current}
+          >
+            <CornerUpLeft />
+          </button>
           <button
             title="一覧 (G)"
             onClick={() => (overview ? grid(false) : browse())}
