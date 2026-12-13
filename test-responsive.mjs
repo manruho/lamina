@@ -1,7 +1,7 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 const b = await chromium.launch();
-for (const width of [320, 390, 768, 1024, 1366]) {
+for (const width of [320, 390, 640, 768, 1024, 1366]) {
   const p = await b.newPage({ viewport: { width, height: 820 } });
   await p.goto(process.argv[2] || "http://localhost:4173");
   await p.waitForSelector(".stage");
@@ -22,6 +22,10 @@ for (const width of [320, 390, 768, 1024, 1366]) {
     metrics.filter(([, s, c]) => s > c + 2),
   );
   if (width === 390) await p.screenshot({ path: "/tmp/mobile-lamina.png" });
+  await p.getByTitle("アウトラインを表示").click();
+  await p.locator(".outlineText").nth(2).click();
+  assert.match(await p.locator(".sheet").textContent(), /研究背景/);
+  await p.getByTitle("サムネイルを表示").click();
   await p.getByRole("button", { name: "数式", exact: true }).click();
   await p.locator(".props textarea").fill("x^2");
   await p.evaluate(() => document.fonts.ready.then(() => true));

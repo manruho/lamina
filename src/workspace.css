@@ -230,7 +230,13 @@
     gap: 1px;
     font-size: 12px;
   }
-  .outlineSwitch,
+  .office .slides h3 {
+    font-size: 0;
+    justify-content: center;
+  }
+  .office .slides h3 b {
+    display: none;
+  }
   .focusSwitch {
     display: none;
   }
@@ -240,7 +246,8 @@
 }
 @media (max-width: 620px) {
   .office .slides h3 {
-    font-size: 0;
+    flex-direction: column;
+    gap: 6px;
   }
   .office .shortcuts .rGroup:has(.quickInsert) {
     order: -2;
