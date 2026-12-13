@@ -238,13 +238,17 @@ function* markdownRows(section: string) {
     const heading = /^#{1,3} /.test(tokens[0] ?? "");
     if (tokens.length)
       tokens[0] = tokens[0].replace(/^#{1,3} /, "").replace(/^[-*] /, "• ");
-    let marks = tokens.filter((t) => t === "**").length;
+    // A third star can be a footnote immediately next to a bold delimiter.
+    // Keep longer masking runs (e.g. PIN: ****) literal.
+    const emphasis = /^\*{2,3}$/;
+    let marks = tokens.filter((token) => emphasis.test(token)).length;
     let bold = false;
     let value = "";
     let spans: [number, number][] = [];
     let hasFormula = false;
     for (const token of tokens) {
-      if (token === "**" && (bold || marks >= 2)) {
+      if (emphasis.test(token) && (bold || marks >= 2)) {
+        value += token.slice(2);
         bold = !bold;
         marks--;
         continue;
