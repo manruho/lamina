@@ -34,6 +34,7 @@ jobs:
           node test-masters.mjs
           node test-timeline.mjs
           node test-motion-edit.mjs
+          node test-effects.mjs
           node test-axes.mjs
           node test-research.mjs
           node test-academic.mjs

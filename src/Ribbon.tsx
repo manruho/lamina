@@ -21,7 +21,7 @@ import {
 } from "./model";
 import { type Preset, shapes } from "./shapes";
 import { palettes, themed, themeNames } from "./themes";
-import { effects } from "./motion";
+import { classic } from "./effects";
 import {
   Strikethrough,
   Superscript,
@@ -841,8 +841,9 @@ export function Ribbon({
           </>
         ) : active === "画面切り替え" ? (
           <>
+            <Group name="すべての効果">{large("transitionGallery")}</Group>
             <Group name="切り替え効果">
-              {["なし", ...Object.values(effects)].map((v, i) => {
+              {["なし", ...Object.values(classic)].map((v, i) => {
                 const Icon = [PanelTop, ...effectsIcons][i];
                 return (
                   <button
@@ -862,8 +863,12 @@ export function Ribbon({
           </>
         ) : active === "アニメーション" ? (
           <>
+            <Group name="アニメーション">
+              {large("fxGallery addFx timeline removeFx")}
+            </Group>
+            <Group name="コピー">{large("copyFx")}</Group>
             <Group name="効果">
-              {Object.entries(effects).map(([key, v], i) => {
+              {Object.entries(classic).map(([key, v], i) => {
                 const Icon = effectsIcons[i];
                 return (
                   <button
@@ -880,7 +885,7 @@ export function Ribbon({
                 );
               })}
             </Group>
-            <Group name="再生">{large("timeline removeFx play")}</Group>
+            <Group name="再生">{large("play")}</Group>
           </>
         ) : active === "スライドショー" ? (
           <>
