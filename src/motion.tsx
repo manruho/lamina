@@ -93,7 +93,7 @@ export function timing(s: Slide) {
     cues,
     steps: s.items.reduce(
       (max, t) =>
-        t.kind === "math" && !t.hidden && !t.exit
+        t.kind === "math" && !t.hidden && !track(t).at(-1)?.exit
           ? Math.max(max, lastMark(t.value))
           : max,
       click,

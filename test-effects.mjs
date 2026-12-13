@@ -100,7 +100,9 @@ try {
   const stage = p.locator(".present");
   await stage.locator(".transitionSheet.wipeUp").waitFor();
   assert.equal(
-    await stage.locator(".transitionSheet").evaluate((el) => el.style.background),
+    await stage
+      .locator(".transitionSheet")
+      .evaluate((el) => el.style.background),
     await p.evaluate((bg) => {
       const layer = document.createElement("div");
       layer.style.background = bg;
@@ -188,6 +190,9 @@ try {
       animation: "fade",
       duration: 0.8,
       followUps: [{ animation: "fade", trigger: "after", exit: true }],
+      kind: "math",
+      value: "\\stepE{x}",
+      runs: undefined,
     },
   ];
   await p.locator('input[accept*=".lamina"]').setInputFiles({
@@ -223,6 +228,12 @@ try {
   const autoExit = stage.locator(".leaving");
   await autoExit.waitFor();
   await autoExit.waitFor({ state: "hidden" });
+  await p.keyboard.press("ArrowRight");
+  await stage.locator(".leaving").waitFor({ state: "detached" });
+  await stage
+    .getByText("3 / 6", { exact: false })
+    .first()
+    .waitFor({ state: "attached" });
   assert.deepEqual(errors, []);
   console.log(
     "Effect gallery, chained preview, copying, persistence, playback and PowerPoint transition passed",
