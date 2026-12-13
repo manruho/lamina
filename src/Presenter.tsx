@@ -150,9 +150,9 @@ export function Presenter({
     [overview, grid] = useState(false);
   const [strokes, draw] = useState<Record<string, Stroke[]>>({});
   const recorded = useRef(new Map<string, number[]>());
-  const began = useRef(performance.now());
-  function capture() {
-    if (!rehearse) return;
+  const began = useRef<number | null>(performance.now());
+  function capture(last = false) {
+    if (!rehearse || began.current === null) return;
     const times =
       recorded.current.get(s.id) ??
       Array.from(
@@ -167,7 +167,7 @@ export function Presenter({
       ),
     );
     recorded.current.set(s.id, times);
-    began.current = performance.now();
+    began.current = last ? null : performance.now();
   }
   function finish() {
     capture();
@@ -191,7 +191,8 @@ export function Presenter({
   }
   function next() {
     if (black) return blank(false);
-    if (rehearse && step === max && n === slides.length - 1) return;
+    if (rehearse && step === max && n === slides.length - 1)
+      return capture(true);
     capture();
     if (step < max) {
       freeze(false);
