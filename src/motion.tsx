@@ -39,7 +39,7 @@ export function timing(s: Slide) {
     steps: s.items.reduce(
       (max, t) =>
         t.kind === "math" && !t.hidden && !t.exit
-          ? Math.max(max, (byId.get(t.id)?.click ?? 0) + lastMark(t.value))
+          ? Math.max(max, lastMark(t.value))
           : max,
       click,
     ),
@@ -91,9 +91,7 @@ export function Motion({
               : {}),
           }}
         >
-          <StageContext
-            value={step === undefined ? undefined : step - (c?.click ?? 0)}
-          >
+          <StageContext value={step}>
             <Visual e={t} />
           </StageContext>
         </div>
