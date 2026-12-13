@@ -3,7 +3,25 @@ import { Mic, Music, Video, Square } from "lucide-react";
 import { item, type Item } from "./model";
 import { Dialog } from "./DeckTools";
 
-export function Media({ e, live }: { e: Item; live?: boolean }) {
+export function Media({
+  e,
+  live,
+  startDelay = 0,
+}: {
+  e: Item;
+  live?: boolean;
+  startDelay?: number;
+}) {
+  const player = useRef<HTMLMediaElement | null>(null);
+  useEffect(() => {
+    const el = player.current;
+    if (!live || !e.autoplay || !el) return;
+    const timer = setTimeout(() => {
+      if (el.paused && !el.currentTime && !el.ended)
+        void el.play().catch(() => {});
+    }, startDelay * 1000);
+    return () => clearTimeout(timer);
+  }, [live, e.autoplay, startDelay]);
   const audio = e.kind === "audio";
   const Player = audio ? "audio" : "video";
   if (live)
@@ -16,7 +34,9 @@ export function Media({ e, live }: { e: Item; live?: boolean }) {
         }}
         controls
         playsInline
-        autoPlay={e.autoplay}
+        ref={(el) => {
+          player.current = el;
+        }}
         loop={e.repeat}
         src={e.value}
         onClick={(ev) => ev.stopPropagation()}

@@ -86,13 +86,15 @@ export const Visual = memo(function Visual({
   e,
   children,
   live,
+  startDelay,
 }: {
   live?: boolean;
+  startDelay?: number;
   e: Item;
   children?: ReactNode;
 }) {
   if (e.kind === "audio" || e.kind === "video")
-    return <Media e={e} live={live} />;
+    return <Media e={e} live={live} startDelay={startDelay} />;
   if (!isNode(e)) return <Body e={e} />;
   return (
     <>

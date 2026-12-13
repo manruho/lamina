@@ -88,7 +88,11 @@ export function Motion({
               : {}),
           }}
         >
-          <Visual e={t} live={live} />
+          <Visual
+            e={t}
+            live={live}
+            startDelay={play && !t.exit ? c.start : 0}
+          />
         </div>
       );
     });
