@@ -219,7 +219,10 @@ await dialog.getByLabel("図番号").fill("Fig. 3b");
 await p.screenshot({ path: "/tmp/lamina-lab.png" });
 await click("切り抜きを新規スライドに追加");
 await dialog.getByRole("button", { name: "前へ" }).click();
-await selectRegion();
+const keyboardPicker = dialog.locator(".regionPicker");
+await keyboardPicker.press("Enter");
+await keyboardPicker.press("ArrowLeft");
+await keyboardPicker.press("Shift+ArrowRight");
 await click("切り抜きを新規スライドに追加");
 await click("2枚を現在のページの後に挿入");
 await sheet.getByText("Doe · 2022 · Fig. 3b · p. 2 · " + doi).waitFor();
@@ -238,6 +241,10 @@ const stored = unpack(data).slides;
 assert.equal(stored.length, 3);
 const source = stored[1].items.find((t) => t.paperSource).paperSource;
 assert.equal(source.page, 2);
+const keyboardRegion = stored[2].items.find((t) => t.paperSource).paperSource
+  .region;
+assert.equal(keyboardRegion.x, 0.24);
+assert.equal(keyboardRegion.w, 0.51);
 assert.ok(Math.abs(source.region.w - 0.55) < 0.01);
 await sheet.locator("img").first().dblclick();
 await dialog.getByLabel("画像を変更").setInputFiles({

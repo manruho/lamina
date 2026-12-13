@@ -43,6 +43,48 @@ export function RegionPicker({
   return (
     <div
       className="regionPicker"
+      role="group"
+      tabIndex={0}
+      aria-label="範囲選択。Enterで中央を選択、矢印で移動、Shiftと矢印でサイズ変更、Deleteで解除"
+      onKeyDown={(ev) => {
+        const { key, shiftKey } = ev;
+        if (
+          ![
+            "Enter",
+            " ",
+            "Delete",
+            "ArrowLeft",
+            "ArrowRight",
+            "ArrowUp",
+            "ArrowDown",
+          ].includes(key)
+        )
+          return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (key === "Delete") return select();
+        const center = { x: 0.25, y: 0.25, w: 0.5, h: 0.5 };
+        if (key === "Enter" || key === " ") return select(center);
+        const { x, y, w, h } = region ?? center;
+        const dx =
+          key === "ArrowLeft" ? -0.01 : key === "ArrowRight" ? 0.01 : 0;
+        const dy = key === "ArrowUp" ? -0.01 : key === "ArrowDown" ? 0.01 : 0;
+        if (shiftKey) {
+          select({
+            x,
+            y,
+            w: Math.min(1 - x, Math.max(0.005, w + dx)),
+            h: Math.min(1 - y, Math.max(0.005, h + dy)),
+          });
+        } else {
+          select({
+            x: Math.min(1 - w, Math.max(0, x + dx)),
+            y: Math.min(1 - h, Math.max(0, y + dy)),
+            w,
+            h,
+          });
+        }
+      }}
       onPointerDown={(ev) => {
         if (ev.button !== 0 || !ev.isPrimary) return;
         ev.currentTarget.setPointerCapture(ev.pointerId);
@@ -62,6 +104,9 @@ export function RegionPicker({
     >
       <img src={src} draggable={false} alt="範囲をドラッグして選択" />
       {region && <span style={regionStyle(region)} />}
+      <small>
+        Enter で選択 · 矢印で移動 · Shift＋矢印でサイズ変更 · Delete で解除
+      </small>
     </div>
   );
 }

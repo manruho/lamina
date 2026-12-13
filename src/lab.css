@@ -117,6 +117,22 @@
   user-select: none;
   overflow: hidden;
 }
+.regionPicker small {
+  display: none;
+}
+.regionPicker:focus-visible {
+  outline: 3px solid #2459cc;
+}
+.regionPicker:focus-visible small {
+  display: block;
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 4px 8px;
+  background: #14264a;
+  color: white;
+  pointer-events: none;
+}
 .regionPicker img,
 .paperSnapshot img {
   width: 100%;
