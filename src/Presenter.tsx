@@ -153,7 +153,12 @@ export function Presenter({
   const began = useRef(performance.now());
   function capture() {
     if (!rehearse) return;
-    const times = recorded.current.get(s.id) ?? Array(max + 1).fill(0);
+    const times =
+      recorded.current.get(s.id) ??
+      Array.from(
+        { length: max + 1 },
+        (_, i) => s.timings?.[i] || s.seconds || 0,
+      );
     times[step] = Math.max(
       0.1,
       Math.min(
