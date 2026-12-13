@@ -2461,9 +2461,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         ) : (
           <header>
             <button className="brand" title="ライブラリ" onClick={recent}>
-              <span className="appMark" aria-hidden="true">
-                L
-              </span>
+              <img src="./logo.svg" width={30} height={30} alt="" />
               Lamina
             </button>
             <i />

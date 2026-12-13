@@ -1,7 +1,5 @@
 .office {
   --chrome: #f5f5f6;
-  --accent: #bb3b1e;
-  --tint: #fce8df;
   --edge: #dedfe1;
   grid-template-rows: 52px auto minmax(0, 1fr) 32px;
   background: var(--chrome);
@@ -20,41 +18,9 @@
 .office .brand {
   padding: 3px;
   font-size: 19px;
-  gap: 13px;
+  gap: 7px;
   letter-spacing: -0.6px;
   color: #303034;
-}
-.appMark {
-  position: relative;
-  isolation: isolate;
-  width: 24px;
-  height: 24px;
-  display: grid;
-  place-items: center;
-  color: white;
-  font:
-    bold 17px Arial,
-    sans-serif;
-}
-.appMark::before,
-.appMark::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 3px;
-  z-index: -1;
-  background: linear-gradient(130deg, #d64b22, #a6270f);
-  box-shadow: 0 1px 3px #4a110b36;
-}
-.appMark::before {
-  inset: -3px -7px -3px 8px;
-  background: linear-gradient(
-    165deg,
-    #ff9865 34%,
-    #f87242 35% 64%,
-    #e45126 65%
-  );
-  box-shadow: none;
 }
 .quickAccess,
 .rTop,
@@ -129,12 +95,7 @@
   background: white;
 }
 .office header > .primary {
-  background: var(--accent);
-  color: white;
   padding-inline: 17px;
-}
-.office header > .primary:hover {
-  background: #9c3018;
 }
 .office header > button:not(.primary, .commandSearch):hover,
 .office .quickAccess button:enabled:hover,
@@ -152,8 +113,6 @@
 .workbench {
   position: relative;
   z-index: 6;
-  --primary: var(--accent);
-  --selected: var(--tint);
   --hover: #ececee;
   color: #303034;
   box-shadow: 0 1px 3px #1213151f;
@@ -316,46 +275,6 @@
   width: 28px;
   height: 28px;
   stroke-width: 1.45;
-  color: #315f9d;
-}
-.rBand .lucide-clipboard-paste {
-  color: #925715;
-  fill: #ffe0a1;
-}
-.rBand .lucide-clipboard-paste path {
-  fill: white;
-}
-.rBand .lucide-panel-top {
-  color: #40556e;
-  fill: #ebf3ff;
-}
-.rBand .lucide-panel-top path {
-  stroke: #d14a23;
-}
-.rBand .lucide-scissors,
-.rBand .lucide-copy,
-.rBand .lucide-copy-plus,
-.rBand .lucide-panels-top-left,
-.rBand .lucide-table-2,
-.rBand .lucide-shapes {
-  color: #2864aa;
-}
-.rBand .lucide-image,
-.rBand .lucide-list-checks {
-  color: #19774c;
-}
-.rBand .lucide-chart-column,
-.rBand .lucide-paintbrush,
-.rBand .lucide-replace {
-  color: #b74a23;
-}
-.rBand .lucide-book-open,
-.rBand .lucide-sigma {
-  color: #71459e;
-}
-.rBand .lucide-highlighter {
-  color: #705513;
-  fill: #ffdf62;
 }
 .rStack,
 .rPair {
@@ -554,7 +473,6 @@
   width: clamp(166px, 15.25vw, 264px);
   background: var(--chrome);
   border-color: #d3d4d7;
-  --primary: var(--accent);
 }
 .office .current .mini {
   outline-width: 3px;
@@ -582,12 +500,10 @@
 .office .notes:focus {
   background: white;
   outline: none;
-  box-shadow: inset 0 2px var(--accent);
+  box-shadow: inset 0 2px var(--primary);
 }
 .office footer {
   background: var(--chrome);
-  --primary: var(--accent);
-  --selected: var(--tint);
   --hover: #e2e2e4;
 }
 .thumb.skipped .mini {
