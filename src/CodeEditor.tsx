@@ -42,7 +42,11 @@ export function markedLines(spec: string | undefined, count: number) {
 }
 
 // Use the browser's editing operation so indentation participates in native undo.
-export function codeKey(ev: KeyboardEvent<HTMLTextAreaElement>, spaces = 2) {
+export function codeKey(
+  ev: KeyboardEvent<HTMLTextAreaElement>,
+  language?: string,
+) {
+  const spaces = language === "python" ? 4 : 2;
   if (ev.nativeEvent.isComposing || ev.ctrlKey || ev.metaKey || ev.altKey)
     return;
   const field = ev.currentTarget;
@@ -66,7 +70,18 @@ export function codeKey(ev: KeyboardEvent<HTMLTextAreaElement>, spaces = 2) {
   if (ev.key === "Enter") {
     const before = value.slice(from, start);
     const padding = before.match(/^[ \t]*/)?.[0] ?? "";
-    const extra = /[({\[:]\s*$/.test(before) ? indent : "";
+    // Ignore punctuation in a line comment, but keep comment markers inside strings.
+    const code =
+      language && Object.hasOwn(languages, language) && before.length < 4000
+        ? hljs
+            .highlight(before, { language })
+            .value.split('<span class="hljs-comment">', 1)[0]
+            .replace(/<[^>]+>/g, "")
+        : before;
+    const extra =
+      /[({\[]\s*$/.test(code) || (language === "python" && /:\s*$/.test(code))
+        ? indent
+        : "";
     if (padding || extra) replace(start, end, "\n" + padding + extra);
     return;
   }
@@ -185,7 +200,7 @@ export function CodeEditor({
             } else if (ev.key === "Escape") {
               ev.stopPropagation();
               ev.currentTarget.blur();
-            } else codeKey(ev, language === "python" ? 4 : 2);
+            } else codeKey(ev, language);
           }}
         />
       </div>

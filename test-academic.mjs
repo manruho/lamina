@@ -279,6 +279,14 @@ assert.equal(
   ),
   "a\n",
 );
+await editor.fill("# 準備:");
+await editor.press("End");
+await editor.press("Enter");
+assert.equal(await editor.inputValue(), "# 準備:\n");
+await editor.fill('if flag == "#": # 条件');
+await editor.press("End");
+await editor.press("Enter");
+assert.equal(await editor.inputValue(), 'if flag == "#": # 条件\n    ');
 await editor.fill("def energy(m, c):");
 await editor.press("End");
 await editor.press("Enter");

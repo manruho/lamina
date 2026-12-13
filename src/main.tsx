@@ -736,7 +736,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     highlight(start !== end ? { id, start, end } : undefined);
   }
   function textKeyDown(ev: React.KeyboardEvent<HTMLTextAreaElement>) {
-    if (e?.language) return codeKey(ev, e.language === "python" ? 4 : 2);
+    if (e?.language) return codeKey(ev, e.language);
     if (
       e &&
       !ev.nativeEvent.isComposing &&
