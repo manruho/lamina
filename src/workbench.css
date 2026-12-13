@@ -867,7 +867,7 @@
 }
 
 .shapeStrip:has(button:nth-child(17)) {
-  grid-template-columns: repeat(9, auto);
+  grid-template-columns: repeat(12, auto);
 }
 .sheet:has(.gapGuide) .wireStart {
   visibility: hidden;

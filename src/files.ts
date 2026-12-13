@@ -1,3 +1,4 @@
+import { writeShow, writeLinks, writeCustomShows } from "./showXml";
 import { writeDiagram } from "./diagramXml";
 import { isNode } from "./diagram";
 import { officeFont, fonts } from "./formatting";
@@ -25,15 +26,34 @@ export function valid(d: Deck) {
     );
   const color = (s: string) =>
     typeof s === "string" && /^#[0-9a-f]{6}$/i.test(s);
+  function validMarks(e: Pick<Item, "strike" | "script" | "highlight">) {
+    return (
+      (e.strike === undefined || typeof e.strike === "boolean") &&
+      (e.script === undefined ||
+        ["normal", "super", "sub"].includes(e.script)) &&
+      (e.highlight === undefined || e.highlight === "" || color(e.highlight))
+    );
+  }
   function check(e: Item) {
     return (
       typeof e.id === "string" &&
+      validMarks(e) &&
+      (e.spacing === undefined ||
+        (Number.isFinite(e.spacing) && e.spacing >= -5 && e.spacing <= 50)) &&
+      (e.tableHeader === undefined || color(e.tableHeader)) &&
+      [e.banded, e.firstColumn].every(
+        (b) => b === undefined || typeof b === "boolean",
+      ) &&
+      (e.alt === undefined || typeof e.alt === "string") &&
+      (e.mask === undefined || e.mask === "ellipse" || isPreset(e.mask)) &&
       (e.citation === undefined ||
         (e.kind === "text" && reference(e.citation))) &&
       (e.link === undefined ||
         (typeof e.link === "string" && /^(#|https?:\/\/)/i.test(e.link))) &&
       [
         "text",
+        "audio",
+        "video",
         "wave",
         "image",
         "rect",
@@ -80,9 +100,17 @@ export function valid(d: Deck) {
         (v) => v === undefined || Number.isFinite(v),
       ) &&
       (e.animation === undefined ||
-        ["slide", "zoom", "fade", "rise", "drop", "wipe"].includes(
-          e.animation,
-        )) &&
+        [
+          "slide",
+          "zoom",
+          "fade",
+          "rise",
+          "drop",
+          "wipe",
+          "twirl",
+          "iris",
+          "turn",
+        ].includes(e.animation)) &&
       (e.trigger === undefined ||
         ["click", "with", "after"].includes(e.trigger)) &&
       (e.cue === undefined || Number.isSafeInteger(e.cue)) &&
@@ -103,6 +131,7 @@ export function valid(d: Deck) {
               r.start >= (e.runs?.[i - 1]?.end ?? 0) &&
               r.end > r.start &&
               r.end <= e.value.length &&
+              validMarks(r) &&
               color(r.color) &&
               Number.isFinite(r.size) &&
               r.size > 0,
@@ -117,6 +146,14 @@ export function valid(d: Deck) {
       ].every(
         (v) => v === undefined || (Number.isFinite(v) && v >= 0 && v <= 200),
       ) &&
+      (e.kind !== "audio" ||
+        /^data:audio\/(mpeg|mp4|wav|x-wav|ogg|webm);base64,/.test(e.value)) &&
+      (e.kind !== "video" ||
+        /^data:video\/(mp4|webm|ogg);base64,/.test(e.value)) &&
+      (e.mediaName === undefined || typeof e.mediaName === "string") &&
+      [e.autoplay, e.repeat].every(
+        (v) => v === undefined || typeof v === "boolean",
+      ) &&
       (e.kind !== "image" ||
         /^data:image\/(png|jpg|jpeg|webp|gif|svg\+xml);base64,/.test(
           e.value,
@@ -125,7 +162,27 @@ export function valid(d: Deck) {
       Object.hasOwn(fonts, e.font)
     );
   }
+  const f = d?.footer;
   return (
+    (f === undefined ||
+      (f &&
+        color(f.color) &&
+        typeof f.text === "string" &&
+        typeof f.date === "string" &&
+        [f.total, f.number, f.omitFirst].every((b) => typeof b === "boolean") &&
+        Number.isInteger(f.start) &&
+        f.start >= 0 &&
+        f.start <= 9999)) &&
+    (d?.loop === undefined || typeof d.loop === "boolean") &&
+    (d?.shows === undefined ||
+      (Array.isArray(d.shows) &&
+        d.shows.every(
+          (show) =>
+            typeof show?.name === "string" &&
+            Array.isArray(show.pages) &&
+            show.pages.every((id) => typeof id === "string") &&
+            new Set(show.pages).size === show.pages.length,
+        ))) &&
     d?.version === 1 &&
     (d.references === undefined ||
       (Array.isArray(d.references) && d.references.every(reference))) &&
@@ -146,6 +203,35 @@ export function valid(d: Deck) {
         (s.skip === undefined || typeof s.skip === "boolean") &&
         (s.masterId === undefined ||
           d.masters?.some((m) => m.id === s.masterId) === true) &&
+        (s.section === undefined || typeof s.section === "string") &&
+        (s.timings === undefined ||
+          (Array.isArray(s.timings) &&
+            s.timings.every(
+              (v) => Number.isFinite(v) && v >= 0 && v <= 3600,
+            ))) &&
+        (s.seconds === undefined ||
+          (Number.isFinite(s.seconds) &&
+            s.seconds >= 0 &&
+            s.seconds <= 3600)) &&
+        (s.transitionDuration === undefined ||
+          (Number.isFinite(s.transitionDuration) &&
+            s.transitionDuration >= 0.1 &&
+            s.transitionDuration <= 10)) &&
+        (s.comments === undefined ||
+          (Array.isArray(s.comments) &&
+            s.comments.every(
+              (thread) =>
+                typeof thread?.id === "string" &&
+                typeof thread.resolved === "boolean" &&
+                Array.isArray(thread.messages) &&
+                thread.messages.length > 0 &&
+                thread.messages.every(
+                  (m) =>
+                    typeof m?.body === "string" &&
+                    typeof m.author === "string" &&
+                    Number.isFinite(m.time),
+                ),
+            ))) &&
         typeof s.notes === "string" &&
         color(s.bg) &&
         Array.isArray(s.items) &&
@@ -171,14 +257,35 @@ export function download(blob: Blob, name: string) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 }
-export async function powerPoint(d: Deck) {
-  const { default: Pptx } = await import("pptxgenjs");
+function presentation(d: Deck, Pptx: typeof import("pptxgenjs").default) {
   const ppt = new Pptx();
   ppt.layout = d.width === 1280 ? "LAYOUT_WIDE" : "LAYOUT_4x3";
+  ppt.title = d.title;
+  const names = new Set<string>();
+  let sectionTitle: string | undefined;
+  const hasSections = d.slides.some((s) => s.section);
+  function addPage(index: number) {
+    const section = d.slides[index].section;
+    if (section || (index === 0 && hasSections)) {
+      const base = section || "既定のセクション";
+      sectionTitle = base;
+      // PptxGenJS looks up sections by title, so repeated headings need distinct names.
+      for (let n = 2; names.has(sectionTitle); n++)
+        sectionTitle = base + " (" + n + ")";
+      names.add(sectionTitle);
+      ppt.addSection({ title: sectionTitle });
+    }
+    return ppt.addSlide({ sectionTitle });
+  }
+  return { ppt, addPage };
+}
+export async function powerPoint(d: Deck) {
+  const { default: Pptx } = await import("pptxgenjs");
+  const { ppt, addPage } = presentation(d, Pptx);
   await document.fonts.ready;
   const nodes = document.querySelectorAll<HTMLElement>(".print .paper");
   for (const [i, node] of Array.from(nodes).entries()) {
-    const p = ppt.addSlide();
+    const p = addPage(i);
     p.addImage({
       data: (await raster(node, 1.5)).toDataURL(),
       x: 0,
@@ -188,21 +295,18 @@ export async function powerPoint(d: Deck) {
     });
     p.addNotes(d.slides[i].notes);
   }
-  await ppt.writeFile({ fileName: d.title + ".pptx" });
+  await finishPptx(ppt, d, false);
 }
 
 export async function editablePptx(deck: Deck) {
   const d = composed(deck);
-  const [{ default: Pptx }, { rowsOf, mode, seriesColors }] = await Promise.all(
-    [import("pptxgenjs"), import("./Data")],
-  );
-  const ppt = new Pptx();
-  ppt.layout = d.width === 1280 ? "LAYOUT_WIDE" : "LAYOUT_4x3";
-  ppt.title = d.title;
+  const [{ default: Pptx }, { rowsOf, mode, seriesColors, tableCell }] =
+    await Promise.all([import("pptxgenjs"), import("./Data")]);
+  const { ppt, addPage } = presentation(d, Pptx);
   await document.fonts.ready;
   const nodes = document.querySelectorAll<HTMLElement>(".print .paper");
   for (const [i, s] of d.slides.entries()) {
-    const p = ppt.addSlide();
+    const p = addPage(i);
     p.background = { color: s.bg.slice(1) };
     p.addNotes(s.notes);
     for (const [j, t] of s.items.filter((a) => !a.hidden).entries()) {
@@ -297,13 +401,13 @@ export async function editablePptx(deck: Deck) {
         const w = Math.max(...rows.map((r) => r.length));
         p.addTable(
           rows.map((r, i) =>
-            Array.from({ length: w }, (_, j) => ({
-              text: r[j] ?? "",
-              options: {
-                bold: i === 0,
-                fill: { color: i ? "FFFFFF" : "E6EFFF" },
-              },
-            })),
+            Array.from({ length: w }, (_, j) => {
+              const { bold, fill } = tableCell(t, i, j);
+              return {
+                text: r[j] ?? "",
+                options: { bold, fill: { color: fill?.slice(1) ?? "FFFFFF" } },
+              };
+            }),
           ),
           {
             ...pos,
@@ -375,6 +479,25 @@ export async function editablePptx(deck: Deck) {
           continue;
         }
       }
+      if (t.kind === "audio" || t.kind === "video") {
+        const type = t.value.split(";")[0].split("/")[1];
+        const extn =
+          type === "mpeg"
+            ? "mp3"
+            : type === "x-wav"
+              ? "wav"
+              : type === "mp4" && t.kind === "audio"
+                ? "m4a"
+                : type;
+        p.addMedia({
+          ...pos,
+          type: t.kind,
+          data: t.value,
+          extn,
+          objectName: t.mediaName || t.kind,
+        });
+        continue;
+      }
       const node = nodes[i].children[j] as HTMLElement;
       const canvas = await raster(node, 2, true);
       const data = canvas.toDataURL();
@@ -396,10 +519,17 @@ export async function editablePptx(deck: Deck) {
           t.kind === "math" ||
           t.kind === "text"
             ? formulaSource(t)
-            : t.kind,
+            : t.alt || t.kind,
       });
     }
   }
+  await finishPptx(ppt, d, true);
+}
+async function finishPptx(
+  ppt: import("pptxgenjs").default,
+  d: Deck,
+  editable: boolean,
+) {
   // PptxGenJS assigns IDs to tables independently from other objects and
   // applies the wrong unit conversion to negative table coordinates.
   const archive = unzipSync(
@@ -414,10 +544,16 @@ export async function editablePptx(deck: Deck) {
       "application/xml",
     );
     if (xml.querySelector("parsererror")) throw Error("PPTX XML");
+    writeShow(xml, s);
+    if (!editable) {
+      archive[path] = strToU8(new XMLSerializer().serializeToString(xml));
+      continue;
+    }
     const ids = Array.from(xml.getElementsByTagNameNS("*", "cNvPr"));
     ids.forEach((el, j) => el.setAttribute("id", String(j + 1)));
     const visible = s.items.filter((t) => !t.hidden);
     writeDiagram(xml, ids, visible);
+    writeLinks(archive, d, i, ids, visible);
     for (const el of ids) {
       const match = el.getAttribute("name")?.match(/^LaminaText-(\d+)$/);
       if (!match) continue;
@@ -426,7 +562,12 @@ export async function editablePptx(deck: Deck) {
         "*",
         "txBody",
       )[0];
-      if (t?.runs && body) writeParagraphs(xml, body, t);
+      if (
+        t &&
+        body &&
+        (t.runs || t.script || t.strike || t.highlight || t.spacing)
+      )
+        writeParagraphs(xml, body, t);
     }
 
     const tables = s.items.filter(
@@ -446,6 +587,7 @@ export async function editablePptx(deck: Deck) {
     });
     archive[path] = strToU8(new XMLSerializer().serializeToString(xml));
   }
+  writeCustomShows(archive, d);
   download(
     new Blob([new Uint8Array(zipSync(archive, { level: 1 }))], {
       type: "application/vnd.openxmlformats-officedocument.presentationml.presentation",

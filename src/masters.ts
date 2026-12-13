@@ -1,5 +1,5 @@
 import { hasText, route } from "./diagram";
-import { type Deck, type Item, type Slide, uid } from "./model";
+import { item, type Deck, type Item, type Slide, uid } from "./model";
 import { patchItem } from "./runs";
 import { cloneSet } from "./geometry";
 
@@ -22,19 +22,50 @@ export function field(t: Item, d: Deck, i: number) {
 }
 export function background(d: Deck, i: number) {
   const master = d.masters?.find((m) => m.id === d.slides[i].masterId);
-  return (
+  const layers: Item[] =
     master?.items.map((t) => ({ ...field(t, d, i), animation: undefined })) ??
-    []
-  );
+    [];
+  const f = d.footer;
+  if (!f || (i === 0 && f.omitFirst)) return layers;
+  const page = f.number
+    ? String(i + f.start) +
+      (f.total ? " / " + (d.slides.length - 1 + f.start) : "")
+    : "";
+  const fields = [f.date, f.text, page];
+  const edge = 180;
+  fields.forEach((text, j) => {
+    if (!text) return;
+    const left = [32, edge + 32, d.width - edge - 32][j];
+    const width = j === 1 ? d.width - 2 * (edge + 32) : edge;
+    layers.push({
+      ...item("text", left, 674, width, 36, text, 18, f.color),
+      id: "footer-" + d.slides[i].id + "-" + j,
+      align: (["left", "center", "right"] as const)[j],
+      locked: true,
+      inlineTex: false,
+    });
+  });
+  return layers;
 }
 export function compose(d: Deck, i: number) {
   const s = d.slides[i];
-  return s.masterId ? { ...s, items: [...background(d, i), ...s.items] } : s;
+  return s.masterId || d.footer
+    ? { ...s, items: [...background(d, i), ...s.items] }
+    : s;
 }
 export function composed(d: Deck) {
-  return d.masters?.length
+  return d.footer || d.masters?.length
     ? { ...d, slides: d.slides.map((_, i) => compose(d, i)) }
     : d;
+}
+export function selectedShows(d: Deck, slides: Slide[]) {
+  const kept = new Set(slides.map((s) => s.id));
+  return d.shows
+    ?.map((show) => ({
+      ...show,
+      pages: show.pages.filter((id) => kept.has(id)),
+    }))
+    .filter((show) => show.pages.length);
 }
 export function subset(d: Deck, slides: Slide[]) {
   const ids = new Set(slides.map((s) => s.masterId));
@@ -42,6 +73,7 @@ export function subset(d: Deck, slides: Slide[]) {
     ...d,
     id: uid(),
     references: undefined,
+    shows: selectedShows(d, slides),
     slides,
     masters: d.masters?.filter((m) => ids.has(m.id)),
     defaultMaster: ids.has(d.defaultMaster) ? d.defaultMaster : undefined,
@@ -123,5 +155,16 @@ export function insertPages(d: Deck, n: number, data: Deck): Deck {
       masterId: v.masterId ? mapping.get(v.masterId) : undefined,
     })),
   );
-  return { ...d, masters, slides };
+  const shows = data.shows
+    ?.map((show) => ({
+      ...show,
+      pages: show.pages.flatMap((id) => newIds.get(id) ?? []),
+    }))
+    .filter((show) => show.pages.length);
+  return {
+    ...d,
+    masters,
+    slides,
+    shows: shows?.length ? [...(d.shows ?? []), ...shows] : d.shows,
+  };
 }

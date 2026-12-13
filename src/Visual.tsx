@@ -1,3 +1,4 @@
+import { Media } from "./Media";
 import { isNode, textColor } from "./diagram";
 import { shapes } from "./shapes";
 import { TextLayer, typeset } from "./Formula";
@@ -84,10 +85,14 @@ const seminarArt = interference();
 export const Visual = memo(function Visual({
   e,
   children,
+  live,
 }: {
+  live?: boolean;
   e: Item;
   children?: ReactNode;
 }) {
+  if (e.kind === "audio" || e.kind === "video")
+    return <Media e={e} live={live} />;
   if (!isNode(e)) return <Body e={e} />;
   return (
     <>
@@ -126,11 +131,23 @@ function Body({ e }: { e: Item }) {
       ? e.stroke + "px solid " + (e.borderColor ?? "#102142")
       : undefined,
   };
+  const mask = e.mask;
   if (k === "wave" || k === "image")
     return (
       <div
         style={{
           ...decoration,
+          clipPath:
+            mask === "ellipse"
+              ? "ellipse(50% 50%)"
+              : mask
+                ? "polygon(" +
+                  shapes[mask][1]
+                    .split(" ")
+                    .map((pair) => pair.split(",").join("% ") + "%")
+                    .join(",") +
+                  ")"
+                : undefined,
           width: "100%",
           height: "100%",
           overflow: "hidden",
@@ -158,6 +175,7 @@ function Body({ e }: { e: Item }) {
                   "%)"
                 : undefined,
           }}
+          alt={e.alt ?? ""}
           draggable={false}
           width="100%"
           height="100%"
@@ -221,7 +239,7 @@ function Body({ e }: { e: Item }) {
     );
   }
   if (k === "chart") return <Chart e={e} />;
-  if (k === "table") return <DataTable rows={rowsOf(v)} />;
+  if (k === "table") return <DataTable rows={rowsOf(v)} e={e} />;
   return (
     <div
       style={{
@@ -256,6 +274,7 @@ export function style(e: Item) {
     fontStyle: e.italic ? "italic" : "normal",
     textDecoration: !e.runs && e.underline ? "underline" : "none",
     lineHeight: e.lineHeight,
+    letterSpacing: e.spacing,
     fontFamily: e.font,
   };
 }

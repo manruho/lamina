@@ -7,6 +7,9 @@ export const effects = {
   wipe: "ワイプ",
   rise: "浮き上がる",
   drop: "落下",
+  twirl: "回転",
+  iris: "円形",
+  turn: "反転",
 };
 export function ordered(items: Item[]) {
   return items
@@ -43,10 +46,12 @@ export function Motion({
   s,
   step,
   still = false,
+  live = false,
 }: {
   s: Slide;
   step?: number;
   still?: boolean;
+  live?: boolean;
 }) {
   const { byId } = timing(s);
   return s.items
@@ -83,7 +88,7 @@ export function Motion({
               : {}),
           }}
         >
-          <Visual e={t} />
+          <Visual e={t} live={live} />
         </div>
       );
     });

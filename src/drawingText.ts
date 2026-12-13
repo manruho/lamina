@@ -47,6 +47,10 @@ export function writeParagraphs(doc: Document, body: Element, t: Item) {
         sz: Math.max(100, Math.min(400000, Math.round(r.size * 75))),
         b: +!!r.bold,
         i: +!!r.italic,
+        strike: r.strike ? "sngStrike" : "noStrike",
+        baseline:
+          r.script === "super" ? 30000 : r.script === "sub" ? -25000 : 0,
+        spc: Math.round((t.spacing ?? 0) * 75),
         u: r.underline ? "sng" : "none",
       });
       const fill = a("solidFill"),
@@ -54,7 +58,13 @@ export function writeParagraphs(doc: Document, body: Element, t: Item) {
       if (t.opacity !== undefined)
         color.append(a("alpha", { val: Math.round(t.opacity * 100000) }));
       fill.append(color);
-      styles.append(fill, a("latin", { typeface }), a("ea", { typeface }));
+      styles.append(fill);
+      if (r.highlight) {
+        const mark = a("highlight");
+        mark.append(a("srgbClr", { val: r.highlight.slice(1) }));
+        styles.append(mark);
+      }
+      styles.append(a("latin", { typeface }), a("ea", { typeface }));
       const text = a("t");
       text.textContent = t.value.slice(
         Math.max(start, r.start),
@@ -83,9 +93,13 @@ export function formulaSource(t: Item) {
     bold,
     italic,
     underline,
+    script,
+    strike,
+    highlight,
     runs,
     align,
     lineHeight,
+    spacing,
     opacity,
   } = t;
   return (
@@ -124,9 +138,13 @@ export function formulaSource(t: Item) {
         bold,
         italic,
         underline,
+        script,
+        strike,
+        highlight,
         runs,
         align,
         lineHeight,
+        spacing,
         opacity,
       }),
     )
@@ -148,8 +166,12 @@ export function restoreSource(el: Item, alt: string, scale: number) {
     bold,
     italic,
     underline,
+    script,
+    strike,
+    highlight,
     align,
     lineHeight,
+    spacing,
     opacity,
   } = info;
   Object.assign(el, {
@@ -185,8 +207,12 @@ export function restoreSource(el: Item, alt: string, scale: number) {
     bold,
     italic,
     underline,
+    script,
+    strike,
+    highlight,
     align,
     lineHeight,
+    spacing,
     opacity,
     inlineTex: true,
   });
@@ -200,6 +226,9 @@ export function restoreSource(el: Item, alt: string, scale: number) {
         bold,
         italic,
         underline,
+        script,
+        strike,
+        highlight,
       }: NonNullable<Item["runs"]>[number]) => ({
         start,
         end,
@@ -208,6 +237,9 @@ export function restoreSource(el: Item, alt: string, scale: number) {
         bold,
         italic,
         underline,
+        script,
+        strike,
+        highlight,
       }),
     );
 }

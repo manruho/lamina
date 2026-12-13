@@ -1,3 +1,4 @@
+import { selectedShows } from "./masters";
 import { useState } from "react";
 import {
   Check,
@@ -119,7 +120,12 @@ export function ImportDialog({
         <div className="importActions">
           <button
             disabled={!slides.length}
-            onClick={() => apply({ ...deck, slides }, true)}
+            onClick={() =>
+              apply(
+                { ...deck, slides, shows: selectedShows(deck, slides) },
+                true,
+              )
+            }
           >
             <Import />
             選択したページを挿入
@@ -127,7 +133,12 @@ export function ImportDialog({
           <button
             className="primary"
             disabled={!slides.length}
-            onClick={() => apply({ ...deck, slides }, false)}
+            onClick={() =>
+              apply(
+                { ...deck, slides, shows: selectedShows(deck, slides) },
+                false,
+              )
+            }
           >
             <FilePlus />
             新しい資料で開く

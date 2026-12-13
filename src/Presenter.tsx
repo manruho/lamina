@@ -1,6 +1,10 @@
 import { useState, useEffect, useRef, type PointerEvent } from "react";
+import { drawStroke, type Stroke } from "./Ink";
 import { createPortal } from "react-dom";
 import {
+  Undo2,
+  Sun,
+  Save,
   Maximize,
   MousePointer2,
   PenLine,
@@ -72,7 +76,9 @@ function Paper({
   width,
   step,
   still,
+  live = false,
 }: {
+  live?: boolean;
   s: Slide;
   width: number;
   step?: number;
@@ -89,6 +95,11 @@ function Paper({
     >
       <div
         key={s.id}
+        style={{
+          animationDuration: s.transitionDuration
+            ? s.transitionDuration + "s"
+            : undefined,
+        }}
         className={
           "transitionSheet " +
           (step === undefined
@@ -101,7 +112,7 @@ function Paper({
         {step === undefined ? (
           <Render s={s} />
         ) : (
-          <Motion s={s} step={step} still={still} />
+          <Motion live={live} s={s} step={step} still={still} />
         )}
       </div>
     </div>
@@ -114,7 +125,11 @@ export function Presenter({
   move,
   stop,
   desk,
+  rehearse,
+  saveInk,
 }: {
+  saveInk: (lines: Record<string, Stroke[]>) => void;
+  rehearse?: (times: Map<string, number[]>) => void;
   deck: Deck;
   n: number;
   move: (i: number) => void;
@@ -125,9 +140,35 @@ export function Presenter({
     s = slides[n];
   const [step, reveal] = useState(0),
     [black, blank] = useState(false),
+    [white, light] = useState(false),
+    [paused, pause] = useState(false),
+    [cycle, restart] = useState(0),
+    [digits, number] = useState(""),
+    [color, paint] = useState("#fa3458"),
+    [weight, size] = useState(5),
     [tool, setTool] = useState<Tool>("pointer"),
     [overview, grid] = useState(false);
-  const [strokes, draw] = useState<Record<string, string[]>>({});
+  const [strokes, draw] = useState<Record<string, Stroke[]>>({});
+  const recorded = useRef(new Map<string, number[]>());
+  const began = useRef(performance.now());
+  function capture() {
+    if (!rehearse) return;
+    const times = recorded.current.get(s.id) ?? Array(max + 1).fill(0);
+    times[step] = Math.max(
+      0.1,
+      Math.min(
+        3600,
+        Math.round((performance.now() - began.current) / 100) / 10,
+      ),
+    );
+    recorded.current.set(s.id, times);
+    began.current = performance.now();
+  }
+  function finish() {
+    capture();
+    rehearse?.(recorded.current);
+    stop();
+  }
   const laser = useRef<HTMLDivElement>(null);
   const [still, freeze] = useState(false);
   const count = (i: number) => (slides[i] ? timing(slides[i]).steps : 0);
@@ -136,6 +177,8 @@ export function Presenter({
   function jump(i: number, last = false) {
     if (i < 0 || i >= slides.length) return;
     blank(false);
+    number("");
+    began.current = performance.now();
     grid(false);
     freeze(last);
     reveal(last ? count(i) : 0);
@@ -143,21 +186,53 @@ export function Presenter({
   }
   function next() {
     if (black) return blank(false);
+    if (rehearse && step === max && n === slides.length - 1) return finish();
+    capture();
     if (step < max) {
       freeze(false);
       reveal(step + 1);
-    } else jump(n + 1);
+    } else if (n + 1 < slides.length) jump(n + 1);
+    else if (deck.loop) {
+      restart((c) => c + 1);
+      jump(0);
+    } else if (delay) pause(true);
   }
   function prev() {
     if (black) return blank(false);
+    began.current = performance.now();
     if (step > 0) {
       freeze(true);
       reveal(step - 1);
     } else jump(n - 1, true);
   }
+  const delay = s.timings?.[step] || s.seconds;
+  useEffect(() => {
+    if (rehearse || black || paused || overview || !delay) return;
+    const timer = setTimeout(next, delay * 1000);
+    return () => clearTimeout(timer);
+  }, [n, step, delay, black, paused, overview, cycle, deck.loop, !!rehearse]);
   useEffect(() => {
     function key(ev: KeyboardEvent) {
       const k = ev.key.toLowerCase();
+      if (
+        (ev.target as Element)?.closest?.("audio,video,input,select") &&
+        k !== "escape"
+      )
+        return;
+      if (/^\d$/.test(k)) {
+        number((digits + k).slice(-4));
+        ev.preventDefault();
+        return;
+      }
+      if (digits) {
+        number("");
+        if (k === "enter") {
+          ev.preventDefault();
+          jump(Number(digits) - 1);
+          return;
+        }
+        if (k === "escape") return;
+      }
       if (
         (k === " " || k === "enter") &&
         (ev.target as Element)?.closest?.("button")
@@ -171,7 +246,12 @@ export function Presenter({
       else if (["arrowleft", "arrowup", "pageup"].includes(k)) prev();
       else if (k === "home") jump(0);
       else if (k === "end") jump(slides.length - 1, true);
-      else if (k === "b") blank(!black);
+      else if (k === "b" || k === "w") {
+        light(k === "w");
+        blank(!black || white !== (k === "w"));
+      } else if (k === "s" && !rehearse) pause(!paused);
+      else if (k === "z" && (ev.metaKey || ev.ctrlKey))
+        draw({ ...strokes, [s.id]: lines.slice(0, -1) });
       else if (k === "g") grid(!overview);
       else if (k === "p") setTool(tool === "pen" ? "pointer" : "pen");
       else if (k === "l") setTool(tool === "laser" ? "pointer" : "laser");
@@ -197,12 +277,10 @@ export function Presenter({
     if (tool !== "pen" || !ev.buttons) return;
     if (start) ev.currentTarget.setPointerCapture(ev.pointerId);
     const pair = Math.round(x) + " " + Math.round(y);
-    draw((prev) => {
-      const paths = [...(prev[s.id] ?? [])];
-      if (start) paths.push("M" + pair + " L" + pair);
-      else if (paths.length) paths[paths.length - 1] += " L" + pair;
-      return { ...prev, [s.id]: paths };
-    });
+    draw((prev) => ({
+      ...prev,
+      [s.id]: drawStroke(prev[s.id] ?? [], pair, color, weight, start),
+    }));
   }
   const nav = (
     <>
@@ -221,10 +299,35 @@ export function Presenter({
       <button
         title="暗転 (B)"
         className={black ? "active" : ""}
-        onClick={() => blank(!black)}
+        onClick={() => {
+          light(false);
+          blank(!black || white);
+        }}
       >
         <MonitorOff />
       </button>
+      <button
+        title="白い画面 (W)"
+        onClick={() => {
+          light(true);
+          blank(!black || !white);
+        }}
+      >
+        <Sun />
+      </button>
+      {rehearse ? (
+        <button title="記録を保存して終了" onClick={finish}>
+          <Save />
+          記録を保存
+        </button>
+      ) : delay ? (
+        <button
+          title={paused ? "自動送りを再開 (S)" : "自動送りを一時停止 (S)"}
+          onClick={() => pause(!paused)}
+        >
+          {paused ? <Play /> : <Pause />}
+        </button>
+      ) : null}
       <button title="終了" onClick={stop}>
         <X />
       </button>
@@ -257,22 +360,30 @@ export function Presenter({
             aspectRatio: width + "/720",
           }}
         >
-          <Paper s={s} width={width} step={step} still={still} />
+          <Paper
+            key={cycle}
+            live
+            s={s}
+            width={width}
+            step={step}
+            still={still}
+          />
           <svg
             className={"ink " + tool}
             viewBox={"0 0 " + width + " 720"}
             onPointerDown={(ev) => point(ev, true)}
             onPointerMove={(ev) => point(ev, false)}
           >
-            {lines.map((path, i) => (
+            {lines.map(({ path, color, weight }, i) => (
               <path
                 d={path}
                 key={i}
                 fill="none"
-                stroke="#fa3458"
+                stroke={color}
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                strokeWidth="5"
+                strokeWidth={weight}
+                opacity={weight > 10 ? 0.45 : 1}
               />
             ))}
           </svg>
@@ -294,7 +405,18 @@ export function Presenter({
             ))}
           </div>
         )}
-        {black && <div className="blackout" />}
+        {black && (
+          <div
+            className="blackout"
+            style={{ background: white ? "white" : "black" }}
+          />
+        )}
+        {digits && <output className="jumpNumber">{digits}</output>}
+        {rehearse && (
+          <div className="recordClock">
+            <Clock />
+          </div>
+        )}
         <div className="controls" onClick={(ev) => ev.stopPropagation()}>
           <button
             title="全画面"
@@ -314,12 +436,50 @@ export function Presenter({
               {[<MousePointer2 />, <PenLine />, <Dot />][i]}
             </button>
           ))}
+          {tool === "pen" && (
+            <>
+              <input
+                type="color"
+                title="ペンの色"
+                value={color}
+                onChange={(ev) => paint(ev.target.value)}
+              />
+              <select
+                title="ペンの太さ"
+                value={weight}
+                onChange={(ev) => size(Number(ev.target.value))}
+              >
+                <option value={2}>細</option>
+                <option value={5}>中</option>
+                <option value={9}>太</option>
+                <option value={22}>蛍光ペン</option>
+              </select>
+              <button
+                title="ひと筆戻す"
+                disabled={!lines.length}
+                onClick={() => draw({ ...strokes, [s.id]: lines.slice(0, -1) })}
+              >
+                <Undo2 />
+              </button>
+            </>
+          )}
           <button
             title="消去 (E)"
             onClick={() => draw({ ...strokes, [s.id]: [] })}
           >
             <Eraser />
           </button>
+          {Object.values(strokes).some((v) => v.length > 0) && (
+            <button
+              title="書き込みをスライドに保存"
+              onClick={() => {
+                saveInk(strokes);
+                draw({});
+              }}
+            >
+              <Save />
+            </button>
+          )}
           <button title="一覧 (G)" onClick={() => grid(!overview)}>
             <Grid2X2 />
           </button>

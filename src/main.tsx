@@ -8,6 +8,18 @@ import {
   diagram,
   textColor,
 } from "./diagram";
+import { ReplaceFonts, BulkSlides } from "./BulkTools";
+import { Handouts } from "./Handouts";
+import { InkDialog, inkImage } from "./Ink";
+import { MediaDialog, Playback } from "./Media";
+import { Fragment } from "react";
+import {
+  Comments,
+  FooterDialog,
+  Sections,
+  Shows,
+  TimingDialog,
+} from "./DeckTools";
 import { PictureEditor } from "./PictureEditor";
 import { LinkBox } from "./LinkBox";
 import * as I from "lucide-react";
@@ -26,6 +38,7 @@ import {
   field,
   insertPages,
   resizePage,
+  selectedShows,
   subset,
 } from "./masters";
 import { PanelsLeftBottom, Hash, LetterText, Check, Eye } from "lucide-react";
@@ -239,12 +252,19 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       range &&
       !(range.start === 0 && range.end === e.value.length && "runs" in a)
     ) {
-      const { size, bold, italic, underline } = a;
+      const { size, bold, italic, underline, strike, script, highlight } = a;
       const color = isNode(e) ? a.labelColor : a.color;
       const marks = Object.fromEntries(
-        Object.entries({ size, color, bold, italic, underline }).filter(
-          ([, v]) => v !== undefined,
-        ),
+        Object.entries({
+          size,
+          color,
+          bold,
+          italic,
+          underline,
+          strike,
+          script,
+          highlight,
+        }).filter(([, v]) => v !== undefined),
       );
       if (Object.keys(marks).length) {
         modify({ runs: format(e, range.start, range.end, marks) });
@@ -491,6 +511,9 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     }
     last.current = { tag, time: Date.now() };
     future.current = [];
+    if (newD.shows && newD.slides.length < d.slides.length) {
+      newD = { ...newD, shows: selectedShows(newD, newD.slides) };
+    }
     update({ d: newD, n: index });
   }
   function clear() {
@@ -1061,12 +1084,27 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     return () => el.removeEventListener("wheel", wheel);
   }, []);
   const desk = useRef<Window | null>(null);
-  function start(withNotes = false, first = false) {
+  const [practice, rehearsing] = useState(false);
+  const [showIds, orderShow] = useState<string[]>();
+  function start(
+    withNotes = false,
+    first = false,
+    order?: string[],
+    record = false,
+  ) {
+    rehearsing(record);
+    orderShow(order);
     const index = d.slides.findIndex((v, i) => !v.skip && (first || i >= n));
     const fallback = d.slides.findIndex((v) => !v.skip);
     if (fallback < 0)
       return say("発表できるスライドがありません。非表示を解除してください");
-    move(index >= 0 ? index : fallback);
+    move(
+      order
+        ? d.slides.findIndex((s) => s.id === order[0])
+        : index >= 0
+          ? index
+          : fallback,
+    );
     if (withNotes) {
       desk.current = openConsole();
       if (!desk.current) {
@@ -1178,6 +1216,11 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         return;
       }
       if (present) return;
+      if (cmd && ev.altKey && k === "m" && !master) {
+        ev.preventDefault();
+        show("comments");
+        return;
+      }
       if (cmd && k === "/" && !master) {
         ev.preventDefault();
         show("commands");
@@ -1644,6 +1687,23 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
   const grouped =
     chosen.length > 1 && chosen.every((v) => v.group && v.group === e?.group);
   const commands: Record<string, Command> = {
+    bulk: cmd("まとめて作成", I.Images, () => show("bulk")),
+    fontReplace: cmd("フォントの置換", I.Replace, () => show("fontReplace")),
+    ink: cmd("手描き", I.PenLine, () => show("ink")),
+    media: cmd("動画・音声と録音", I.FileVideo, () => show("media")),
+    footer: cmd("日付とフッター", I.PanelBottom, () => show("footer")),
+    sections: cmd("セクションと目次", I.ListTree, () => show("sections")),
+    comments: cmd(
+      "コメント",
+      I.MessagesSquare,
+      () => show("comments"),
+      "Ctrl+Alt+M",
+    ),
+    rehearsal: cmd("リハーサル", I.TimerReset, () =>
+      start(false, true, undefined, true),
+    ),
+    shows: cmd("目的別スライドショー", I.ListVideo, () => show("shows")),
+    autoTime: cmd("自動送り", I.Timer, () => show("autoTime")),
     references: cmd("文献・引用", I.BookOpen, () => show("references")),
     check: cmd("発表前チェック", I.ListChecks, () => show("check")),
     focus: cmd("集中モード", I.Scan, toggleFocus, "", false, !!panes),
@@ -1833,7 +1893,13 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       );
     }),
     applyTransition: cmd("すべてに適用", I.CopyCheck, () =>
-      slideChange({ transition: page.transition }, true),
+      slideChange(
+        {
+          transition: page.transition,
+          transitionDuration: page.transitionDuration,
+        },
+        true,
+      ),
     ),
     timeline: cmd("順序とタイミング", Sparkles, () => show("timeline")),
     removeFx: cmd(
@@ -1974,6 +2040,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     format: cmd("書式設定", SlidersHorizontal, props),
     save: cmd("保存", Save, () => save(), "Ctrl S"),
     open: cmd("開く", FolderOpen, open, "Ctrl O"),
+    handouts: cmd("配布資料と一括出力", I.Printer, () => show("handouts")),
     pdf: cmd("PDF / 印刷", FileDown, () => window.print()),
     ppt: cmd("PowerPoint に書き出し", Download, () => ppt(true)),
     versions: cmd("変更履歴", History, () => show("versions")),
@@ -2024,7 +2091,19 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         .slides.map((v, i) => ({ v, i }))
         .filter(({ v }) => !v.skip)
     : [];
-  const showing = presenting;
+  const showing = showIds
+    ? showIds.flatMap((id) => presenting.filter(({ v }) => v.id === id))
+    : presenting;
+  const deckTools = {
+    deck: d,
+    n,
+    close: () => show(""),
+    save: (data: Deck, index = n) => {
+      commit(data, index);
+      clear();
+      show("");
+    },
+  };
   return (
     <>
       <input
@@ -2167,6 +2246,9 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
               <>
                 {action("Lamina ファイル", <Save />, () =>
                   download(pack(d), d.title + ".lamina"),
+                )}
+                {action("配布資料と一括出力", <I.Printer />, () =>
+                  show("handouts"),
                 )}
                 {action("PDF / 印刷", <FileDown />, () => window.print())}
                 {action("PowerPoint（編集可能）", <Monitor />, () => ppt(true))}
@@ -2334,66 +2416,76 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
               </h3>
               <div className={"thumbs" + (outline ? " outlineView" : "")}>
                 {d.slides.map((v, j) => (
-                  <button
-                    key={v.id}
-                    ref={(el) => {
-                      if (el && j === n)
-                        el.scrollIntoView({ block: "nearest" });
-                    }}
-                    draggable
-                    aria-current={j === n ? "page" : undefined}
-                    title={slideHeading(v)}
-                    onDragStart={() => (dragIndex.current = j)}
-                    onDragOver={(a) => a.preventDefault()}
-                    onDrop={() => {
-                      const slides = d.slides.slice();
-                      if (dragIndex.current < 0) return;
-                      slides.splice(
-                        j,
-                        0,
-                        ...slides.splice(dragIndex.current, 1),
-                      );
-                      dragIndex.current = -1;
-                      commit({ ...d, slides }, j);
-                      clear();
-                    }}
-                    onContextMenu={(ev) => {
-                      if (master) return;
-                      ev.preventDefault();
-                      move(j);
-                      anchorAt({ x: ev.clientX, y: ev.clientY });
-                      show("slideMenu");
-                    }}
-                    className={
-                      "thumb " +
-                      (j === n ? "current" : "") +
-                      (v.skip ? " skipped" : "")
-                    }
-                    onClick={() => move(j)}
-                  >
-                    <span>
-                      {j + 1}
-                      {v.skip && <I.EyeOff size={13} />}
-                    </span>
-                    {outline ? (
-                      <span className="outlineText">{slideHeading(v)}</span>
-                    ) : (
-                      <div
-                        className="mini"
-                        style={{ aspectRatio: W + "/720", background: v.bg }}
-                      >
-                        <div
-                          className="paper"
-                          style={{
-                            width: W,
-                            transform: "scale(calc(100cqw / " + W + "px))",
-                          }}
-                        >
-                          <Render s={compose(d, j)} />
-                        </div>
-                      </div>
+                  <Fragment key={v.id}>
+                    {v.section && (
+                      <strong className="sectionTitle" title={v.section}>
+                        {v.section}
+                      </strong>
                     )}
-                  </button>
+                    <button
+                      key={v.id}
+                      ref={(el) => {
+                        if (el && j === n)
+                          el.scrollIntoView({ block: "nearest" });
+                      }}
+                      draggable
+                      aria-current={j === n ? "page" : undefined}
+                      title={slideHeading(v)}
+                      onDragStart={() => (dragIndex.current = j)}
+                      onDragOver={(a) => a.preventDefault()}
+                      onDrop={() => {
+                        const slides = d.slides.slice();
+                        if (dragIndex.current < 0) return;
+                        slides.splice(
+                          j,
+                          0,
+                          ...slides.splice(dragIndex.current, 1),
+                        );
+                        dragIndex.current = -1;
+                        commit({ ...d, slides }, j);
+                        clear();
+                      }}
+                      onContextMenu={(ev) => {
+                        if (master) return;
+                        ev.preventDefault();
+                        move(j);
+                        anchorAt({ x: ev.clientX, y: ev.clientY });
+                        show("slideMenu");
+                      }}
+                      className={
+                        "thumb " +
+                        (j === n ? "current" : "") +
+                        (v.skip ? " skipped" : "")
+                      }
+                      onClick={() => move(j)}
+                    >
+                      <span>
+                        {j + 1}
+                        {v.skip && <I.EyeOff size={13} />}
+                        {v.comments?.some((t) => !t.resolved) && (
+                          <I.MessageSquare size={12} />
+                        )}
+                      </span>
+                      {outline ? (
+                        <span className="outlineText">{slideHeading(v)}</span>
+                      ) : (
+                        <div
+                          className="mini"
+                          style={{ aspectRatio: W + "/720", background: v.bg }}
+                        >
+                          <div
+                            className="paper"
+                            style={{
+                              width: W,
+                              transform: "scale(calc(100cqw / " + W + "px))",
+                            }}
+                          >
+                            <Render s={compose(d, j)} />
+                          </div>
+                        </div>
+                      )}
+                    </button>
+                  </Fragment>
                 ))}
               </div>
             </aside>
@@ -2445,7 +2537,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                     transform: "scale(" + Z + ")",
                   }}
                 >
-                  {!master && page.masterId && (
+                  {!master && (page.masterId || d.footer) && (
                     <div className="inherited">
                       <Render s={{ ...page, items: background(d, n) }} />
                     </div>
@@ -2892,6 +2984,12 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                         {e.kind === "table" && num("size", "文字サイズ")}
                       </article>
                     )}
+                  {(e.kind === "audio" || e.kind === "video") && (
+                    <article>
+                      <label>メディアの再生</label>
+                      <Playback e={e} change={modify} />
+                    </article>
+                  )}
                   {e.kind === "image" && ids.length === 1 && (
                     <article>
                       <button
@@ -3025,6 +3123,24 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                             }
                           />
                         </label>
+                        {hasText(e) && (
+                          <label className="row">
+                            文字間隔
+                            <input
+                              type="range"
+                              min={-5}
+                              max={20}
+                              step={0.5}
+                              value={e.spacing ?? 0}
+                              onChange={(ev) =>
+                                modify(
+                                  { spacing: Number(ev.target.value) },
+                                  "letterSpacing",
+                                )
+                              }
+                            />
+                          </label>
+                        )}
                         {hasText(e) && (
                           <label className="row">
                             行間
@@ -3310,6 +3426,32 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       {present && showing.length > 0 && (
         <Presenter
           desk={desk.current}
+          saveInk={(lines) => {
+            commit({
+              ...d,
+              slides: d.slides.map((v) =>
+                lines[v.id]?.length
+                  ? { ...v, items: [...v.items, inkImage(lines[v.id])] }
+                  : v,
+              ),
+            });
+            say("書き込みを保存しました");
+          }}
+          rehearse={
+            practice
+              ? (times) => {
+                  commit({
+                    ...d,
+                    slides: d.slides.map((v) =>
+                      times.has(v.id)
+                        ? { ...v, seconds: undefined, timings: times.get(v.id) }
+                        : v,
+                    ),
+                  });
+                  say("リハーサルの時間を保存しました");
+                }
+              : undefined
+          }
           n={Math.max(
             0,
             showing.findIndex((v) => v.i === n),
@@ -3331,6 +3473,56 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
           </div>
         ))}
       </div>
+      {modal === "handouts" && (
+        <Handouts deck={d} close={() => show("")} fail={problem} />
+      )}
+      {modal === "ink" && (
+        <InkDialog
+          width={W}
+          slide={compose(d, n)}
+          close={() => show("")}
+          save={(t) => {
+            add(t);
+            show("");
+          }}
+        />
+      )}
+      {modal === "media" && (
+        <MediaDialog
+          width={W}
+          close={() => show("")}
+          insert={(t) => {
+            if (new Blob([JSON.stringify(d)]).size + t.value.length > 265000000)
+              return say("資料が保存できる容量を超えます");
+            add(t);
+            show("");
+          }}
+        />
+      )}
+      {modal === "footer" && <FooterDialog {...deckTools} />}
+      {modal === "bulk" && <BulkSlides {...deckTools} />}
+      {modal === "fontReplace" && <ReplaceFonts {...deckTools} />}
+      {modal === "sections" && <Sections {...deckTools} />}
+      {modal === "comments" && (
+        <Comments
+          {...deckTools}
+          go={move}
+          save={(deck, index) => {
+            commit(deck, index);
+            clear();
+          }}
+        />
+      )}
+      {modal === "shows" && (
+        <Shows
+          {...deckTools}
+          play={(ids) => {
+            show("");
+            start(false, true, ids);
+          }}
+        />
+      )}
+      {modal === "autoTime" && <TimingDialog {...deckTools} />}
       {modal === "check" && (
         <Preflight
           deck={d}
@@ -3390,7 +3582,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
               : (modal === "objectMenu"
                   ? "label connect reverse detach cut copy paste duplicate paint link crop data group front back rotate lock timeline format remove"
                   : modal === "slideMenu"
-                    ? "newSlide duplicateSlide copy cut paste previous next skip play deleteSlide"
+                    ? "newSlide duplicateSlide copy cut paste previous next skip comments sections play deleteSlide"
                     : "paste newSlide text image templates master all grid ruler guides sorter"
                 )
                   .split(" ")

@@ -1,3 +1,25 @@
+.jumpNumber,
+.recordClock {
+  position: absolute;
+  top: 15px;
+  right: 15px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  color: white;
+  background: #151b2dd9;
+  font-size: 24px;
+}
+.recordClock button {
+  display: none;
+}
+.present .controls {
+  max-width: 98vw;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.present .controls select {
+  color: #172543;
+}
 .screen {
   position: relative;
   container-type: inline-size;

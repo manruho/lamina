@@ -1,0 +1,202 @@
+.overlay section.deckTools {
+  width: min(680px, 95vw);
+  max-height: 90dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  color: #243456;
+  line-height: 1.55;
+}
+.mediaLabel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  width: 100%;
+  height: 100%;
+  background: #192748;
+  color: white;
+  padding: 12px;
+  font-size: 22px;
+  overflow: hidden;
+}
+.mediaLabel svg {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+}
+.mediaLabel span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.handouts {
+  display: none;
+}
+@media print {
+  #root:has(> .handouts) > .print {
+    display: none;
+  }
+  #root > .handouts.handouts {
+    display: block;
+  }
+  .handoutPage {
+    width: 792px;
+    padding: 40px 42px;
+    break-before: page;
+  }
+  .handoutPage:first-child {
+    break-before: auto;
+  }
+  .handoutPage > .row {
+    padding-bottom: 15px;
+    margin-bottom: 20px;
+    border-bottom: 1px solid #e3e7ee;
+    font-weight: 600;
+  }
+  .handoutPage p {
+    white-space: pre-wrap;
+    font-size: 18px;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+  }
+}
+.deckTools > * {
+  flex-shrink: 0;
+}
+.deckTools h3,
+.deckTools h4,
+.deckTools p {
+  margin: 0;
+}
+.deckTools p {
+  color: #54637e;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.deckTools input:not([type="checkbox"], [type="color"]),
+.deckTools select,
+.deckTools textarea {
+  background: white;
+  color: inherit;
+  min-width: 0;
+  border: 1px solid #cdd6e5;
+  border-radius: 6px;
+  padding: 7px 10px;
+  flex: 1;
+}
+.deckTools input[type="number"] {
+  max-width: 92px;
+}
+.deckTools label,
+.deckTools .row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.deckTools b,
+.deckTools :is(.deckList,.deckSample) span {
+  flex: 1;
+}
+.deckTools span {
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  text-align: left;
+}
+.deckTools button svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+.deckTools .deckList {
+  background: #f5f7fb;
+  border: 1px solid #dce3ee;
+  border-radius: 8px;
+  max-height: 40vh;
+  overflow: auto;
+  padding: 6px;
+}
+.deckList > label,
+.deckList > .row,
+.deckList article {
+  padding: 6px 10px;
+}
+.deckList .selectedPage,
+.deckList article {
+  background: white;
+  border-radius: 6px;
+}
+.deckList article {
+  margin: 5px;
+  user-select: text;
+}
+.deckList article small {
+  color: #54637e;
+}
+.deckList article p {
+  color: #19294a;
+  margin-bottom: 8px;
+}
+.deckSample {
+  display: flex;
+  gap: 14px;
+  border: 1px solid #e1e5ed;
+  border-radius: 6px;
+  padding: 10px;
+}
+.deckSample span:nth-child(2) {
+  text-align: center;
+  flex: 3;
+}
+.deckSample span:last-child {
+  text-align: right;
+}
+.showLists {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
+  gap: 12px;
+}
+.showLists > div {
+  min-width: 0;
+}
+.showLists .deckList {
+  height: 38vh;
+  margin-top: 6px;
+}
+.showLists .row {
+  gap: 1px;
+  flex-wrap: nowrap;
+  padding: 1px;
+}
+.showLists button {
+  display: flex;
+  padding: 6px;
+  align-items: center;
+}
+.showLists .deckList > button {
+  width: 100%;
+  gap: 6px;
+}
+.thumbs .sectionTitle {
+  display: block;
+  font-weight: 600;
+  padding: 6px 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #3157ac;
+}
+@media (max-width: 560px) {
+  .showLists {
+    grid-template-columns: 1fr;
+  }
+  .showLists .deckList {
+    height: 21vh;
+  }
+  .overlay section.deckTools {
+    padding: 14px;
+  }
+}

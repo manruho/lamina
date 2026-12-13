@@ -1,3 +1,4 @@
+import { shapes, type Preset } from "./shapes";
 import { useState, useRef } from "react";
 import {
   Check,
@@ -91,6 +92,7 @@ export function PictureEditor({
             title="リセット"
             onClick={() =>
               update({
+                mask: undefined,
                 crop: "contain",
                 imageZoom: 1,
                 panX: 50,
@@ -191,6 +193,33 @@ export function PictureEditor({
                   if (f) replace(f);
                   ev.target.value = "";
                 }}
+              />
+            </label>
+            <label>
+              図形に合わせて切り抜き
+              <select
+                aria-label="画像の形"
+                value={item.mask ?? ""}
+                onChange={(ev) =>
+                  patch({
+                    mask: (ev.target.value || undefined) as Item["mask"],
+                  })
+                }
+              >
+                <option value="">四角形</option>
+                <option value="ellipse">楕円</option>
+                {(Object.keys(shapes) as Preset[]).map((k) => (
+                  <option key={k} value={k}>
+                    {shapes[k][0]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              代替テキスト
+              <input
+                value={item.alt ?? ""}
+                onChange={(ev) => patch({ alt: ev.target.value })}
               />
             </label>
             {error && <small role="alert">{error}</small>}

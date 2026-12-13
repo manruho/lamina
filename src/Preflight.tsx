@@ -39,6 +39,15 @@ function inspect(deck: Deck) {
           minimum,
           masterId: index < common.length ? s.masterId : undefined,
         });
+      if (
+        index < common.length &&
+        !deck.masters
+          ?.find((m) => m.id === s.masterId)
+          ?.items.some((v) => v.id === t.id)
+      )
+        return;
+      if (t.kind === "image" && !t.alt?.trim())
+        add("画像の代替テキストがありません");
       const rect = rotated(t);
       const text = hasText(t) && !!t.value.trim();
       if (t.link?.startsWith("#") && !visible.has(t.link))

@@ -91,7 +91,12 @@ function packageReader(data: Uint8Array) {
         )
       )
         return false;
-      if (!/\.(xml|rels|png|jpe?g|gif|webp|svg)$/i.test(f.name)) return false;
+      if (
+        !/\.(xml|rels|png|jpe?g|gif|webp|svg|mp3|wav|ogg|m4a|mp4|webm)$/i.test(
+          f.name,
+        )
+      )
+        return false;
       size += f.originalSize;
       if (
         size > 200 * 1024 * 1024 ||
@@ -119,8 +124,16 @@ function packageReader(data: Uint8Array) {
     const root = xml(dir + "_rels/" + path.slice(dir.length) + ".rels");
     const refs = new Map<string, string>();
     for (const r of children(root, "Relationship")) {
-      if (attr(r, "TargetMode") === "External") continue;
       const relative = attr(r, "Target");
+      if (attr(r, "TargetMode") === "External") {
+        if (
+          attr(r, "Type").endsWith("/hyperlink") &&
+          /^https?:\/\//i.test(relative) &&
+          URL.canParse(relative)
+        )
+          refs.set(attr(r, "Id"), relative);
+        continue;
+      }
       if (!relative || /^[a-z]+:|^\/\//i.test(relative)) continue;
       const resolved = decodeURI(
         new URL(relative, "https://local.invalid/" + path).pathname.slice(1),
@@ -132,8 +145,9 @@ function packageReader(data: Uint8Array) {
     return (id: string) => refs.get(id) ?? "";
   }
   const images = new Map<string, string>();
-  function image(path: string) {
+  function asset(path: string, media = false) {
     const bytes = parts[path];
+    if (media !== /\.(mp3|wav|ogg|m4a|mp4|webm)$/i.test(path)) return;
     if (!bytes) return;
     if (!images.has(path)) {
       const type = path
@@ -142,18 +156,32 @@ function packageReader(data: Uint8Array) {
         .toLowerCase()
         .replace(/^jpg$/, "jpeg")
         .replace(/^svg$/, "svg+xml");
-      if (!["png", "jpeg", "gif", "webp", "svg+xml"].includes(type)) return;
+      const mime = media
+        ? new Map([
+            ["mp3", "audio/mpeg"],
+            ["wav", "audio/wav"],
+            ["m4a", "audio/mp4"],
+            ["mp4", "video/mp4"],
+            ["webm", "video/webm"],
+            ["ogg", "audio/ogg"],
+          ]).get(type)
+        : ["png", "jpeg", "gif", "webp", "svg+xml"].includes(type)
+          ? "image/" + type
+          : undefined;
+      if (!mime) return;
       const chunks = [];
       for (let i = 0; i < bytes.length; i += 16384)
         chunks.push(String.fromCharCode(...bytes.subarray(i, i + 16384)));
-      images.set(
-        path,
-        "data:image/" + type + ";base64," + btoa(chunks.join("")),
-      );
+      images.set(path, "data:" + mime + ";base64," + btoa(chunks.join("")));
     }
     return images.get(path);
   }
-  return { xml, relationships, image };
+  return {
+    xml,
+    relationships,
+    image: (path: string) => asset(path),
+    media: (path: string) => asset(path, true),
+  };
 }
 function values(root: NodeRef) {
   const result = new Map<number, string>();
@@ -357,6 +385,14 @@ function readText(
           ink,
         bold: truth(get("b")),
         italic: truth(get("i")),
+        strike: ["sngStrike", "dblStrike"].includes(get("strike")),
+        script:
+          Number(get("baseline")) > 0
+            ? "super"
+            : Number(get("baseline")) < 0
+              ? "sub"
+              : "normal",
+        highlight: color(child(rp[0], "highlight"), theme),
         underline: !!get("u") && get("u") !== "none",
       };
       if (!runs.length) {
@@ -372,6 +408,13 @@ function readText(
         text.color = run.color;
         text.italic = run.italic;
         text.underline = run.underline;
+        text.strike = run.strike;
+        text.script = run.script;
+        text.highlight = run.highlight;
+        text.spacing = Math.max(
+          -5,
+          Math.min(50, (Number(get("spc")) || 0) * 127 * unit),
+        );
         const spacing = child(pp, "lnSpc");
         text.lineHeight =
           (num(child(spacing, "spcPts"), "val") * 127 * unit) / text.size ||
@@ -390,6 +433,9 @@ function readText(
         r.bold !== text.bold ||
         r.color !== text.color ||
         r.italic !== text.italic ||
+        r.script !== text.script ||
+        r.strike !== text.strike ||
+        r.highlight !== text.highlight ||
         r.underline !== text.underline,
     )
   )
@@ -406,7 +452,7 @@ function readText(
 }
 export async function readPptx(file: File): Promise<ImportResult> {
   if (file.size > 100 * 1024 * 1024) throw Error("size");
-  const { xml, relationships, image } = packageReader(
+  const { xml, relationships, image, media } = packageReader(
     new Uint8Array(await file.arrayBuffer()),
   );
   const root = "ppt/presentation.xml",
@@ -433,6 +479,24 @@ export async function readPptx(file: File): Promise<ImportResult> {
     assetSize = 0;
   const ids = children(child(pres, "sldIdLst"), "sldId");
   if (ids.length > 400) throw Error("size");
+  const pageIds = new Map(ids.map((id) => [refs(rel(id)), uid()]));
+  const sections = new Map<string, string>();
+  for (const section of children(first(pres, "sectionLst"), "section")) {
+    const start = child(child(section, "sldIdLst"), "sldId");
+    if (start) sections.set(attr(start, "id"), attr(section, "name"));
+  }
+  const custom = children(child(pres, "custShowLst"), "custShow");
+  if (custom.length)
+    deck.shows = custom.map((show) => ({
+      name: attr(show, "name"),
+      pages: [
+        ...new Set(
+          children(child(show, "sldLst"), "sld").flatMap(
+            (s) => pageIds.get(refs(rel(s))) ?? [],
+          ),
+        ),
+      ],
+    }));
   for (const [i, id] of ids.entries()) {
     const path = refs(rel(id)),
       page = xml(path);
@@ -442,6 +506,8 @@ export async function readPptx(file: File): Promise<ImportResult> {
       notice = (v: string) => {
         issues.add(v);
       };
+    s.id = pageIds.get(path)!;
+    s.section = sections.get(attr(id, "id"));
     const links = relationships(path);
     const layoutPath = links("slideLayout"),
       layout = xml(layoutPath);
@@ -466,11 +532,27 @@ export async function readPptx(file: File): Promise<ImportResult> {
       .map((a) => simpleText(child(a, "txBody")))
       .join("\n");
     if (first(page, "timing")) notice("アニメーション");
-    if (attr(page, "show") === "0") notice("非表示ページ");
+    if (["0", "false"].includes(attr(page, "show"))) s.skip = true;
     if (transform.dx > 1 || transform.dy > 1) notice("縦横比を調整");
     const transition = child(page, "transition");
-    if (transition)
-      s.transition = child(transition, "fade") ? "フェード" : "スライド";
+    if (transition) {
+      const dir = attr(child(transition, "push"), "dir");
+      const effects: Record<string, string> = {
+        fade: "フェード",
+        wipe: "ワイプ",
+        zoom: "ズーム",
+        circle: "円形",
+        wheel: "回転",
+        split: "反転",
+        push: dir === "u" ? "浮き上がる" : dir === "d" ? "落下" : "スライド",
+      };
+      const name = transition.firstElementChild?.localName;
+      s.transition = name ? (effects[name] ?? "スライド") : "なし";
+      s.seconds = Math.min(3600, Math.max(0, num(transition, "advTm") / 1000));
+      const speed = attr(transition, "spd");
+      s.transitionDuration =
+        speed === "slow" ? 1.5 : speed === "med" ? 0.8 : 0.45;
+    }
     const sources: [NodeRef, typeof links][] = [
       [master, masterRefs],
       [layout, layoutRefs],
@@ -547,6 +629,12 @@ export async function readPptx(file: File): Promise<ImportResult> {
           continue;
         }
         const t = geometry(xf, tr);
+        const click = child(first(el, "cNvPr"), "hlinkClick");
+        const target = lookup(rel(click));
+        if (pageIds.has(target)) t.link = "#" + pageIds.get(target);
+        else if (/^https?:\/\//i.test(target)) t.link = target;
+        else if (click && attr(click, "action") !== "ppaction://media")
+          notice("リンク");
         if (!back) shapeRefs.set(attr(first(el, "cNvPr"), "id"), t);
         if (back) t.locked = true;
         if (group) t.group = group;
@@ -573,6 +661,22 @@ export async function readPptx(file: File): Promise<ImportResult> {
           continue;
         }
         if (kind === "pic") {
+          const av = first(el, "videoFile") ?? first(el, "audioFile");
+          if (av) {
+            const src = media(
+              lookup(rel(av, "link")) ||
+                lookup(rel(first(el, "media"), "embed")),
+            );
+            if (src && !src.startsWith("data:image/")) {
+              t.kind = src.startsWith("data:audio") ? "audio" : "video";
+              t.value = src;
+              t.mediaName = attr(first(el, "cNvPr"), "name");
+              assetSize += src.length;
+              s.items.push(t);
+              continue;
+            }
+            notice("動画・音声");
+          }
           const blip = first(el, "blip");
           const src =
             image(lookup(rel(first(el, "svgBlip"), "embed"))) ||
@@ -581,8 +685,7 @@ export async function readPptx(file: File): Promise<ImportResult> {
             notice("画像・外部参照");
             continue;
           }
-          if (first(el, "videoFile") || first(el, "audioFile"))
-            notice("動画・音声");
+
           if (first(el, "srcRect")?.attributes.length) notice("画像の切り抜き");
           const alt = attr(first(el, "cNvPr"), "descr");
           const inline = alt.match(
@@ -619,6 +722,7 @@ export async function readPptx(file: File): Promise<ImportResult> {
             t.color = math[2];
           } else {
             t.kind = "image";
+            if (alt && alt !== "image") t.alt = alt;
             t.value = src;
             assetSize += src.length;
           }
@@ -781,6 +885,10 @@ export async function readPptx(file: File): Promise<ImportResult> {
                 bold,
                 italic,
                 underline,
+                script,
+                strike,
+                highlight,
+                spacing,
                 lineHeight,
                 align,
                 runs,
@@ -793,6 +901,10 @@ export async function readPptx(file: File): Promise<ImportResult> {
                 bold,
                 italic,
                 underline,
+                script,
+                strike,
+                highlight,
+                spacing,
                 lineHeight,
                 align,
                 runs,

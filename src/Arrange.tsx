@@ -116,6 +116,8 @@ const namesByKind = {
   line: "直線",
   arrow: "矢印",
   table: "表",
+  video: "動画",
+  audio: "音声",
   wave: "波形",
 };
 export function LayersPanel({

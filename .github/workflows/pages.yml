@@ -41,6 +41,7 @@ jobs:
           node test-ribbon-edit.mjs
           node test-diagram.mjs
           node test-spacing.mjs
+          node test-show.mjs
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:

@@ -54,11 +54,21 @@ export function TextLayer({ t }: { t: Item }) {
         <span
           key={a + ":" + r.start}
           style={{
-            fontSize: r.size,
+            fontSize: r.script && r.script !== "normal" ? r.size * 0.7 : r.size,
+            verticalAlign:
+              r.script === "super"
+                ? "super"
+                : r.script === "sub"
+                  ? "sub"
+                  : undefined,
+            backgroundColor: r.highlight || undefined,
             fontStyle: r.italic ? "italic" : "normal",
             fontWeight: r.bold ? 700 : 400,
             color: r.color,
-            textDecoration: r.underline ? "underline" : "none",
+            textDecoration:
+              [r.underline ? "underline" : "", r.strike ? "line-through" : ""]
+                .join(" ")
+                .trim() || "none",
           }}
         >
           {t.value.slice(Math.max(r.start, a), Math.min(r.end, b))}
@@ -81,7 +91,14 @@ export function TextLayer({ t }: { t: Item }) {
     );
     start = i + m[0].length;
   }
-  if (!start && !t.runs) return <>{t.value}</>;
+  if (
+    !start &&
+    !t.runs &&
+    !t.highlight &&
+    !t.strike &&
+    (!t.script || t.script === "normal")
+  )
+    return <>{t.value}</>;
   return (
     <>
       {pieces}
