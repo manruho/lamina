@@ -46,15 +46,20 @@ export function Handouts({
   let error = "";
   if (to > source.slides.length) {
     try {
+      // A bibliography-only range selects from the full list allowed by the visibility setting.
+      const referencesOnly = from > source.slides.length;
+      const cited = referencesOnly
+        ? { ...source, slides: source.slides.filter((s) => hidden || !s.skip) }
+        : selected;
       const refs = bibliography(
-        citationOrder(selected),
+        citationOrder(cited),
         source.width,
         palettes[source.palette ?? 0],
         true,
       );
       for (const ref of refs) {
         if (deck.slides.length >= to) break;
-        pages.push(deck.slides.length);
+        if (deck.slides.length + 1 >= from) pages.push(deck.slides.length);
         deck.slides.push(ref);
       }
     } catch (err) {
