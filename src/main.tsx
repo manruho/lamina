@@ -48,7 +48,27 @@ import { Preflight } from "./Preflight";
 import { Sorter } from "./Sorter";
 import { Search, LayoutGrid } from "lucide-react";
 import Papa from "papaparse";
-import { FormulaEditor } from "./Formula";
+
+import {
+  Blocks,
+  CodeOptions,
+  markdownSlides,
+  label as makeLabel,
+} from "./Blocks";
+import { renumber, citationOrder } from "./numbering";
+import { bibliography } from "./bibliography";
+import { Talks, mainSlide, talkDeck } from "./Talks";
+import {
+  papers,
+  printStyles,
+  printPDF,
+  saveHTML,
+  saveJson,
+  readJson,
+} from "./publish";
+import { Figure } from "./Figure";
+import { MacroEditor } from "./MacroEditor";
+import { MacroContext, FormulaEditor } from "./Formula";
 import { ImportDialog } from "./ImportDialog";
 import { type ImportResult } from "./pptx";
 import { shapes, type Preset } from "./shapes";
@@ -61,6 +81,7 @@ import { PanelsTopLeft } from "lucide-react";
 import { editablePptx, exportImage } from "./files";
 import { DataEditor, SwitchType, sample } from "./Data";
 import {
+  useMemo,
   useState,
   useEffect,
   useLayoutEffect,
@@ -68,6 +89,7 @@ import {
   type PointerEvent as PE,
   type ReactNode,
 } from "react";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Writer, lastOpened, type DocumentRef } from "./vault";
 import { Library } from "./Library";
@@ -167,6 +189,44 @@ const pickerOptions: FilePickerOptions = {
 };
 
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
+function Papers({ deck }: { deck: Deck }) {
+  return (
+    <MacroContext value={deck.macros ?? ""}>
+      {deck.slides.map((v, i) => (
+        <div
+          key={v.id}
+          className="paper"
+          style={{ width: deck.width, background: v.bg }}
+        >
+          <Render s={compose(deck, i)} />
+        </div>
+      ))}
+    </MacroContext>
+  );
+}
+
+// HTML omits skipped slides. Render its own numbering and bibliography so hidden
+// sources never appear in the shared file or change the print preview.
+async function exportHTML(d: Deck) {
+  const visible = renumber({ ...d, slides: d.slides.filter((s) => !s.skip) });
+  if (!visible.slides.length) throw Error("表示するページがありません");
+  const refs = bibliography(
+    citationOrder(visible),
+    d.width,
+    palettes[d.palette ?? 0],
+    true,
+  );
+  const deck = { ...visible, slides: [...visible.slides, ...refs] };
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  try {
+    flushSync(() => root.render(<Papers deck={deck} />));
+    await saveHTML(deck, container);
+  } finally {
+    root.unmount();
+  }
+}
+
 function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
   const writer = useRef(new Writer(source));
   const [incoming, preview] = useState<ImportResult>();
@@ -177,7 +237,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
   }>();
   const pptFile = useRef<HTMLInputElement>(null);
   const [reading, loading] = useState(false);
-  const [snap, update] = useState<Snap>({ d: initial, n: 0 });
+  const [snap, update] = useState<Snap>(() => ({ d: renumber(initial), n: 0 }));
   const [masterId, setMaster] = useState("");
   const [ghost, see] = useState(true);
   const { d, n } = snap,
@@ -185,6 +245,30 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     page = d.slides[n],
     s = master ?? page,
     W = d.width;
+  // Measuring the bibliography forces layout. Reuse its pages while dragging or typing.
+  const citations = JSON.stringify(citationOrder(d));
+  const references = useMemo(() => {
+    try {
+      return {
+        pages: bibliography(
+          JSON.parse(citations),
+          W,
+          palettes[d.palette ?? 0],
+          true,
+        ),
+      };
+    } catch (err) {
+      return { pages: [], error: String(err) };
+    }
+  }, [citations, W, d.palette]);
+  const output = {
+    deck: references.pages.length
+      ? { ...d, slides: [...d.slides, ...references.pages] }
+      : d,
+    error: references.error,
+  };
+  const [talk, setTalk] = useState<Deck>();
+  const [showIndex, setShowIndex] = useState(0);
   const cues = timing(s).byId;
   const [ids, select] = useState<string[]>([]),
     chosen = s.items.filter((e) => ids.includes(e.id)),
@@ -327,6 +411,8 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       JSON.stringify({
         page,
         width: W,
+        paper: d.paper,
+        macros: d.macros,
         whole: !e,
         masters: e ? undefined : subset(d, [page]).masters,
       }),
@@ -514,7 +600,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     if (newD.shows && newD.slides.length < d.slides.length) {
       newD = { ...newD, shows: selectedShows(newD, newD.slides) };
     }
-    update({ d: newD, n: index });
+    update({ d: renumber(newD), n: index });
   }
   function clear() {
     drawWire(undefined);
@@ -752,30 +838,9 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     }
     say("周囲に図形を追加できる余白がありません");
   }
-  function insert(k: Kind, value = "", preset?: Preset) {
-    const [w, h] =
-      k === "text"
-        ? [480, 80]
-        : k === "math"
-          ? [640, 140]
-          : k === "table" || k === "chart"
-            ? [530, 320]
-            : k === "arrow" || k === "line"
-              ? [380, 30]
-              : [280, 200];
-    const obj = item(
-      k,
-      (W - w) / 2,
-      (720 - h) / 2,
-      w,
-      h,
-      value,
-      k === "table" ? 26 : 40,
-      palettes[d.palette ?? 0][["text", "math", "table"].includes(k) ? 1 : 0],
-    );
-    if (k === "text") Object.assign(obj, copyStyle(nextText));
-    if (isNode(obj)) Object.assign(obj, { align: "center", size: 32 });
-    if (preset) obj.preset = preset;
+  function placeObjects(...items: Item[]) {
+    const obj = bounds(items);
+    const { x, y, w, h } = obj;
     const obstacles = s.items.filter(
       (t) => !t.hidden && t.w * t.h < W * 720 * 0.85,
     );
@@ -804,7 +869,35 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
           if (score === 0) break search;
         }
     }
-    add(obj);
+    add(
+      ...items.map((t) => ({ ...t, x: t.x + obj.x - x, y: t.y + obj.y - y })),
+    );
+  }
+  function insert(k: Kind, value = "", preset?: Preset) {
+    const [w, h] =
+      k === "text"
+        ? [480, 80]
+        : k === "math"
+          ? [640, 140]
+          : k === "table" || k === "chart"
+            ? [530, 320]
+            : k === "arrow" || k === "line"
+              ? [380, 30]
+              : [280, 200];
+    const obj = item(
+      k,
+      (W - w) / 2,
+      (720 - h) / 2,
+      w,
+      h,
+      value,
+      k === "table" ? 26 : 40,
+      palettes[d.palette ?? 0][["text", "math", "table"].includes(k) ? 1 : 0],
+    );
+    if (k === "text") Object.assign(obj, copyStyle(nextText));
+    if (isNode(obj)) Object.assign(obj, { align: "center", size: 32 });
+    if (preset) obj.preset = preset;
+    placeObjects(obj);
     if (["table", "chart", "math"].includes(k)) panel(true);
     if (k === "text") {
       edit(obj.id);
@@ -812,6 +905,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     }
   }
   const session = useRef(0);
+  const dataSources = useRef(new Map<string, FileSystemFileHandle>());
   const saving = useRef(false);
   function newDeck(v: Deck, l: Link | null = null, existing?: DocumentRef) {
     setMaster("");
@@ -820,6 +914,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     defaults(item("text", 0, 0, 0, 0, "", 40));
     writer.current = new Writer(existing);
     session.current++;
+    dataSources.current.clear();
     folder(null);
     link.current = l;
     past.current = [];
@@ -827,12 +922,18 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     clear();
     show("");
     magnify(1);
-    update({ d: v, n: 0 });
+    update({ d: renumber(v), n: 0 });
   }
   function importDeck(data: Deck, insert: boolean) {
     preview(undefined);
     if (!insert) return newDeck(data);
-    commit(insertPages(d, n, data), n + 1);
+    try {
+      commit(insertPages(d, n, data), n + 1);
+    } catch (error) {
+      show("");
+      say((error as Error).message);
+      return;
+    }
     clear();
     show("");
   }
@@ -858,6 +959,13 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       return;
     }
     try {
+      if (/\.md$/i.test(file.name)) {
+        const deck = blank();
+        const slides = markdownSlides(await file.text(), deck.width);
+        if (!slides.length) throw Error("empty");
+        return newDeck({ ...deck, title: file.name.slice(0, -3), slides });
+      }
+      if (/\.json$/i.test(file.name)) return newDeck(await readJson(file));
       newDeck(
         await unpack(file),
         handle ? { handle, stamp: file.lastModified } : null,
@@ -879,7 +987,11 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         types: [
           {
             description: "Lamina / PowerPoint",
-            accept: { "application/zip": [".lamina", ".pptx"] },
+            accept: {
+              "application/zip": [".lamina", ".pptx"],
+              "application/json": [".json"],
+              "text/markdown": [".md"],
+            },
           },
         ],
       });
@@ -1084,39 +1196,84 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     return () => el.removeEventListener("wheel", wheel);
   }, []);
   const desk = useRef<Window | null>(null);
-  const [practice, rehearsing] = useState(false);
-  const [showIds, orderShow] = useState<string[]>();
+  const recording = useRef<{
+    id: string;
+    start: number;
+    times: Map<string, number>;
+  } | null>(null);
+  function record() {
+    const r = recording.current;
+    if (r)
+      r.times.set(
+        r.id,
+        (r.times.get(r.id) ?? 0) + (performance.now() - r.start) / 1000,
+      );
+  }
+  const [timingRehearsal, rehearse] = useState(false);
   function start(
     withNotes = false,
     first = false,
-    order?: string[],
-    record = false,
+    mode?: "practice" | "timings" | string[],
   ) {
-    rehearsing(record);
-    orderShow(order);
-    const index = d.slides.findIndex((v, i) => !v.skip && (first || i >= n));
-    const fallback = d.slides.findIndex((v) => !v.skip);
+    const order = Array.isArray(mode) ? mode : undefined;
+    const index = order
+      ? d.slides.findIndex((v) => v.id === order[0] && !v.skip)
+      : d.slides.findIndex(
+          (v, i) => mainSlide(v, d.minutes) && (first || i >= n),
+        );
+    const fallback = order
+      ? index
+      : d.slides.findIndex((v) => mainSlide(v, d.minutes));
     if (fallback < 0)
-      return say("発表できるスライドがありません。非表示を解除してください");
-    move(
-      order
-        ? d.slides.findIndex((s) => s.id === order[0])
-        : index >= 0
-          ? index
-          : fallback,
-    );
+      return say(
+        "発表できるスライドがありません。発表プランと非表示設定を確認してください",
+      );
+    const startIndex = index >= 0 ? index : fallback;
+    let talk: Deck;
+    try {
+      if (order) {
+        const full = composed(d);
+        const slides = order.flatMap((id) =>
+          full.slides
+            .filter((s) => s.id === id && !s.skip)
+            .map((s) => ({ ...s, appendix: false })),
+        );
+        talk = { ...full, slides };
+      } else talk = talkDeck(d);
+    } catch (err) {
+      return say(String(err));
+    }
     if (withNotes) {
       desk.current = openConsole();
-      if (!desk.current) {
-        say("発表者ツールを開くにはポップアップを許可してください");
-        return;
-      }
+      if (!desk.current)
+        return say("発表者ツールを開くにはポップアップを許可してください");
     }
-    clear();
+    const id = d.slides[startIndex].id;
+    recording.current =
+      mode === "practice"
+        ? { id, start: performance.now(), times: new Map() }
+        : null;
+    rehearse(mode === "timings");
+    setTalk(talk);
+    setShowIndex(talk.slides.findIndex((s) => s.id === id));
+    move(startIndex);
     play(true);
     document.documentElement.requestFullscreen?.().catch(() => {});
   }
   function stop() {
+    record();
+    const r = recording.current;
+    recording.current = null;
+    if (r) {
+      const live = latest.current;
+      const deck = live.snap.d;
+      live.commit({
+        ...deck,
+        slides: deck.slides.map((s) => ({ ...s, practice: r.times.get(s.id) })),
+      });
+      show("talks");
+    }
+    setTalk(undefined);
     desk.current?.close();
     desk.current = null;
     play(false);
@@ -1152,9 +1309,17 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       const original = data.getData(type);
       if (original) {
         try {
-          const { page, width, whole, masters } = JSON.parse(original);
+          const { page, width, paper, macros, whole, masters } =
+            JSON.parse(original);
           if (whole && master) return;
-          const deck = { ...blank(), width, slides: [page], masters };
+          const deck = {
+            ...blank(),
+            width,
+            paper,
+            macros,
+            slides: [page],
+            masters,
+          };
           if (!valid(deck)) return;
           if (whole)
             importDeck(
@@ -1257,7 +1422,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         return;
       }
       if ((ev.target as Element).closest("input,textarea,select")) return;
-      if (k === "f2" && e && hasText(e)) {
+      if (k === "f2" && e && !e.xref && !e.numbered && hasText(e)) {
         ev.preventDefault();
         select([e.id]);
         edit(e.id);
@@ -1518,20 +1683,16 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         return { ...t, x: t.x + dx, y: t.y + dy };
       }),
     );
-    update({
-      n,
-      d: master
-        ? {
-            ...d,
-            masters: d.masters?.map((m) =>
-              m === master ? { ...m, items } : m,
-            ),
-          }
-        : {
-            ...d,
-            slides: d.slides.map((v, i) => (i === n ? { ...v, items } : v)),
-          },
-    });
+    const moved: Deck = master
+      ? {
+          ...d,
+          masters: d.masters?.map((m) => (m === master ? { ...m, items } : m)),
+        }
+      : {
+          ...d,
+          slides: d.slides.map((v, i) => (i === n ? { ...v, items } : v)),
+        };
+    update({ n, d: a.copy ? renumber(moved) : moved });
   }
   function insertTools() {
     return (
@@ -1666,10 +1827,20 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       </label>
     );
   }
+  async function publish(format: "pdf" | "html") {
+    if (format === "pdf" && output.error) return say(output.error);
+    try {
+      if (format === "pdf") await printPDF();
+      else await exportHTML(d);
+    } catch {
+      say("画像とフォントを読み込めませんでした");
+    }
+  }
   async function ppt(editable = false) {
     wait(true);
     try {
-      await (editable ? editablePptx : powerPoint)(d);
+      if (output.error) throw Error(output.error);
+      await (editable ? editablePptx : powerPoint)(output.deck);
     } catch (err) {
       problem(err);
     } finally {
@@ -1699,11 +1870,72 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       () => show("comments"),
       "Ctrl+Alt+M",
     ),
-    rehearsal: cmd("リハーサル", I.TimerReset, () =>
-      start(false, true, undefined, true),
+    rehearsal: cmd("自動送りを記録", I.TimerReset, () =>
+      start(false, true, "timings"),
     ),
     shows: cmd("目的別スライドショー", I.ListVideo, () => show("shows")),
     autoTime: cmd("自動送り", I.Timer, () => show("autoTime")),
+    figure: cmd(
+      e?.diagramSource ? "作図を編集" : "コードから作図",
+      I.Workflow,
+      () => show("figure"),
+      "",
+      !!e?.diagramSource && locked(e),
+    ),
+    talks: cmd("発表プラン", I.ListChecks, () => show("talks")),
+    practice: cmd("リハーサル", I.Timer, () => start(false, true, "practice")),
+    theorem: cmd(
+      "定理・証明",
+      I.BookMarked,
+      () => show("theorem"),
+      "",
+      !!master,
+    ),
+    code: cmd("コード", I.CodeXml, () => {
+      placeObjects({
+        ...item(
+          "text",
+          80,
+          188,
+          W - 160,
+          300,
+          "def energy(m, c):\n    return m * c**2",
+          24,
+        ),
+        font: "monospace",
+        language: "python",
+        highlights: "2",
+        inlineTex: false,
+      });
+      panel(true);
+    }),
+    markdown: cmd("Markdown", I.FileText, () => show("markdown"), "", !!master),
+    xref: cmd("相互参照", I.Link2, () => show("xref")),
+    number: cmd(
+      "自動採番",
+      I.Hash,
+      () => {
+        if (!e) return;
+        const target = {
+          ...e,
+          numberAs: e.kind === "math" ? "式" : e.kind === "table" ? "表" : "図",
+        };
+        const tag = makeLabel(target, W);
+        change({ items: [...s.items.map((t) => (t === e ? target : t)), tag] });
+        select([tag.id]);
+      },
+      "",
+      !!master ||
+        ids.length !== 1 ||
+        !e ||
+        !!e.numberAs ||
+        !!e.xref ||
+        locked(e),
+    ),
+    macros: cmd("共有マクロ", I.Braces, () => show("macros")),
+    chem: cmd("化学式", I.FlaskConical, () =>
+      insert("math", "\\ce{2H2 + O2 -> 2H2O}"),
+    ),
     references: cmd("文献・引用", I.BookOpen, () => show("references")),
     check: cmd("発表前チェック", I.ListChecks, () => show("check")),
     focus: cmd("集中モード", I.Scan, toggleFocus, "", false, !!panes),
@@ -2041,7 +2273,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     save: cmd("保存", Save, () => save(), "Ctrl S"),
     open: cmd("開く", FolderOpen, open, "Ctrl O"),
     handouts: cmd("配布資料と一括出力", I.Printer, () => show("handouts")),
-    pdf: cmd("PDF / 印刷", FileDown, () => window.print()),
+    pdf: cmd("PDF / 印刷", FileDown, () => publish("pdf")),
     ppt: cmd("PowerPoint に書き出し", Download, () => ppt(true)),
     versions: cmd("変更履歴", History, () => show("versions")),
     library: cmd("ライブラリ", I.Library, recent),
@@ -2086,14 +2318,6 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         !e,
       )),
   );
-  const presenting = present
-    ? composed(d)
-        .slides.map((v, i) => ({ v, i }))
-        .filter(({ v }) => !v.skip)
-    : [];
-  const showing = showIds
-    ? showIds.flatMap((id) => presenting.filter(({ v }) => v.id === id))
-    : presenting;
   const deckTools = {
     deck: d,
     n,
@@ -2105,12 +2329,12 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     },
   };
   return (
-    <>
+    <MacroContext value={d.macros ?? ""}>
       <input
         hidden
         ref={openInput}
         type="file"
-        accept=".lamina,.pptx"
+        accept=".lamina,.pptx,.json,.md"
         onChange={(a) => {
           const f = a.target.files?.[0];
           if (f) load(f);
@@ -2250,7 +2474,9 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                 {action("配布資料と一括出力", <I.Printer />, () =>
                   show("handouts"),
                 )}
-                {action("PDF / 印刷", <FileDown />, () => window.print())}
+                {action("PDF / 印刷", <FileDown />, () => publish("pdf"))}
+                {action("HTML スライド", <I.Globe />, () => publish("html"))}
+                {action("JSON（Git 用）", <I.FileJson />, () => saveJson(d))}
                 {action("PowerPoint（編集可能）", <Monitor />, () => ppt(true))}
                 {action("PowerPoint（画像）", <Monitor />, () => ppt())}
                 {action("PNG", <Picture />, () =>
@@ -2269,7 +2495,11 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
             <button title="発表者ツール" onClick={() => start(true)}>
               <MonitorPlay />
             </button>
-            <button className="primary" onClick={() => start()}>
+            <button
+              className="primary"
+              onClick={() => start()}
+              title={d.minutes ? d.minutes + "分版" : "発表"}
+            >
               <Play size={16} fill="currentColor" />
               発表
             </button>
@@ -2522,7 +2752,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                 a.preventDefault();
                 const f = a.dataTransfer.files[0];
                 if (f)
-                  /\.(lamina|pptx)$/i.test(f.name)
+                  /\.(lamina|pptx|json|md)$/i.test(f.name)
                     ? !master && load(f)
                     : picture(f);
               }}
@@ -2562,13 +2792,13 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                         }
                         onPointerDown={(ev) => begin(ev, t)}
                         onDoubleClick={() => {
-                          if (hasText(t)) {
+                          if (hasText(t) && !t.numbered && !t.xref) {
                             if (isNode(t)) setTab("ホーム");
                             select([t.id]);
                             edit(t.id);
                           } else if (t.kind === "image") {
                             select([t.id]);
-                            show("crop");
+                            show(t.diagramSource ? "figure" : "crop");
                           } else if (["table", "chart"].includes(t.kind)) {
                             select([t.id]);
                             show("data");
@@ -2866,12 +3096,17 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                     </div>
                     <label>サイズ</label>
                     <select
-                      value={W}
+                      aria-label="用紙サイズ"
+                      value={d.paper ?? W}
                       onChange={(a) => {
-                        const width = +a.target.value,
+                        const paper = Object.hasOwn(papers, a.target.value)
+                          ? (a.target.value as Deck["paper"])
+                          : undefined;
+                        const width = paper ? 1018 : +a.target.value,
                           r = width / W;
                         commit({
                           ...d,
+                          paper,
                           width,
                           slides: d.slides.map((v) => resizePage(v, r)),
                           masters: d.masters?.map((v) => resizePage(v, r)),
@@ -2880,6 +3115,11 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                     >
                       <option value="1280">ワイド（16:9）</option>
                       <option value="960">標準（4:3）</option>
+                      {Object.keys(papers).map((size) => (
+                        <option key={size} value={size}>
+                          {size} 横（ポスター）
+                        </option>
+                      ))}
                     </select>
                     <label>背景色</label>
                     {color(s.bg, (bg) => change({ bg }, "bg"))}
@@ -3001,106 +3241,131 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                       </button>
                     </article>
                   )}
-                  {ids.length === 1 && (hasText(e) || e.kind === "math") && (
+                  {ids.length === 1 && (e.xref || e.numbered) && (
                     <article>
-                      {e.kind === "math" ? (
-                        <FormulaEditor
-                          key={e.id}
-                          value={e.value}
-                          set={(value) => modify({ value }, e.id)}
-                        />
-                      ) : (
-                        <>
-                          <label>テキスト</label>
-                          <textarea
-                            onKeyDown={listEnter}
-                            key={e.id}
-                            onSelect={(a) =>
-                              selectedText(e.id, a.currentTarget)
-                            }
-                            value={e.value}
-                            onChange={(a) => {
-                              highlight(undefined);
-                              modify({ value: a.target.value }, e.id);
-                            }}
-                          />
-                          {rangeTools(e)}
-                          {isNode(e) && (
-                            <>
-                              <label>文字色</label>
-                              {color(textColor(e), (labelColor) =>
-                                modify({ labelColor }, "label"),
-                              )}
-                            </>
-                          )}
-                          <label className="inlineToggle">
-                            <input
-                              type="checkbox"
-                              checked={e.inlineTex !== false}
-                              onChange={() =>
-                                modify({ inlineTex: e.inlineTex === false })
-                              }
-                            />{" "}
-                            インライン数式
-                          </label>
-                        </>
-                      )}
-                      {hasText(e) && (
-                        <select
-                          value={e.font}
-                          onChange={(a) => modify({ font: a.target.value })}
-                        >
-                          {Object.entries(fonts).map(([v, label]) => (
-                            <option key={v} value={v}>
-                              {label}
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                      {num("size", "文字サイズ")}
-                      {hasText(e) && (
-                        <div className="row">
-                          <button
-                            className={e.bold ? "active" : ""}
-                            onClick={() => modify({ bold: !e.bold })}
-                          >
-                            <Bold />
-                          </button>
-                          <button
-                            title="斜体"
-                            className={e.italic ? "active" : ""}
-                            onClick={() => modify({ italic: !e.italic })}
-                          >
-                            <Italic />
-                          </button>
-                          <button
-                            title="下線"
-                            className={e.underline ? "active" : ""}
-                            onClick={() => modify({ underline: !e.underline })}
-                          >
-                            <Underline />
-                          </button>
-                          {(["left", "center", "right"] as const).map(
-                            (align, i) => (
-                              <button
-                                key={align}
-                                className={e.align === align ? "active" : ""}
-                                onClick={() => modify({ align })}
-                              >
-                                {
-                                  [
-                                    <AlignLeft />,
-                                    <AlignCenter />,
-                                    <AlignRight />,
-                                  ][i]
-                                }
-                              </button>
-                            ),
-                          )}
-                        </div>
-                      )}
+                      <label>{e.value}</label>
+                      <button
+                        onClick={() =>
+                          modify({
+                            xref: undefined,
+                            numbered: undefined,
+                            citation: undefined,
+                          })
+                        }
+                      >
+                        通常のテキストに変換
+                      </button>
                     </article>
                   )}
+                  {ids.length === 1 &&
+                    !e.xref &&
+                    !e.numbered &&
+                    (hasText(e) || e.kind === "math") && (
+                      <article>
+                        {e.kind === "math" ? (
+                          <FormulaEditor
+                            key={e.id}
+                            value={e.value}
+                            set={(value) => modify({ value }, e.id)}
+                          />
+                        ) : (
+                          <>
+                            {e.language ? (
+                              <CodeOptions t={e} modify={modify} />
+                            ) : (
+                              <label>テキスト</label>
+                            )}
+                            <textarea
+                              onKeyDown={listEnter}
+                              key={e.id}
+                              onSelect={(a) =>
+                                selectedText(e.id, a.currentTarget)
+                              }
+                              value={e.value}
+                              onChange={(a) => {
+                                highlight(undefined);
+                                modify({ value: a.target.value }, e.id);
+                              }}
+                            />
+                            {rangeTools(e)}
+                            {isNode(e) && (
+                              <>
+                                <label>文字色</label>
+                                {color(textColor(e), (labelColor) =>
+                                  modify({ labelColor }, "label"),
+                                )}
+                              </>
+                            )}
+                            <label className="inlineToggle">
+                              <input
+                                type="checkbox"
+                                checked={e.inlineTex !== false}
+                                onChange={() =>
+                                  modify({ inlineTex: e.inlineTex === false })
+                                }
+                              />{" "}
+                              インライン数式
+                            </label>
+                          </>
+                        )}
+                        {hasText(e) && (
+                          <select
+                            value={e.font}
+                            onChange={(a) => modify({ font: a.target.value })}
+                          >
+                            {Object.entries(fonts).map(([v, label]) => (
+                              <option key={v} value={v}>
+                                {label}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                        {num("size", "文字サイズ")}
+                        {hasText(e) && (
+                          <div className="row">
+                            <button
+                              className={e.bold ? "active" : ""}
+                              onClick={() => modify({ bold: !e.bold })}
+                            >
+                              <Bold />
+                            </button>
+                            <button
+                              title="斜体"
+                              className={e.italic ? "active" : ""}
+                              onClick={() => modify({ italic: !e.italic })}
+                            >
+                              <Italic />
+                            </button>
+                            <button
+                              title="下線"
+                              className={e.underline ? "active" : ""}
+                              onClick={() =>
+                                modify({ underline: !e.underline })
+                              }
+                            >
+                              <Underline />
+                            </button>
+                            {(["left", "center", "right"] as const).map(
+                              (align, i) => (
+                                <button
+                                  key={align}
+                                  className={e.align === align ? "active" : ""}
+                                  onClick={() => modify({ align })}
+                                >
+                                  {
+                                    [
+                                      <AlignLeft />,
+                                      <AlignCenter />,
+                                      <AlignRight />,
+                                    ][i]
+                                  }
+                                </button>
+                              ),
+                            )}
+                          </div>
+                        )}
+                      </article>
+                    )}
                   <article>
                     {!["image", "wave"].includes(e.kind) && (
                       <>
@@ -3423,7 +3688,31 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
           </button>
         </footer>
       </main>
-      {present && showing.length > 0 && (
+      {modal === "figure" && (
+        <Figure
+          target={e?.diagramSource ? e : undefined}
+          close={() => show("")}
+          apply={(figure) => {
+            if (figure.id === e?.id)
+              change({
+                items: s.items.map((t) => (t.id === e.id ? figure : t)),
+              });
+            else placeObjects(figure);
+            show("");
+          }}
+        />
+      )}
+      {modal === "talks" && (
+        <Talks
+          deck={d}
+          close={() => show("")}
+          save={(next) => {
+            commit(next);
+            show("");
+          }}
+        />
+      )}
+      {present && talk && (
         <Presenter
           desk={desk.current}
           saveInk={(lines) => {
@@ -3438,13 +3727,17 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
             say("書き込みを保存しました");
           }}
           rehearse={
-            practice
+            timingRehearsal
               ? (times) => {
                   commit({
                     ...d,
                     slides: d.slides.map((v) =>
                       times.has(v.id)
-                        ? { ...v, seconds: undefined, timings: times.get(v.id) }
+                        ? {
+                            ...v,
+                            advanceSeconds: undefined,
+                            timings: times.get(v.id),
+                          }
                         : v,
                     ),
                   });
@@ -3452,29 +3745,31 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                 }
               : undefined
           }
-          n={Math.max(
-            0,
-            showing.findIndex((v) => v.i === n),
-          )}
-          deck={{ ...d, slides: showing.map((v) => v.v) }}
-          move={(i) => move(showing[i].i)}
+          practice={!!recording.current}
+          n={showIndex}
+          deck={talk}
+          move={(i) => {
+            record();
+            const id = talk.slides[i].id;
+            if (recording.current)
+              recording.current = {
+                ...recording.current,
+                id,
+                start: performance.now(),
+              };
+            setShowIndex(i);
+            const page = d.slides.findIndex((s) => s.id === id);
+            if (page >= 0) move(page);
+          }}
           stop={stop}
         />
       )}
-      <style>{"@page{size:" + W + "px 720px;margin:0}"}</style>
-      <div className="print">
-        {d.slides.map((v, i) => (
-          <div
-            key={v.id}
-            className="paper"
-            style={{ width: W, background: v.bg }}
-          >
-            <Render s={compose(d, i)} />
-          </div>
-        ))}
+      <style>{printStyles(d)}</style>
+      <div className="print" data-deck={d.id} data-error={output.error}>
+        <Papers deck={output.deck} />
       </div>
       {modal === "handouts" && (
-        <Handouts deck={d} close={() => show("")} fail={problem} />
+        <Handouts deck={output.deck} close={() => show("")} fail={problem} />
       )}
       {modal === "ink" && (
         <InkDialog
@@ -3523,6 +3818,43 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         />
       )}
       {modal === "autoTime" && <TimingDialog {...deckTools} />}
+      {["markdown", "theorem", "xref"].includes(modal) && (
+        <Blocks
+          mode={modal}
+          deck={d}
+          close={() => show("")}
+          add={(...items) => {
+            placeObjects(...items);
+            show("");
+          }}
+          pages={(pages) => {
+            if (!pages.length) return;
+            commit(
+              {
+                ...d,
+                slides: [
+                  ...d.slides.slice(0, n + 1),
+                  ...pages,
+                  ...d.slides.slice(n + 1),
+                ],
+              },
+              n + 1,
+            );
+            clear();
+            show("");
+          }}
+        />
+      )}
+      {modal === "macros" && (
+        <MacroEditor
+          initial={d.macros ?? ""}
+          close={() => show("")}
+          save={(macros) => {
+            commit({ ...d, macros });
+            show("");
+          }}
+        />
+      )}
       {modal === "check" && (
         <Preflight
           deck={d}
@@ -3560,6 +3892,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       )}
       {modal === "data" && e && (
         <DataEditor
+          sources={dataSources.current}
           initial={e}
           close={() => show("")}
           apply={(item) => {
@@ -3763,7 +4096,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         </div>
       )}
       {toast && <div className="toast">{toast}</div>}
-    </>
+    </MacroContext>
   );
 }
 async function init() {

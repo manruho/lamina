@@ -6,7 +6,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "node smoke.mjs"
+    "test": "node smoke.mjs",
+    "export": "node cli.mjs"
   },
   "repository": {
     "type": "git",
@@ -23,7 +24,9 @@
   "dependencies": {
     "@citation-js/core": "0.7.18",
     "@citation-js/plugin-bibtex": "0.7.18",
+    "@viz-js/viz": "3.12.0",
     "fflate": "^0.8.4",
+    "highlight.js": "11.11.1",
     "idb-keyval": "^6.3.0",
     "katex": "^0.19.1",
     "lucide-react": "^1.90.0",

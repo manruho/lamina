@@ -1,0 +1,298 @@
+import { useState } from "react";
+import { X } from "lucide-react";
+import hljs from "highlight.js/lib/core";
+import python from "highlight.js/lib/languages/python";
+import cpp from "highlight.js/lib/languages/cpp";
+import javascript from "highlight.js/lib/languages/javascript";
+import rust from "highlight.js/lib/languages/rust";
+import julia from "highlight.js/lib/languages/julia";
+import {
+  item,
+  slide,
+  slideHeading,
+  blue,
+  type Deck,
+  type Slide,
+  type Item,
+} from "./model";
+import { numberedTargets } from "./numbering";
+import { inlinePattern, TextLayer } from "./Formula";
+import { format } from "./runs";
+
+const languages = { python, cpp, javascript, rust, julia };
+for (const [name, language] of Object.entries(languages))
+  hljs.registerLanguage(name, language);
+
+export function CodeBlock({ t }: { t: Item }) {
+  const language = t.language!;
+  const highlights = t.highlights?.split(",").map(Number) ?? [];
+  return (
+    <div className="codeBlock">
+      {t.value.split("\n").map((line, i) => (
+        <div
+          key={i}
+          className={highlights.includes(i + 1) ? "highlightLine" : ""}
+        >
+          <span className="lineNo">{i + 1}</span>
+          {Object.hasOwn(languages, language) && line.length < 4000 ? (
+            <span
+              dangerouslySetInnerHTML={{
+                __html: hljs.highlight(line, { language }).value,
+              }}
+            />
+          ) : (
+            line
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function CodeOptions({
+  t,
+  modify,
+}: {
+  t: Item;
+  modify: (a: Partial<Item>) => void;
+}) {
+  return (
+    <>
+      <select
+        aria-label="言語"
+        value={t.language}
+        onChange={(ev) => modify({ language: ev.target.value })}
+      >
+        {Object.keys(languages).map((name) => (
+          <option key={name}>{name}</option>
+        ))}
+      </select>
+      <label>
+        強調する行
+        <input
+          placeholder="2,4"
+          value={t.highlights ?? ""}
+          onChange={(ev) => modify({ highlights: ev.target.value })}
+        />
+      </label>
+    </>
+  );
+}
+
+export function label(t: Item, width: number, local = true): Item {
+  const x = local ? Math.min(width - 152, Math.max(12, t.x)) : width / 2 - 70;
+  const y = local
+    ? t.y + t.h <= 668
+      ? t.y + t.h + 6
+      : Math.max(0, t.y - 44)
+    : 338;
+  return { ...item("text", x, y, 140, 40, "", 24, blue, true), xref: t.id };
+}
+
+export function Blocks({
+  mode,
+  deck,
+  close,
+  add,
+  pages,
+}: {
+  mode: string;
+  deck: Deck;
+  close: () => void;
+  add: (...items: Item[]) => void;
+  pages: (slides: Slide[]) => void;
+}) {
+  const [kind, choose] = useState("定理");
+  const [value, set] = useState("");
+  const targets = numberedTargets(deck);
+  const markdown = mode === "markdown";
+  const theorem = {
+    ...item("text", 80, 208, deck.width - 160, 190, value, 30),
+    theorem: true,
+    numberAs: kind,
+  };
+  return (
+    <div className="overlay">
+      <section role="dialog" className="researchDialog">
+        <h3>
+          {mode === "xref"
+            ? "相互参照"
+            : markdown
+              ? "Markdown からスライドを追加"
+              : "定理ブロック"}
+          <b />
+          <button title="閉じる" onClick={close}>
+            <X />
+          </button>
+        </h3>
+        {mode === "xref" ? (
+          <div className="researchList">
+            {deck.slides.map((s, i) =>
+              s.skip ? null : (
+                <div key={s.id} className="refRow">
+                  <button
+                    className="refInfo"
+                    onClick={() =>
+                      add({
+                        ...item(
+                          "text",
+                          deck.width / 2 - 160,
+                          330,
+                          320,
+                          56,
+                          slideHeading(s),
+                          25,
+                          blue,
+                        ),
+                        link: "#" + s.id,
+                      })
+                    }
+                  >
+                    {i + 1}　{slideHeading(s).slice(0, 25)}
+                  </button>
+                  {s.items.map((t) =>
+                    targets.has(t.id) ? (
+                      <button
+                        className="active"
+                        key={t.id}
+                        onClick={() => add(label(t, deck.width, false))}
+                      >
+                        {targets.get(t.id)!.label}
+                      </button>
+                    ) : null,
+                  )}
+                </div>
+              ),
+            )}
+          </div>
+        ) : (
+          <>
+            {!markdown && (
+              <select
+                aria-label="種類"
+                value={kind}
+                onChange={(ev) => choose(ev.target.value)}
+              >
+                {["定理", "定義", "補題", "証明"].map((k) => (
+                  <option key={k}>{k}</option>
+                ))}
+              </select>
+            )}
+            <textarea
+              autoFocus
+              aria-label="本文"
+              value={value}
+              onChange={(ev) => set(ev.target.value)}
+              placeholder={
+                markdown
+                  ? "# 見出し\n- **結果** と $x^2$\n---\n# 次のスライド"
+                  : "本文と $...$ のインライン数式"
+              }
+            />
+            {markdown ? (
+              <small>
+                # 見出し・箇条書き・**太字**・インライン数式に対応。---
+                の行でページを分けます。
+              </small>
+            ) : (
+              <div className="theorem">
+                <TextLayer t={theorem} />
+              </div>
+            )}
+            <button
+              className="primary"
+              disabled={!value.trim()}
+              onClick={() => {
+                if (markdown) pages(markdownSlides(value, deck.width));
+                else {
+                  const group = theorem.id;
+                  add(
+                    { ...theorem, group },
+                    { ...label(theorem, deck.width), group, y: 158 },
+                  );
+                }
+              }}
+            >
+              {markdown ? "現在のページの後に追加" : "挿入"}
+            </button>
+          </>
+        )}
+      </section>
+    </div>
+  );
+}
+export function markdownSlides(source: string, width: number) {
+  const pages: Slide[] = [];
+  for (const section of source.split(/^---[ \t]*\r?$/m)) {
+    let y = 720;
+    for (const line of section.trim().split("\n")) {
+      if (!line.trim()) {
+        y += 12;
+        continue;
+      }
+      const heading = /^#{1,3} /.test(line);
+      const size = heading ? 44 : 28;
+      const text = line.replace(/^#{1,3} /, "").replace(/^[-*] /, "• ");
+      const spans: [number, number][] = [];
+      let value = "",
+        from = 0;
+      for (const m of text.matchAll(/\*\*(.+?)\*\*/g)) {
+        value += text.slice(from, m.index);
+        spans.push([value.length, value.length + m[1].length]);
+        value += m[1];
+        from = m.index + m[0].length;
+      }
+      value += text.slice(from);
+      const lineHeight = Math.ceil(size * 1.55);
+      const columns = Math.floor((width - 152) / size);
+      const capacity = columns * Math.floor((674 - 62) / lineHeight);
+      const formulas = [...value.matchAll(inlinePattern())];
+      for (let start = 0; start < value.length;) {
+        let end = Math.min(start + capacity, value.length);
+        if (end < value.length) {
+          const space = value.lastIndexOf(" ", end - 1);
+          if (space > start + capacity * 0.75) end = space + 1;
+          // The preferred word break can itself be inside an inline formula.
+          const math = formulas.find(
+            (m) => m.index < end && m.index + m[0].length > end,
+          );
+          if (math)
+            end = math.index > start ? math.index : math.index + math[0].length;
+          else if (/[\uD800-\uDBFF]/.test(value[end - 1])) end--;
+        }
+        const h = Math.min(
+          612,
+          lineHeight * Math.ceil((end - start) / columns),
+        );
+        if (y + h > 674) {
+          pages.push(slide());
+          y = 62;
+        }
+        const t = item(
+          "text",
+          76,
+          y,
+          width - 152,
+          h,
+          value.slice(start, end),
+          size,
+          undefined,
+          heading,
+        );
+        for (const [a, b] of spans) {
+          if (a < end && b > start)
+            t.runs = format(
+              t,
+              Math.max(0, a - start),
+              Math.min(b, end) - start,
+              { bold: true },
+            );
+        }
+        pages.at(-1)!.items.push(t);
+        y += h + (heading ? 26 : 12);
+        start = end;
+      }
+    }
+  }
+  return pages;
+}

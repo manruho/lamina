@@ -15,7 +15,7 @@ function store(doc: Document) {
 export function writeShow(xml: Document, s: Slide) {
   const root = xml.documentElement;
   if (s.skip) root.setAttribute("show", "0");
-  const seconds = s.timings?.reduce((a, b) => a + b, 0) || s.seconds;
+  const seconds = s.timings?.reduce((a, b) => a + b, 0) || s.advanceSeconds;
   const effect = new Map([
     ["フェード", "fade"],
     ["ワイプ", "wipe"],

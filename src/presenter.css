@@ -159,3 +159,21 @@
   font: 600 17px Arial;
   pointer-events: none;
 }
+.overviewSearch {
+  grid-column: 1/-1;
+  display: flex;
+  gap: 10px;
+}
+.overviewSearch input {
+  background: #ffffff;
+  color: #182338;
+  padding: 9px 14px;
+  border-radius: 9px;
+  min-width: 0;
+  flex: 1;
+}
+.clock small {
+  font-size: 16px;
+  margin: 0;
+  white-space: nowrap;
+}

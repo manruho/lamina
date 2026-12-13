@@ -1,3 +1,6 @@
+import { Heatmap } from "./Heatmap";
+import { readData } from "./dataSource";
+import { Grid3X3, RefreshCw, FileSymlink } from "lucide-react";
 import { AxisEditor } from "./AxisEditor";
 import { scale, linearFit, validAxis, errorBarProblem } from "./axes";
 import { useRef, useState } from "react";
@@ -20,8 +23,15 @@ import { type Item } from "./model";
 import { download } from "./files";
 export const sample =
   "時間,試料 A,試料 B\n0,12,8\n1,20,15\n2,16,19\n3,32,22\n4,43,26\n5,39,35";
-const types = ["bar", "line", "area", "scatter", "pie"] as const;
-const typeNames = ["棒グラフ", "折れ線", "面グラフ", "散布図", "円グラフ"];
+const types = ["bar", "line", "area", "scatter", "pie", "heatmap"] as const;
+const typeNames = [
+  "棒グラフ",
+  "折れ線",
+  "面グラフ",
+  "散布図",
+  "円グラフ",
+  "ヒートマップ",
+];
 const waveData = Array.from({ length: 81 }, (_, i) => [
   String(i),
   ...[0, 1, 2].map((j) =>
@@ -51,7 +61,7 @@ export function Chart({ e }: { e: Item }) {
   const [header, ...source] = rowsOf(e.value),
     kind = mode(e),
     palette = seriesColors(e.color);
-  const paired = !!e.errorBars && kind !== "pie";
+  const paired = !!e.errorBars && kind !== "pie" && kind !== "heatmap";
   const columns = header
     .map((_, i) => i)
     .filter((i) => i > 0 && (!paired || i % 2 === 1));
@@ -75,6 +85,16 @@ export function Chart({ e }: { e: Item }) {
   );
   const points = values.flat().filter(Number.isFinite);
   if (!points.length || !rows.length) return <div>—</div>;
+  if (kind === "heatmap")
+    return (
+      <Heatmap
+        values={values}
+        points={points}
+        names={columns.map((i) => header[i])}
+        rows={rows}
+        color={e.color}
+      />
+    );
   const scatter = kind === "scatter",
     logX = scatter && e.xAxis?.log,
     logY = e.yAxis?.log;
@@ -455,58 +475,87 @@ export function SwitchType({
 }) {
   return (
     <div className="row">
-      {[Table2, ChartColumn, ChartLine, ChartArea, ChartScatter, ChartPie].map(
-        (Icon, i) => (
-          <button
-            key={i}
-            title={i ? typeNames[i - 1] : "表に変換"}
-            className={
-              (
-                i
-                  ? e.kind === "chart" && mode(e) === types[i - 1]
-                  : e.kind === "table"
-              )
-                ? "active"
-                : ""
-            }
-            onClick={() =>
-              set({
-                kind: i ? "chart" : "table",
-                chartType: types[i - 1],
-                ...(!validAxis(e.xAxis) && types[i - 1] !== "scatter"
-                  ? { xAxis: { title: e.xAxis?.title } }
-                  : {}),
-                ...(!validAxis(e.yAxis) && (!i || types[i - 1] === "pie")
-                  ? { yAxis: { title: e.yAxis?.title } }
-                  : {}),
-                value: e.value || Papa.unparse(rowsOf("")),
-              })
-            }
-          >
-            <Icon />
-          </button>
-        ),
-      )}
+      {[
+        Table2,
+        ChartColumn,
+        ChartLine,
+        ChartArea,
+        ChartScatter,
+        ChartPie,
+        Grid3X3,
+      ].map((Icon, i) => (
+        <button
+          key={i}
+          title={i ? typeNames[i - 1] : "表に変換"}
+          className={
+            (
+              i
+                ? e.kind === "chart" && mode(e) === types[i - 1]
+                : e.kind === "table"
+            )
+              ? "active"
+              : ""
+          }
+          onClick={() =>
+            set({
+              kind: i ? "chart" : "table",
+              chartType: types[i - 1],
+              ...(!validAxis(e.xAxis) && types[i - 1] !== "scatter"
+                ? { xAxis: { title: e.xAxis?.title } }
+                : {}),
+              ...(!validAxis(e.yAxis) &&
+              (!i || ["pie", "heatmap"].includes(types[i - 1]))
+                ? { yAxis: { title: e.yAxis?.title } }
+                : {}),
+              value: e.value || Papa.unparse(rowsOf("")),
+            })
+          }
+        >
+          <Icon />
+        </button>
+      ))}
     </div>
   );
 }
 export function DataEditor({
   initial,
+  sources,
   apply,
   close,
 }: {
   initial: Item;
+  sources: Map<string, FileSystemFileHandle>;
   apply: (a: Item) => void;
   close: () => void;
 }) {
   const [e, set] = useState(initial),
     [error, warn] = useState("");
+  const [source, link] = useState(sources.get(initial.id));
+  const [busy, wait] = useState(false);
+  async function load(file?: File, handle?: FileSystemFileHandle) {
+    wait(true);
+    try {
+      const selected = file ?? (await handle!.getFile());
+      if (
+        paste(
+          await selected.text(),
+          undefined,
+          selected.name.toLowerCase().split(".").pop(),
+        )
+      )
+        link(handle);
+    } catch {
+      warn("元データを読み込めません。ファイルを再選択してください。");
+    } finally {
+      wait(false);
+    }
+  }
   const input = useRef<HTMLInputElement>(null);
   const [focus, selectCell] = useState([0, 0]);
   const rows = rowsOf(e.value),
     w = rows.reduce((a, v) => Math.max(a, v.length), 1);
   const barProblem =
-    e.kind === "chart" && mode(e) !== "pie" && e.errorBars
+    e.kind === "chart" && !["pie", "heatmap"].includes(mode(e)) && e.errorBars
       ? errorBarProblem(rows)
       : "";
   const replace = (data: string[][]) => {
@@ -517,6 +566,7 @@ export function DataEditor({
     warn("");
     const value = Papa.unparse(data, { newline: "\n" });
     set({ ...e, chartType: mode(e), value: value || '""' });
+    return true;
   };
   const row = Math.min(focus[0], rows.length - 1);
   const col = Math.min(focus[1], w - 1);
@@ -540,16 +590,17 @@ export function DataEditor({
     replace([rows[0], ...body]);
   }
   function paste(text: string, at?: [number, number], extension = "") {
-    const data = Papa.parse<string[]>(text.replace(/(\r\n|\r|\n)$/, ""), {
-      delimiter:
-        extension === "csv"
-          ? ","
-          : extension === "tsv" || text.includes("\t")
-            ? "\t"
-            : ",",
-      skipEmptyLines: false,
-    }).data;
-    if (!data.length) return;
+    let data: string[][];
+    try {
+      data = readData(text, extension);
+    } catch {
+      warn("JSON または LaTeX 表の形式を確認してください");
+      return false;
+    }
+    if (!data.length) {
+      warn("データがありません");
+      return false;
+    }
     if (!at) return replace(data);
     const [i, j] = at;
     const width = data.reduce((w, r) => Math.max(w, r.length), 0);
@@ -569,19 +620,18 @@ export function DataEditor({
             ref={input}
             type="file"
             hidden
-            accept=".csv,.tsv,.txt"
-            onChange={async (a) => {
-              const f = a.target.files?.[0];
-              if (f)
-                paste(
-                  await f.text(),
-                  undefined,
-                  f.name.toLowerCase().split(".").pop(),
-                );
-              a.target.value = "";
+            accept=".csv,.tsv,.txt,.json,.tex"
+            onChange={async (ev) => {
+              const f = ev.target.files?.[0];
+              ev.target.value = "";
+              if (f) await load(f);
             }}
           />
-          <button title="CSV 読み込み" onClick={() => input.current?.click()}>
+          <button
+            title="CSV 読み込み"
+            disabled={busy}
+            onClick={() => input.current?.click()}
+          >
             <FileUp />
           </button>
           <button
@@ -605,7 +655,7 @@ export function DataEditor({
             <X />
           </button>
         </h3>
-        <div className="dataTools">
+        <div className="dataTools" inert={busy}>
           <span>
             {row + 1} 行 {col + 1} 列
           </span>
@@ -674,7 +724,34 @@ export function DataEditor({
             行列入れ替え
           </button>
         </div>
-        <div className="dataBody">
+        <div className="researchActions sourceBar">
+          <small>CSV / TSV / JSON / LaTeX (.tex)</small>
+          <b />
+          {"showOpenFilePicker" in window && (
+            <button
+              disabled={busy}
+              onClick={async () => {
+                try {
+                  const [handle] = await window.showOpenFilePicker();
+                  await load(undefined, handle);
+                } catch (err) {
+                  if ((err as Error).name !== "AbortError")
+                    warn("ファイルを選択できませんでした");
+                }
+              }}
+            >
+              <FileSymlink />
+              元データを連携
+            </button>
+          )}
+          {source && (
+            <button disabled={busy} onClick={() => load(undefined, source)}>
+              <RefreshCw />
+              {source.name} から更新
+            </button>
+          )}
+        </div>
+        <div className="dataBody" inert={busy}>
           <div className="cells">
             <table>
               <tbody>
@@ -748,7 +825,7 @@ export function DataEditor({
             </label>
           </div>
         )}
-        {e.kind === "chart" && mode(e) !== "pie" && (
+        {e.kind === "chart" && !["pie", "heatmap"].includes(mode(e)) && (
           <AxisEditor
             e={e}
             scatter={mode(e) === "scatter"}
@@ -795,9 +872,13 @@ export function DataEditor({
           <button
             className="primary"
             disabled={
-              !validAxis(e.xAxis) || !validAxis(e.yAxis) || !!barProblem
+              busy || !validAxis(e.xAxis) || !validAxis(e.yAxis) || !!barProblem
             }
-            onClick={() => apply(e)}
+            onClick={() => {
+              if (source) sources.set(initial.id, source);
+              else sources.delete(initial.id);
+              apply(e);
+            }}
           >
             <Check />
             適用

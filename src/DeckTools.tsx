@@ -593,7 +593,10 @@ export function TimingDialog({ deck, n, save, close }: DeckToolProps) {
         all || i === n
           ? {
               ...s,
-              ...(seconds !== "" && { seconds, timings: undefined }),
+              ...(seconds !== "" && {
+                advanceSeconds: seconds,
+                timings: undefined,
+              }),
               transitionDuration: duration,
             }
           : s,
@@ -622,7 +625,7 @@ export function TimingDialog({ deck, n, save, close }: DeckToolProps) {
           step={0.1}
           value={seconds}
           placeholder={
-            page.timings?.length ? "記録済み" : String(page.seconds ?? 0)
+            page.timings?.length ? "記録済み" : String(page.advanceSeconds ?? 0)
           }
           onChange={(ev) =>
             time(ev.target.value === "" ? "" : Number(ev.target.value))

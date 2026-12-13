@@ -50,6 +50,13 @@ export type Item = TextExtras & {
   repeat?: boolean;
   mediaName?: string;
   citation?: Reference;
+  numbered?: boolean;
+  numberAs?: string;
+  xref?: string;
+  theorem?: boolean;
+  diagramSource?: string;
+  language?: string;
+  highlights?: string;
   from?: string;
   to?: string;
   dashed?: boolean;
@@ -95,7 +102,7 @@ export type Item = TextExtras & {
   radius?: number;
   stroke?: number;
   borderColor?: string;
-  chartType?: "bar" | "line" | "area" | "pie" | "scatter";
+  chartType?: "bar" | "line" | "area" | "pie" | "scatter" | "heatmap";
   shadow?: boolean;
   flipX?: boolean;
   flipY?: boolean;
@@ -134,9 +141,13 @@ export type Footer = {
 export type Slide = {
   section?: string;
   comments?: CommentThread[];
-  seconds?: number;
+  advanceSeconds?: number;
   timings?: number[];
   transitionDuration?: number;
+  exclude?: number[];
+  appendix?: boolean;
+  seconds?: number;
+  practice?: number;
   skip?: boolean;
   masterId?: string;
   origin?: string;
@@ -151,6 +162,9 @@ export type Deck = {
   footer?: Footer;
   shows?: CustomShow[];
   loop?: boolean;
+  minutes?: number;
+  paper?: "A0" | "A1" | "A4";
+  macros?: string;
   references?: Reference[];
   masters?: Slide[];
   defaultMaster?: string;

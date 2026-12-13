@@ -141,7 +141,7 @@ doc.slides[0].items = [
   },
 ];
 await p
-  .locator('input[accept=".lamina,.pptx"]')
+  .locator('input[accept*=".lamina,.pptx"]')
   .setInputFiles({
     name: "overlap.lamina",
     mimeType: "application/zip",

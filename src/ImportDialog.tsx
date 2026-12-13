@@ -8,6 +8,7 @@ import {
   TriangleAlert,
   X,
 } from "lucide-react";
+import { MacroContext } from "./Formula";
 import { Render } from "./Visual";
 import type { ImportResult } from "./pptx";
 import type { Deck } from "./model";
@@ -43,7 +44,9 @@ export function ImportDialog({
           transform: "scale(calc(100cqw / " + deck.width + "px))",
         }}
       >
-        <Render s={deck.slides[i]} />
+        <MacroContext value={deck.macros ?? ""}>
+          <Render s={deck.slides[i]} />
+        </MacroContext>
       </div>
     </div>
   );

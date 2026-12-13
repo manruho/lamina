@@ -22,6 +22,8 @@ import {
 } from "lucide-react";
 import { type Deck, type Slide } from "./model";
 import { Motion, timing, effects } from "./motion";
+import { clock } from "./Talks";
+import { ZoomIn } from "lucide-react";
 import { Render } from "./Visual";
 import "./presenter.css";
 
@@ -38,9 +40,11 @@ export function openConsole() {
   desk.document.body.style.margin = "0";
   return desk;
 }
-function Clock() {
+function Clock({ minutes, page }: { minutes?: number; page: Slide }) {
+  const [entered, setEntered] = useState(0);
   const [elapsed, tick] = useState(0),
     [running, run] = useState(true);
+  useEffect(() => setEntered(elapsed), [page.id]);
   useEffect(() => {
     if (!running) return;
     const start = Date.now() - elapsed;
@@ -50,9 +54,18 @@ function Clock() {
   return (
     <div className="clock">
       <Timer />
-      {[Math.floor(elapsed / 60000), Math.floor(elapsed / 1000) % 60]
-        .map((v) => String(v).padStart(2, "0"))
-        .join(":")}
+      {clock(elapsed / 1000)}
+      {!!minutes && (
+        <small>
+          {elapsed > minutes * 60000 ? "超過" : "残り"}{" "}
+          {clock(minutes * 60 - elapsed / 1000)}
+        </small>
+      )}
+      {!!page.seconds && (
+        <small>
+          このページ {clock((elapsed - entered) / 1000)} / {clock(page.seconds)}
+        </small>
+      )}
       <button
         title={running ? "一時停止" : "再開"}
         onClick={() => run(!running)}
@@ -63,6 +76,7 @@ function Clock() {
         title="タイマーをリセット"
         onClick={() => {
           tick(0);
+          setEntered(0);
           run(false);
         }}
       >
@@ -126,9 +140,11 @@ export function Presenter({
   stop,
   desk,
   rehearse,
+  practice,
   saveInk,
 }: {
   saveInk: (lines: Record<string, Stroke[]>) => void;
+  practice: boolean;
   rehearse?: (times: Map<string, number[]>) => void;
   deck: Deck;
   n: number;
@@ -157,7 +173,7 @@ export function Presenter({
       recorded.current.get(s.id) ??
       Array.from(
         { length: max + 1 },
-        (_, i) => s.timings?.[i] || s.seconds || 0,
+        (_, i) => s.timings?.[i] || s.advanceSeconds || 0,
       );
     times[step] = Math.max(
       0.1,
@@ -174,31 +190,45 @@ export function Presenter({
     rehearse?.(recorded.current);
     stop();
   }
+  const [supplement, onlyExtra] = useState(false);
+  const [search, query] = useState("");
+  const [magnify, zoom] = useState(false);
+  const [origin, focus] = useState("50% 50%");
+  const resume = useRef({ index: 0, step: 0 });
+  const firstExtra = slides.findIndex((s) => s.appendix);
+  const mainCount = firstExtra < 0 ? slides.length : firstExtra;
+  const endIndex = s.appendix ? slides.length : mainCount;
+  function browse(extra = false) {
+    query("");
+    onlyExtra(extra);
+    grid(true);
+  }
   const laser = useRef<HTMLDivElement>(null);
   const [still, freeze] = useState(false);
   const count = (i: number) => (slides[i] ? timing(slides[i]).steps : 0);
   const max = count(n);
   const lines = strokes[s.id] ?? [];
-  function jump(i: number, last = false) {
+  function jump(i: number, last = false, savedStep?: number) {
     if (i < 0 || i >= slides.length) return;
+    if (!s.appendix && slides[i].appendix) resume.current = { index: n, step };
+    zoom(false);
     blank(false);
     number("");
     began.current = performance.now();
     grid(false);
     freeze(last);
-    reveal(last ? count(i) : 0);
+    reveal(savedStep ?? (last ? count(i) : 0));
     move(i);
   }
   function next() {
     if (black) return blank(false);
-    if (rehearse && step === max && n === slides.length - 1)
-      return capture(true);
+    if (rehearse && step === max && n === endIndex - 1) return capture(true);
     capture();
     if (step < max) {
       freeze(false);
       reveal(step + 1);
-    } else if (n + 1 < slides.length) jump(n + 1);
-    else if (deck.loop) {
+    } else if (n + 1 < endIndex) jump(n + 1);
+    else if (deck.loop && !s.appendix && !practice) {
       restart((c) => c + 1);
       jump(0);
     } else if (delay) pause(true);
@@ -209,9 +239,11 @@ export function Presenter({
     if (step > 0) {
       freeze(true);
       reveal(step - 1);
-    } else jump(n - 1, true);
+    } else if (n === mainCount)
+      jump(resume.current.index, true, resume.current.step);
+    else jump(n - 1, true);
   }
-  const delay = s.timings?.[step] || s.seconds;
+  const delay = practice ? undefined : s.timings?.[step] || s.advanceSeconds;
   useEffect(() => {
     if (rehearse || black || paused || overview || !delay) return;
     const timer = setTimeout(next, delay * 1000);
@@ -220,6 +252,16 @@ export function Presenter({
   useEffect(() => {
     function key(ev: KeyboardEvent) {
       const k = ev.key.toLowerCase();
+      if (overview) {
+        if (
+          k === "escape" ||
+          (k === "g" && (ev.target as Element)?.tagName !== "INPUT")
+        ) {
+          grid(false);
+          ev.preventDefault();
+        }
+        return;
+      }
       if (
         (ev.target as Element)?.closest?.("audio,video,input,select") &&
         k !== "escape"
@@ -244,21 +286,26 @@ export function Presenter({
         (ev.target as Element)?.closest?.("button")
       )
         return;
-      if (k === "escape") overview ? grid(false) : stop();
+      if (k === "escape") magnify ? zoom(false) : stop();
       else if (
         ["arrowright", "arrowdown", "pagedown", " ", "enter"].includes(k)
       )
         next();
       else if (["arrowleft", "arrowup", "pageup"].includes(k)) prev();
       else if (k === "home") jump(0);
-      else if (k === "end") jump(slides.length - 1, true);
+      else if (k === "end") jump(mainCount - 1, true);
       else if (k === "b" || k === "w") {
         light(k === "w");
         blank(!black || white !== (k === "w"));
       } else if (k === "s" && !rehearse) pause(!paused);
       else if (k === "z" && (ev.metaKey || ev.ctrlKey))
         draw({ ...strokes, [s.id]: lines.slice(0, -1) });
-      else if (k === "g") grid(!overview);
+      else if (k === "g") browse();
+      else if (k === "z") zoom(!magnify);
+      else if (k === "q" && firstExtra >= 0)
+        s.appendix
+          ? jump(resume.current.index, true, resume.current.step)
+          : browse(true);
       else if (k === "p") setTool(tool === "pen" ? "pointer" : "pen");
       else if (k === "l") setTool(tool === "laser" ? "pointer" : "laser");
       else if (k === "e") draw({ ...strokes, [s.id]: [] });
@@ -293,7 +340,7 @@ export function Presenter({
       <button title="戻る" onClick={prev}>
         <ChevronLeft />
       </button>
-      {n + 1} / {slides.length}
+      {s.appendix ? "補足 " + (n - mainCount + 1) : n + 1 + " / " + mainCount}
       {max > 0 && (
         <small>
           {step} / {max}
@@ -344,6 +391,7 @@ export function Presenter({
       <div
         className="present"
         onClick={(ev) => {
+          if (magnify) return zoom(false);
           const link = (ev.target as Element).closest<HTMLElement>(
             "[data-link]",
           )?.dataset.link;
@@ -361,19 +409,38 @@ export function Presenter({
       >
         <div
           className="screen"
+          onPointerMove={(ev) => {
+            if (!magnify) return;
+            const rect = ev.currentTarget.getBoundingClientRect();
+            focus(
+              ((ev.clientX - rect.x) / rect.width) * 100 +
+                "% " +
+                ((ev.clientY - rect.y) / rect.height) * 100 +
+                "%",
+            );
+          }}
           style={{
             width: "min(100vw, " + width / 7.2 + "vh)",
             aspectRatio: width + "/720",
           }}
         >
-          <Paper
-            key={cycle}
-            live
-            s={s}
-            width={width}
-            step={step}
-            still={still}
-          />
+          <div
+            style={{
+              width: "100%",
+              height: "100%",
+              transform: magnify ? "scale(2)" : "none",
+              transformOrigin: origin,
+            }}
+          >
+            <Paper
+              key={cycle}
+              live
+              s={s}
+              width={width}
+              step={step}
+              still={still}
+            />
+          </div>
           <svg
             className={"ink " + tool}
             viewBox={"0 0 " + width + " 720"}
@@ -397,18 +464,39 @@ export function Presenter({
         </div>
         {overview && (
           <div className="overview" onClick={(ev) => ev.stopPropagation()}>
-            {slides.map((v, i) => (
-              <button
-                key={v.id}
-                className={i === n ? "active" : ""}
-                onClick={() => jump(i)}
-              >
-                <div className="screen" style={{ aspectRatio: width + "/720" }}>
-                  <Paper s={v} width={width} />
-                </div>
-                {i + 1}
-              </button>
-            ))}
+            <div className="overviewSearch">
+              <input
+                placeholder={supplement ? "補足資料を検索" : "スライドを検索"}
+                value={search}
+                onChange={(ev) => query(ev.target.value)}
+              />
+            </div>
+            {slides.map(
+              (v, i) =>
+                (!supplement || v.appendix) &&
+                (!search ||
+                  v.items.some(
+                    (t) =>
+                      !t.hidden &&
+                      t.kind !== "image" &&
+                      t.value.toLowerCase().includes(search.toLowerCase()),
+                  )) && (
+                  <button
+                    key={v.id}
+                    className={i === n ? "active" : ""}
+                    onClick={() => jump(i)}
+                  >
+                    <div
+                      className="screen"
+                      style={{ aspectRatio: width + "/720" }}
+                    >
+                      <Paper s={v} width={width} />
+                    </div>
+                    {v.appendix ? "補足 " + (i - mainCount + 1) : i + 1}
+                  </button>
+                ),
+            )}
+            <button onClick={() => grid(false)}>閉じる</button>
           </div>
         )}
         {black && (
@@ -420,7 +508,7 @@ export function Presenter({
         {digits && <output className="jumpNumber">{digits}</output>}
         {rehearse && (
           <div className="recordClock">
-            <Clock />
+            <Clock minutes={deck.minutes} page={s} />
           </div>
         )}
         <div className="controls" onClick={(ev) => ev.stopPropagation()}>
@@ -486,7 +574,32 @@ export function Presenter({
               <Save />
             </button>
           )}
-          <button title="一覧 (G)" onClick={() => grid(!overview)}>
+          <button
+            title="拡大 (Z)"
+            className={magnify ? "active" : ""}
+            onClick={() => {
+              setTool("pointer");
+              zoom(!magnify);
+            }}
+          >
+            <ZoomIn />
+          </button>
+          {firstExtra >= 0 && (
+            <button
+              title="補足資料 (Q)"
+              onClick={() =>
+                s.appendix
+                  ? jump(resume.current.index, true, resume.current.step)
+                  : browse(true)
+              }
+            >
+              {s.appendix ? "本編へ" : "補足"}
+            </button>
+          )}
+          <button
+            title="一覧 (G)"
+            onClick={() => (overview ? grid(false) : browse())}
+          >
             <Grid2X2 />
           </button>
           <i />
@@ -498,7 +611,7 @@ export function Presenter({
         createPortal(
           <div className="desk">
             <div className="row">
-              <Clock />
+              <Clock minutes={deck.minutes} page={s} />
               <div className="row">{nav}</div>
             </div>
             <div className="deskGrid">
@@ -509,7 +622,7 @@ export function Presenter({
               </div>
               <div>
                 <h3>次のスライド</h3>
-                {slides[n + 1] && (
+                {n + 1 !== mainCount && slides[n + 1] && (
                   <div
                     className="screen"
                     style={{ aspectRatio: width + "/720" }}

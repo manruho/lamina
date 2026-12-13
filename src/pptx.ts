@@ -549,7 +549,10 @@ export async function readPptx(file: File): Promise<ImportResult> {
       };
       const name = transition.firstElementChild?.localName;
       s.transition = name ? (effects[name] ?? "スライド") : "なし";
-      s.seconds = Math.min(3600, Math.max(0, num(transition, "advTm") / 1000));
+      s.advanceSeconds = Math.min(
+        3600,
+        Math.max(0, num(transition, "advTm") / 1000),
+      );
       const speed = attr(transition, "spd");
       s.transitionDuration =
         speed === "slow" ? 1.5 : speed === "med" ? 0.8 : 0.45;
@@ -698,7 +701,8 @@ export async function readPptx(file: File): Promise<ImportResult> {
           );
           if (alt.startsWith("Lamina:v2:")) {
             try {
-              restoreSource(t, alt, scale * 9525);
+              const macros = restoreSource(t, alt, scale * 9525, deck.macros);
+              if (macros) deck.macros = macros;
               if (t.kind === "chart") {
                 const rows = Papa.parse<string[]>(t.value, {
                   delimiter: ",",
