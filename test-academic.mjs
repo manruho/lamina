@@ -156,6 +156,18 @@ await upload.setInputFiles({
   buffer: Buffer.from(JSON.stringify(data)),
 });
 await sheet.locator(".equation .katex").waitFor();
+const hidden = structuredClone(data);
+hidden.slides[1].skip = true;
+await upload.setInputFiles({
+  name: "hidden.json",
+  mimeType: "application/json",
+  buffer: Buffer.from(JSON.stringify(hidden)),
+});
+const printPages = p.locator(".print .paper");
+assert.match(await printPages.nth(1).textContent(), /\[1\]/);
+assert.match(await printPages.last().textContent(), /Sample preprint/);
+const shared = await exportAs("HTML スライド");
+assert.doesNotMatch(await readFile(shared, "utf8"), /Sample preprint/);
 const staged = structuredClone(data);
 const [intro, body] = staged.slides;
 intro.exclude = [];
@@ -166,6 +178,7 @@ staged.masters = [
   {
     ...body,
     id: "master",
+    name: "Page count",
     items: [
       { ...body.items[0], id: "counter", value: "{{page}} of {{pages}}" },
     ],

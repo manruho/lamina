@@ -7,7 +7,6 @@ export function citationOrder(d: Deck) {
   const masters = new Map(d.masters?.map((m) => [m.id, m]));
   const seen = new Set<string>();
   for (const page of d.slides) {
-    if (page.skip) continue;
     const master = page.masterId && masters.get(page.masterId);
     if (master && !seen.has(master.id)) {
       collect(master);
@@ -26,7 +25,6 @@ export function numberedTargets(d: Deck) {
   const counts = new Map<string, number>();
   const targets = new Map<string, { page: Slide; label: string }>();
   for (const page of d.slides) {
-    if (page.skip) continue;
     for (const t of page.items) {
       if (t.hidden || !t.numberAs) continue;
       const next = (counts.get(t.numberAs) ?? 0) + 1;

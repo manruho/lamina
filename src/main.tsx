@@ -76,6 +76,7 @@ import {
   type PointerEvent as PE,
   type ReactNode,
 } from "react";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Writer, lastOpened, type DocumentRef } from "./vault";
 import { Library } from "./Library";
@@ -175,6 +176,44 @@ const pickerOptions: FilePickerOptions = {
 };
 
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
+function Papers({ deck }: { deck: Deck }) {
+  return (
+    <MacroContext value={deck.macros ?? ""}>
+      {deck.slides.map((v, i) => (
+        <div
+          key={v.id}
+          className="paper"
+          style={{ width: deck.width, background: v.bg }}
+        >
+          <Render s={compose(deck, i)} />
+        </div>
+      ))}
+    </MacroContext>
+  );
+}
+
+// HTML omits skipped slides. Render its own numbering and bibliography so hidden
+// sources never appear in the shared file or change the print preview.
+async function exportHTML(d: Deck) {
+  const visible = renumber({ ...d, slides: d.slides.filter((s) => !s.skip) });
+  if (!visible.slides.length) throw Error("表示するページがありません");
+  const refs = bibliography(
+    citationOrder(visible),
+    d.width,
+    palettes[d.palette ?? 0],
+    true,
+  );
+  const deck = { ...visible, slides: [...visible.slides, ...refs] };
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  try {
+    flushSync(() => root.render(<Papers deck={deck} />));
+    await saveHTML(deck, container);
+  } finally {
+    root.unmount();
+  }
+}
+
 function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
   const writer = useRef(new Writer(source));
   const [incoming, preview] = useState<ImportResult>();
@@ -1741,10 +1780,10 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     );
   }
   async function publish(format: "pdf" | "html") {
-    if (output.error) return say(output.error);
+    if (format === "pdf" && output.error) return say(output.error);
     try {
       if (format === "pdf") await printPDF();
-      else await saveHTML(output.deck);
+      else await exportHTML(d);
     } catch {
       say("画像とフォントを読み込めませんでした");
     }
@@ -3577,15 +3616,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       )}
       <style>{printStyles(d)}</style>
       <div className="print" data-deck={d.id} data-error={output.error}>
-        {output.deck.slides.map((v, i) => (
-          <div
-            key={v.id}
-            className="paper"
-            style={{ width: W, background: v.bg }}
-          >
-            <Render s={compose(output.deck, i)} />
-          </div>
-        ))}
+        <Papers deck={output.deck} />
       </div>
       {["markdown", "theorem", "xref"].includes(modal) && (
         <Blocks

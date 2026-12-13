@@ -43,9 +43,7 @@ export function saveJson(d: Deck) {
 }
 
 // Clone rendered, visible content only. The exported file has no editor state or speaker notes.
-export async function saveHTML(d: Deck) {
-  const nodes = document.querySelectorAll<HTMLElement>(".print > .paper");
-  if (!d.slides.some((s) => !s.skip)) throw Error("empty");
+export async function saveHTML(d: Deck, container: HTMLElement) {
   const doc = document.implementation.createHTMLDocument(d.title);
   doc.documentElement.lang = "ja";
   const style = doc.createElement("style");
@@ -66,11 +64,10 @@ export async function saveHTML(d: Deck) {
   const meta = doc.createElement("meta");
   meta.setAttribute("charset", "utf-8");
   doc.head.prepend(meta);
-  d.slides.forEach((s, i) => {
-    if (s.skip) return;
+  container.querySelectorAll(".paper").forEach((node) => {
     const frame = doc.createElement("div");
     frame.className = "frame";
-    frame.append(doc.importNode(nodes[i], true));
+    frame.append(doc.importNode(node, true));
     doc.body.append(frame);
   });
   const script = doc.createElement("script");
