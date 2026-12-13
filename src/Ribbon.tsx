@@ -97,6 +97,7 @@ function Tool({ c, mode = "" }: { c: Command; mode?: string }) {
     >
       <c.icon />
       {mode && <span>{c.label}</span>}
+      {mode === "commandSearch" && <kbd>{c.key}</kbd>}
     </button>
   );
 }
@@ -572,12 +573,11 @@ export function Ribbon({
       <div className="rTop">
         {file}
         <div className="rTabs" role="tablist">
-          {tabs.map((v, i) => (
+          {tabs.map((v) => (
             <button
               key={v}
               role="tab"
               aria-selected={active === v}
-              className={i === 7 ? "contextTab" : ""}
               onClick={() => {
                 setTab(v);
                 collapse(false);
@@ -589,7 +589,7 @@ export function Ribbon({
           ))}
         </div>
         <b />
-        {buttons("commands", "rLine")}
+        <Tool c={c.commands} mode="commandSearch" />
         {active === "ホーム" && !t && (
           <button
             title={full ? "クイックツールに戻す" : "すべての編集ツールを表示"}

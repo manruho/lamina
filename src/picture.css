@@ -59,7 +59,7 @@
   position: relative;
   border: 1px solid var(--edge);
   padding: 9px;
-  border-radius: 7px;
+  border-radius: var(--control-radius);
   justify-content: center;
   gap: 8px;
 }

@@ -104,7 +104,6 @@ import {
   FolderOpen,
   Save,
   FilePlus,
-  CheckCheck,
   Maximize,
   X,
   AlignCenter,
@@ -169,6 +168,14 @@ import "./workspace.css";
 
 type Snap = { d: Deck; n: number };
 type Link = { handle: FileSystemFileHandle; stamp: number };
+const themeNames = [
+  "ブルー",
+  "ティール",
+  "オレンジ",
+  "バイオレット",
+  "スレート",
+  "ローズ",
+];
 const pickerOptions: FilePickerOptions = {
   types: [
     { description: "Lamina", accept: { "application/zip": [".lamina"] } },
@@ -352,7 +359,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     });
     highlight(undefined);
   }
-  function theme(index: number) {
+  function applyPalette(index: number) {
     const apply = (v: Slide) =>
       themed(v, palettes[index], palettes[d.palette ?? 0]);
     commit({
@@ -361,6 +368,9 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       masters: d.masters?.map(apply),
       slides: d.slides.map(apply),
     });
+  }
+  function theme(index: number) {
+    applyPalette(index);
     defaults({ ...nextText, color: palettes[index][1] });
   }
   const type = "application/x-lamina-selection";
@@ -2330,10 +2340,32 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         ) : (
           <header>
             <button className="brand" title="ライブラリ" onClick={recent}>
-              <img width={33} src="./logo.svg" />
+              <img width={26} src="./logo.svg" alt="" />
               Lamina
             </button>
             <i />
+            <input
+              aria-label="資料名"
+              className="title"
+              style={{
+                width: Math.min(380, Math.max(110, d.title.length * 14 + 20)),
+              }}
+              value={d.title}
+              onChange={(a) =>
+                commit({ ...d, title: a.target.value }, n, "title")
+              }
+            />
+            <button
+              title="ブラウザ内の資料"
+              className={"saved " + (saved.includes("失敗") ? "error" : "")}
+              onClick={recent}
+            >
+              {saved === "保存中" && <I.Clock3 />}
+              {saved === "保存済み" && <Check />}
+              {saved.includes("失敗") && <I.AlertCircle />}
+              {saved}
+            </button>
+            <b />
             <div className="quickAccess">
               <button title="保存 (Ctrl S)" onClick={() => save()}>
                 <Save />
@@ -2353,32 +2385,32 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                 <Redo2 />
               </button>
             </div>
-            <input
-              aria-label="資料名"
-              className="title"
-              style={{
-                width: Math.min(380, Math.max(110, d.title.length * 15 + 24)),
-              }}
-              value={d.title}
-              onChange={(a) =>
-                commit({ ...d, title: a.target.value }, n, "title")
-              }
-            />
-            <button
-              title="ブラウザ内の資料"
-              className={"saved " + (saved.includes("失敗") ? "error" : "")}
-              onClick={recent}
-            >
-              <CheckCheck />
-              {saved}
-            </button>
-            <b />
             {backup && (
-              <button title={backupStatus} onClick={() => show("sync")}>
-                <CloudCheck />
-                {backupStatus}
+              <button
+                className="backupStatus"
+                title={backupStatus}
+                aria-label={backupStatus}
+                onClick={() => show("sync")}
+              >
+                {backupStatus.includes("失敗") ? (
+                  <I.CloudAlert className="error" />
+                ) : (
+                  <CloudCheck />
+                )}
+                <span>{backupStatus}</span>
               </button>
             )}
+            <button
+              className="historyBtn"
+              title="変更履歴を表示"
+              onClick={() => show("versions")}
+            >
+              <History />
+            </button>
+            <button title="発表者ツール" onClick={() => start(true)}>
+              <MonitorPlay />
+            </button>
+            <i />
             {drop(
               "export",
               <>
@@ -2400,16 +2432,6 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
               </>,
               "export",
             )}
-            <button
-              className="historyBtn"
-              title="変更履歴を表示"
-              onClick={() => show("versions")}
-            >
-              <History />
-            </button>
-            <button title="発表者ツール" onClick={() => start(true)}>
-              <MonitorPlay />
-            </button>
             <button
               className="primary"
               onClick={() => start()}
@@ -2953,55 +2975,30 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
               ) : !e ? (
                 <>
                   <article>
-                    <button
-                      className="masterLink"
-                      onClick={() => show("masters")}
-                    >
-                      <PanelsLeftBottom />
-                      スライドマスター
-                    </button>
-                    <button onClick={() => show("timeline")}>
-                      <Sparkles />
-                      アニメーション
-                    </button>
-                    <label>テーマ</label>
-                    <div className="themes">
+                    <div className="row">
+                      <strong>テーマ</strong>
+                      <span>{themeNames[d.palette ?? 0]}</span>
+                    </div>
+                    <div className="themes" role="group" aria-label="テーマ">
                       {palettes.map((colors, index) => (
                         <button
                           key={index}
-                          title={
-                            [
-                              "ブルー",
-                              "ティール",
-                              "オレンジ",
-                              "バイオレット",
-                              "スレート",
-                              "ローズ",
-                            ][index]
-                          }
-                          className={index === (d.palette ?? 0) ? "chosen" : ""}
-                          style={{ background: colors[2], color: colors[1] }}
-                          onClick={() =>
-                            commit({
-                              ...d,
-                              palette: index,
-                              masters: d.masters?.map((v) =>
-                                themed(v, colors, palettes[d.palette ?? 0]),
-                              ),
-                              slides: d.slides.map((v) =>
-                                themed(v, colors, palettes[d.palette ?? 0]),
-                              ),
-                            })
-                          }
+                          title={themeNames[index]}
+                          aria-pressed={index === (d.palette ?? 0)}
+                          style={{
+                            background: colors[2],
+                            borderBottomColor: colors[0],
+                            color: colors[1],
+                          }}
+                          onClick={() => applyPalette(index)}
                         >
-                          Aa
-                          <span style={{ background: colors[0] }} />
+                          {index === (d.palette ?? 0) && <Check size={14} />}
                         </button>
                       ))}
                     </div>
-                    <label>サイズ</label>
+                    <label htmlFor="paperSize">用紙サイズ</label>
                     <select
-                      aria-label="用紙サイズ"
+                      id="paperSize"
                       value={d.paper ?? W}
                       onChange={(a) => {
                         const paper = Object.hasOwn(papers, a.target.value)
@@ -3028,7 +3025,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                     </select>
                     <label>背景色</label>
                     {color(s.bg, (bg) => change({ bg }, "bg"))}
-                    <div className="palette">
+                    <div className="palette" role="group" aria-label="背景色">
                       {[
                         "#ffffff",
                         "#f1f4f9",
@@ -3041,14 +3038,14 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                           key={bg}
                           title={bg}
                           style={{ background: bg }}
-                          className={s.bg === bg ? "picked" : ""}
+                          aria-pressed={s.bg.toLowerCase() === bg}
                           onClick={() => change({ bg })}
                         />
                       ))}
                     </div>
                   </article>
                   <article>
-                    <label>レイアウト</label>
+                    <strong>レイアウトから追加</strong>
                     <div className="layouts">
                       {[
                         "白紙",
@@ -3080,8 +3077,9 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                     </div>
                   </article>
                   <article>
-                    <label>画面切り替え</label>
+                    <label htmlFor="slideTransition">画面切り替え</label>
                     <select
+                      id="slideTransition"
                       value={s.transition}
                       onChange={(a) => change({ transition: a.target.value })}
                     >
@@ -3090,7 +3088,22 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                       ))}
                     </select>
                   </article>
-                  <article>
+                  <article className="slideActions">
+                    <button onClick={() => show("timeline")}>
+                      <Sparkles />
+                      アニメーション
+                      <I.ChevronRight />
+                    </button>
+                    <button
+                      className="masterLink"
+                      onClick={() => show("masters")}
+                    >
+                      <PanelsLeftBottom />
+                      スライドマスター
+                      <I.ChevronRight />
+                    </button>
+                  </article>
+                  <article className="slideActions">
                     <button onClick={duplicate}>
                       <Copy />
                       スライドを複製
@@ -3552,6 +3565,8 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
           </button>
           <input
             type="range"
+            aria-label="表示倍率"
+            aria-valuetext={Math.round(zoom * 100) + "%"}
             min=".4"
             max="2"
             step=".05"

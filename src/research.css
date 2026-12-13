@@ -7,8 +7,13 @@
   gap: 15px;
   line-height: 1.6;
 }
-.researchDialog h3 svg:first-child {
-  color: var(--primary);
+.researchDialog h3 {
+  border-bottom: 1px solid var(--edge);
+  padding-bottom: 12px;
+  font-size: 16px;
+}
+.researchDialog h3 > svg {
+  color: var(--muted);
 }
 .researchDialog form,
 .researchDialog form label {
@@ -25,7 +30,7 @@
   width: 100%;
   padding: 7px 10px;
   border: 1px solid var(--edge);
-  border-radius: 7px;
+  border-radius: var(--control-radius);
 }
 .researchDialog textarea {
   height: 230px;
@@ -49,6 +54,9 @@
 .refQuery input {
   min-width: 0;
   width: 100%;
+}
+.refQuery input:focus-visible {
+  outline: none;
 }
 .refQuery:focus-within {
   border-color: var(--primary);
@@ -103,7 +111,7 @@
   color: var(--primary);
   background: #edf3ff;
   padding: 4px 9px;
-  border-radius: 6px;
+  border-radius: var(--control-radius);
   font-weight: 600;
 }
 .issueRow > div {
