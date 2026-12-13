@@ -1,3 +1,4 @@
+import { Slider } from "./Slider";
 import {
   useEffect,
   useEffectEvent,
@@ -12,7 +13,7 @@ import {
   width,
   type FrameRequest,
   type FrameResult,
-  type Slider,
+  type Slider as Parameter,
 } from "./simulation";
 
 export type Snapshot = { canvas: HTMLCanvasElement; values: number[] };
@@ -37,7 +38,7 @@ export function SimulationPlayer({
   const [speed, setSpeed] = useState(1);
   const [generation, restart] = useState(0);
   const [initialDelay] = useState(startDelay);
-  const [sliders, setSliders] = useState<Slider[]>([]);
+  const [sliders, setSliders] = useState<Parameter[]>([]);
   const [error, report] = useState("");
   const [ready, setReady] = useState(false);
   const pointer = useRef(initialPointer);
@@ -236,8 +237,7 @@ export function SimulationPlayer({
               <label key={i}>
                 <span>{label}</span>
                 <span>{value}</span>
-                <input
-                  type="range"
+                <Slider
                   aria-label={label}
                   min={min}
                   max={max}

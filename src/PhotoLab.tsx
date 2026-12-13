@@ -1,3 +1,4 @@
+import { Slider } from "./Slider";
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { Pipette } from "lucide-react";
 import { Dialog } from "./DeckTools";
@@ -190,8 +191,7 @@ export function PhotoLab({
         </button>
         <label>
           許容差
-          <input
-            type="range"
+          <Slider
             disabled={!key}
             max="120"
             value={tolerance}

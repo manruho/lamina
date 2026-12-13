@@ -1,3 +1,4 @@
+import { CodeEditor } from "./CodeEditor";
 import { EditorDialog } from "./EditorDialog";
 import { useRef, useState } from "react";
 import { Braces, Play } from "lucide-react";
@@ -48,68 +49,72 @@ export function SimulationEditor({
   }
   return (
     <EditorDialog
-      title="コードアニメーション・シミュレーション"
+      title="シミュレーション"
       className="researchDialog simEditor"
       icon={Braces}
       close={close}
     >
-      <div className="researchActions">
-        <label>
-          コード例{" "}
-          <select
-            aria-label="コード例"
-            value=""
-            onChange={(ev) =>
-              run(examples[ev.target.value as keyof typeof examples])
-            }
-          >
-            <option value="" disabled>
-              例を読み込む
-            </option>
-            {Object.keys(examples).map((key) => (
-              <option key={key} value={key}>
-                {key}
-              </option>
-            ))}
-          </select>
-        </label>
-        <b />
-        {source !== scene.source && <span>変更を実行してください</span>}
-        <button
-          className="dialogButton"
-          onClick={() => run(source)}
-          title="Ctrl / Cmd + Enter"
-        >
-          <Play />
-          実行
-        </button>
-      </div>
       <div className="simWorkspace">
-        <textarea
-          value={source}
-          maxLength={32000}
-          spellCheck={false}
-          wrap="off"
-          aria-label="JavaScript コード"
-          onChange={(ev) => edit(ev.target.value)}
-          onKeyDown={(ev) => {
-            if ((ev.ctrlKey || ev.metaKey) && ev.key === "Enter") {
-              ev.preventDefault();
-              run(source);
-            }
-          }}
-        />
-        <SimulationPlayer
-          key={revision}
-          scene={scene}
-          onFrame={(image) => {
-            snapshot.current = image;
-            setReady(!!image);
-          }}
-        />
+        <div className="simSource">
+          <div className="simHeading">
+            <strong>JavaScript</strong>
+            <select
+              aria-label="コード例"
+              value=""
+              onChange={(ev) =>
+                run(examples[ev.target.value as keyof typeof examples])
+              }
+            >
+              <option value="" disabled>
+                コード例を開く
+              </option>
+              {Object.keys(examples).map((key) => (
+                <option key={key} value={key}>
+                  {key}
+                </option>
+              ))}
+            </select>
+          </div>
+          <CodeEditor
+            value={source}
+            label="JavaScript コード"
+            language="javascript"
+            maxLength={32000}
+            change={edit}
+            run={() => run(source)}
+          />
+        </div>
+        <div className="simPreview">
+          <div className="simHeading">
+            <strong>プレビュー</strong>
+            {source !== scene.source && (
+              <span role="status">変更を実行してください</span>
+            )}
+            <button
+              className="dialogButton"
+              title="Ctrl / Cmd + Enter"
+              aria-label="実行"
+              onClick={() => run(source)}
+            >
+              <Play />
+              実行{" "}
+              <kbd aria-hidden="true">
+                {navigator.platform.startsWith("Mac") ? "⌘" : "Ctrl"} Enter
+              </kbd>
+            </button>
+          </div>
+          <SimulationPlayer
+            key={revision}
+            scene={scene}
+            onFrame={(image) => {
+              snapshot.current = image;
+              setReady(!!image);
+            }}
+          />
+        </div>
       </div>
       <details>
-        <summary>JavaScript の書き方・描画関数</summary>
+        <summary>描画関数と変数の使い方</summary>
         <p>
           1コマ分の処理を記述します。t は経過秒、dt
           は前のコマからの秒数です。最初の描画と停止中の操作では dt = 0
@@ -120,14 +125,19 @@ export function SimulationEditor({
           height）で、右と下が正方向です。pointer.x、pointer.y、pointer.down
           でマウスやタッチに反応します。
         </p>
-        <code>
-          background(色)　circle(x, y, 半径, 色)　rect(x, y, 幅, 高さ, 色)
-          <br />
-          line(x1, y1, x2, y2, 色, 太さ)　path([[x1,y1], [x2,y2], …], 色, 太さ)
-          <br />
-          text(文字列, x, y, 色, サイズ)　slider(名前, 最小値, 最大値, 初期値,
-          刻み幅)
-        </code>
+        <div className="simReference">
+          {[
+            "background(色)",
+            "circle(x, y, 半径, 色)",
+            "rect(x, y, 幅, 高さ, 色)",
+            "line(x1, y1, x2, y2, 色, 太さ)",
+            "path([[x1,y1], [x2,y2], …], 色, 太さ)",
+            "text(文字列, x, y, 色, サイズ)",
+            "slider(名前, 最小値, 最大値, 初期値, 刻み幅)",
+          ].map((method) => (
+            <code key={method}>{method}</code>
+          ))}
+        </div>
         <p>
           slider
           は毎コマ同じ順で最大3個まで呼び出せます。コードを変更して実行すると初期値に戻ります。ブラウザの
@@ -144,7 +154,7 @@ export function SimulationEditor({
           発表時に自動再生
         </label>
         <b />
-        <small>編集画面・書き出しには現在のコマを使用</small>
+        <small>現在のコマを編集画面と書き出しに使用</small>
         <button onClick={close}>キャンセル</button>
         <button
           className="primary"

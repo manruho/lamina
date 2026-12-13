@@ -57,6 +57,30 @@ for (const width of [320, 390, 640, 768, 1024, 1366]) {
     .getByRole("button", { name: "今週の進捗", exact: true })
     .click();
   await p.locator(".sheet").getByText("完了", { exact: true }).waitFor();
+  await p.getByRole("tab", { name: "研究", exact: true }).click();
+  for (const [action, container] of [
+    ["コード", ".props"],
+    ["シミュレーション", ".simEditor"],
+  ]) {
+    await p.getByRole("button", { name: action, exact: true }).first().click();
+    const panel = p.locator(container);
+    await panel.locator(".sourceEditor textarea").waitFor();
+    if (action === "シミュレーション") {
+      await panel.getByRole("slider").first().waitFor();
+      const button = await panel
+        .getByRole("button", { name: "挿入", exact: true })
+        .boundingBox();
+      assert.ok(button.y + button.height <= 820);
+    }
+    assert.ok(
+      await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      width + " " + action,
+    );
+    if (width === 390)
+      await p.screenshot({
+        path: "/tmp/mobile-" + (action === "コード" ? "code" : "sim") + ".png",
+      });
+  }
   await p.close();
 }
 await b.close();

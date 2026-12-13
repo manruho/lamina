@@ -263,6 +263,39 @@ await escape();
 await tab("研究");
 await click("コード");
 await sheet.locator(".highlightLine .hljs-keyword").waitFor();
+const editor = p.getByLabel("コードを編集", { exact: true });
+await editor.fill("x = 1\ny = 2");
+await editor.press("Control+a");
+await editor.press("Tab");
+assert.equal(await editor.inputValue(), "    x = 1\n    y = 2");
+await editor.press("Shift+Tab");
+assert.equal(await editor.inputValue(), "x = 1\ny = 2");
+await editor.fill("def energy(m, c):");
+await editor.press("End");
+await editor.press("Enter");
+assert.equal(await editor.inputValue(), "def energy(m, c):\n    ");
+await editor.fill(
+  "def energy(m, c):\n    return m * c**2\n\nmass = 2.0\nspeed = 3e8\nprint(energy(mass, speed))",
+);
+await p.getByLabel("強調する行").fill("1-2, 5");
+await p.getByRole("button", { name: "1行目を強調", exact: true }).click();
+assert.equal(await p.getByLabel("強調する行").inputValue(), "2,5");
+assert.deepEqual(
+  await sheet.locator(".highlightLine .lineNo").allTextContents(),
+  ["2", "5"],
+);
+await p.screenshot({ path: "/tmp/code-panel.png" });
+const narrow = await editor.boundingBox();
+await p.getByTitle("パネルを広げる").click();
+assert.ok((await editor.boundingBox()).width > narrow.width);
+await p.getByTitle("パネルを縮める").click();
+const opacity = p
+  .locator(".props")
+  .getByRole("slider", { name: "不透明度", exact: true });
+await opacity.press("ArrowLeft");
+assert.equal(await opacity.locator("..").locator("span").innerText(), "95%");
+await opacity.press("End");
+await p.screenshot({ path: "/tmp/numeric-panel.png" });
 await click("グラフ");
 await click("データを編集");
 const input = p.locator(".dataDialog input[type=file]");

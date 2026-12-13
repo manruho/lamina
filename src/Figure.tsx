@@ -1,3 +1,4 @@
+import { CodeEditor } from "./CodeEditor";
 import { EditorDialog } from "./EditorDialog";
 import { useEffect, useState } from "react";
 import { Workflow } from "lucide-react";
@@ -136,13 +137,12 @@ export function Figure({
           量子回路
         </button>
       </div>
-      <textarea
+      <CodeEditor
         id="diagramSource"
+        label="作図ソース"
         maxLength={12000}
-        spellCheck={false}
-        aria-label="作図ソース"
         value={source}
-        onChange={(ev) => set(ev.target.value)}
+        change={set}
       />
       <small>
         Quantikz は gate（短いラベル）・ctrl・targ・qw・meter に対応

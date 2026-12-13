@@ -1,3 +1,4 @@
+import { Slider } from "./Slider";
 import { hasText } from "./diagram";
 import { compose } from "./masters";
 import { useEffect, useState } from "react";
@@ -319,9 +320,9 @@ export function Library({ current, versions, close, open, insert }: Props) {
                     <Cover d={snap.deck} page={page} />
                   </div>
                   <div className="row">
-                    <input
+                    <Slider
                       aria-label="プレビューページ"
-                      type="range"
+
                       value={page}
                       max={snap.deck.slides.length - 1}
                       onChange={(ev) => view(+ev.target.value)}
