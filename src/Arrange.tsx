@@ -117,6 +117,7 @@ const namesByKind = {
   arrow: "矢印",
   table: "表",
   video: "動画",
+  simulation: "シミュレーション",
   audio: "音声",
   wave: "波形",
 };

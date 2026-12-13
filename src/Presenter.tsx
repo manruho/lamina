@@ -491,6 +491,7 @@ export function Presenter({
                     (t) =>
                       !t.hidden &&
                       t.kind !== "image" &&
+                      t.kind !== "simulation" &&
                       t.value.toLowerCase().includes(search.toLowerCase()),
                   )) && (
                   <button
