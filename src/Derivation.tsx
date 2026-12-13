@@ -29,6 +29,7 @@ export function derivationRows(source: string) {
   return rows;
 }
 
+export const rowRevealMs = 700;
 export function FormulaStep({ row, note }: { row: string; note?: string }) {
   const macros = useContext(MacroContext);
   const ref = useRef<HTMLDivElement>(null);
@@ -65,7 +66,7 @@ export function FormulaStep({ row, note }: { row: string; note?: string }) {
             { opacity: 1, color: "#3988ff", offset: 0.6 },
             { opacity: 1 },
           ],
-          700,
+          rowRevealMs,
         );
       else {
         const [from] = old.splice(index, 1);

@@ -1,4 +1,4 @@
-import { derivationRows } from "./Derivation";
+import { derivationRows, rowRevealMs } from "./Derivation";
 import { useLayoutEffect, useRef, type CSSProperties } from "react";
 import "./effects.css";
 import { actions, jumpAction } from "./navigation";
@@ -73,15 +73,16 @@ export function timing(s: Slide) {
   const cues = list.map((t, index) => {
     let derivationStart = 0;
     const parts = track(t).map((fx, i) => {
-      if (
-        t.derivation &&
-        fx.exit &&
-        (i > 0 || !fx.trigger || fx.trigger === "click")
-      ) {
+      if (t.derivation && fx.exit) {
         // A chained exit follows the final row. Schedule any rows still to
         // come so an automatic exit also waits for the last reveal to finish.
         const lastRow = derivationStart + derivationRows(t.value).length - 1;
-        while (click < lastRow) schedule({ trigger: "click" });
+        const reveal = rowRevealMs / 1000;
+        while (click < lastRow)
+          schedule({ trigger: "click", duration: reveal });
+        // A preceding emphasis effect can share the last row's click.
+        if (click === lastRow && fx.trigger === "after")
+          end = Math.max(end, reveal);
       }
       const first = schedule(fx);
       if (i === 0 && enters(fx)) derivationStart = first.click;

@@ -94,6 +94,10 @@ await p.keyboard.press("ArrowRight");
 await step.getByText("subtract 4").waitFor();
 await p.keyboard.press("ArrowRight");
 await step.getByText("両辺を 2 で割る").waitFor();
+const exitDelay = await p
+  .locator(".present .leaving")
+  .evaluate((el) => parseFloat(getComputedStyle(el).animationDelay));
+assert.ok(exitDelay >= 0.7);
 await step.waitFor({ state: "hidden" });
 await escape();
 await empty();
