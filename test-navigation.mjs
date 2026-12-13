@@ -145,6 +145,9 @@ await click("発表プラン");
 await click("全体");
 await click("発表に適用");
 await click("自動送りを記録");
+await p.locator(".recordClock").waitFor();
+await p.clock.fastForward(4000);
+await p.keyboard.press("ArrowLeft");
 await p.locator('.present img[alt="顕微鏡"]').click();
 await indexTitle.waitFor();
 await p.clock.fastForward(10000);
@@ -153,6 +156,7 @@ await indexTitle.waitFor({ state: "hidden" });
 await p.locator(".present").getByTitle("記録を保存して終了").click();
 await p.locator(".present").waitFor({ state: "hidden" });
 const linked = project(await exportFile("Lamina ファイル"));
+assert(linked.slides[0].timings[0] >= 4);
 assert(linked.slides[1].timings[0] >= 10);
 await p.locator('input[accept=".pptx"]').setInputFiles({
   name: "actions.pptx",

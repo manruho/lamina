@@ -260,8 +260,8 @@ export function Presenter({
   }
   function prev() {
     if (black) return blank(false);
-    began.current = performance.now();
     if (step > 0) {
+      began.current = performance.now();
       freeze(true);
       reveal(step - 1);
     } else if (n === mainCount)
