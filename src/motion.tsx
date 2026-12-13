@@ -1,3 +1,4 @@
+import { derivationRows } from "./Derivation";
 import { actions, jumpAction } from "./navigation";
 import { type Item, type Slide } from "./model";
 import { Visual, style } from "./Visual";
@@ -43,7 +44,14 @@ export function timing(s: Slide) {
     steps: s.items.reduce(
       (max, t) =>
         t.kind === "math" && !t.hidden && !t.exit
-          ? Math.max(max, lastMark(t.value))
+          ? Math.max(
+              max,
+              t.derivation
+                ? (byId.get(t.id)?.click ?? 0) +
+                    derivationRows(t.value).length -
+                    1
+                : lastMark(t.value),
+            )
           : max,
       click,
     ),
@@ -104,7 +112,13 @@ export function Motion({
               : {}),
           }}
         >
-          <StageContext value={step}>
+          <StageContext
+            value={
+              t.derivation && step !== undefined
+                ? Math.max(0, step - (c?.click ?? 0))
+                : step
+            }
+          >
             <Visual
               e={t}
               live={live}

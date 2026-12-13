@@ -1,3 +1,4 @@
+import { FormulaStep, derivationRows } from "./Derivation";
 import { Media } from "./Media";
 import { SimulationPlayer } from "./SimulationPlayer";
 import { CodeBlock } from "./Blocks";
@@ -146,6 +147,13 @@ function Body({ e }: { e: Item }) {
   const { value: v, kind: k, color: c } = e;
   const macros = useContext(MacroContext),
     step = useContext(StageContext);
+  if (k === "math" && e.derivation && step !== undefined) {
+    const rows = derivationRows(v);
+    if (rows.length) {
+      const i = Math.min(step, rows.length - 1);
+      return <FormulaStep row={rows[i]} note={e.derivation[i]} />;
+    }
+  }
   if (k === "math")
     return (
       <div

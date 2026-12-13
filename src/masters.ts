@@ -123,6 +123,12 @@ export function insertPages(d: Deck, n: number, data: Deck): Deck {
     return {
       ...v,
       id: newIds.get(v.id) ?? uid(),
+      questions: v.questions?.map((q) => ({
+        ...q,
+        appendix: q.appendix
+          ? (newIds.get(q.appendix) ?? q.appendix)
+          : undefined,
+      })),
       items: cloneSet(v.items, targets).map((t) => ({
         ...t,
         link:
