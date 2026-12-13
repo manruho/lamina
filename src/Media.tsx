@@ -17,12 +17,10 @@ export function Media({
     const el = player.current;
     if (!live || !e.autoplay || !el) return;
     const timer = setTimeout(() => {
-      if (
-        el.paused &&
-        !el.currentTime &&
-        !el.ended &&
-        getComputedStyle(el).visibility === "visible"
-      )
+      // Only a completed exit sets inline visibility on the item. An
+      // entrance can still be hidden by keyframes at the scheduled start.
+      if (el.parentElement?.style.visibility === "hidden") return;
+      if (el.paused && !el.currentTime && !el.ended)
         void el.play().catch(() => {});
     }, startDelay * 1000);
     return () => clearTimeout(timer);
