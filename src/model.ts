@@ -1,5 +1,10 @@
 import type { Preset } from "./shapes";
-export type Run = {
+type TextExtras = {
+  strike?: boolean;
+  script?: "super" | "sub" | "normal";
+  highlight?: string;
+};
+export type Run = TextExtras & {
   start: number;
   end: number;
   size: number;
@@ -15,6 +20,8 @@ export type Kind =
   | "ellipse"
   | "line"
   | "arrow"
+  | "audio"
+  | "video"
   | "image"
   | "wave"
   | "chart"
@@ -32,7 +39,16 @@ export type Reference = {
   journal: string;
   doi: string;
 };
-export type Item = {
+export type Item = TextExtras & {
+  tableHeader?: string;
+  banded?: boolean;
+  firstColumn?: boolean;
+  spacing?: number;
+  mask?: "ellipse" | Preset;
+  alt?: string;
+  autoplay?: boolean;
+  repeat?: boolean;
+  mediaName?: string;
   citation?: Reference;
   numbered?: boolean;
   numberAs?: string;
@@ -91,14 +107,43 @@ export type Item = {
   flipX?: boolean;
   flipY?: boolean;
   crop?: "contain" | "cover" | "fill";
-  animation?: "fade" | "slide" | "zoom" | "wipe" | "rise" | "drop";
+  animation?:
+    | "fade"
+    | "slide"
+    | "zoom"
+    | "wipe"
+    | "rise"
+    | "drop"
+    | "twirl"
+    | "iris"
+    | "turn";
   cue?: number;
   trigger?: "click" | "with" | "after";
   delay?: number;
   duration?: number;
   exit?: boolean;
 };
+export type CommentThread = {
+  id: string;
+  resolved: boolean;
+  messages: { author: string; body: string; time: number }[];
+};
+export type CustomShow = { name: string; pages: string[] };
+export type Footer = {
+  text: string;
+  date: string;
+  number: boolean;
+  total: boolean;
+  omitFirst: boolean;
+  color: string;
+  start: number;
+};
 export type Slide = {
+  section?: string;
+  comments?: CommentThread[];
+  advanceSeconds?: number;
+  timings?: number[];
+  transitionDuration?: number;
   exclude?: number[];
   appendix?: boolean;
   seconds?: number;
@@ -114,6 +159,9 @@ export type Slide = {
   transition: string;
 };
 export type Deck = {
+  footer?: Footer;
+  shows?: CustomShow[];
+  loop?: boolean;
   minutes?: number;
   paper?: "A0" | "A1" | "A4";
   macros?: string;
@@ -164,11 +212,14 @@ export const slide = (items: Item[] = []): Slide => ({
   transition: "なし",
   notes: "",
 });
-export function slideHeading(s: Slide) {
+export function headingItem(s: Slide) {
   const text = s.items.filter(
     (t) => t.kind === "text" && !t.hidden && t.value.trim(),
   );
-  const first = text.sort((a, b) => b.size - a.size || a.y - b.y)[0];
+  return text.sort((a, b) => b.size - a.size || a.y - b.y)[0];
+}
+export function slideHeading(s: Slide) {
+  const first = headingItem(s);
   return first?.value.trim().split("\n")[0] || s.name || "無題のスライド";
 }
 export const blank = (): Deck => ({

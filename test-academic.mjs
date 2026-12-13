@@ -150,6 +150,47 @@ await viewer.context().setOffline(true);
 await viewer.setContent(await readFile(html, "utf8"));
 assert.equal(await viewer.locator(".frame").count(), 4);
 await viewer.close();
+await p.keyboard.press("F5");
+const screen = p.locator(".present .screen");
+await screen.locator(".theorem").waitFor();
+await p.keyboard.press("p");
+async function markSlide() {
+  const box = await screen.locator("svg.ink").boundingBox();
+  await p.mouse.move(box.x + 120, box.y + 120);
+  await p.mouse.down();
+  await p.mouse.move(box.x + 190, box.y + 160, { steps: 4 });
+  await p.mouse.up();
+  await screen.locator("svg.ink path").waitFor();
+}
+await markSlide();
+await p.keyboard.press("End");
+await screen.getByText("参考文献", { exact: true }).waitFor();
+await markSlide();
+const saveInk = p.getByTitle("書き込みをスライドに保存");
+await saveInk.click();
+await saveInk.waitFor({ state: "detached" });
+assert.equal(await screen.locator("svg.ink path").count(), 1);
+await p.keyboard.press("Home");
+await screen.locator("img[alt=手描き]").waitFor();
+await p.keyboard.press("End");
+await screen.locator("svg.ink path").waitFor();
+await escape();
+const inkDeck = JSON.parse(
+  await readFile(await exportAs("JSON（Git 用）"), "utf8"),
+);
+assert.equal(
+  inkDeck.slides[1].items.filter((t) => t.alt === "手描き").length,
+  1,
+);
+await tab("スライドショー");
+await click("自動送り");
+await p.getByLabel("自動送りの間隔（秒）").fill("0.8");
+await p.getByLabel("最後まで進んだら先頭から繰り返す").check();
+await click("すべてに適用");
+await p.keyboard.press("F5");
+await screen.getByText("参考文献", { exact: true }).waitFor();
+await screen.locator(".theorem").waitFor();
+await escape();
 await upload.setInputFiles({
   name: "roundtrip.lamina.json",
   mimeType: "application/json",
@@ -166,6 +207,24 @@ await upload.setInputFiles({
 const printPages = p.locator(".print .paper");
 assert.match(await printPages.nth(1).textContent(), /\[1\]/);
 assert.match(await printPages.last().textContent(), /Sample preprint/);
+await click("書き出し");
+await click("配布資料と一括出力");
+const handouts = p.locator(".handouts");
+assert.doesNotMatch(await handouts.textContent(), /Sample preprint/);
+await p.getByLabel("非表示を含める").check();
+assert.match(await handouts.textContent(), /Sample preprint/);
+const startPage = p.getByRole("dialog").getByLabel("開始");
+await startPage.fill("2");
+assert.match(await handouts.textContent(), /式 \(1\)/);
+assert.doesNotMatch(await handouts.textContent(), /参照先なし/);
+await startPage.fill("3");
+assert.doesNotMatch(await handouts.textContent(), /Sample preprint/);
+await startPage.fill("4");
+assert.equal(await handouts.locator(".paper").count(), 1);
+assert.match(await handouts.textContent(), /参考文献.*Sample preprint/);
+await p.getByLabel("非表示を含める").uncheck();
+assert.doesNotMatch(await handouts.textContent(), /Sample preprint/);
+await escape();
 const shared = await exportAs("HTML スライド");
 assert.doesNotMatch(await readFile(shared, "utf8"), /Sample preprint/);
 const staged = structuredClone(data);
@@ -339,7 +398,10 @@ await upload.setInputFiles({
   mimeType: "text/markdown",
   buffer: Buffer.from("あ".repeat(450) + "$x + y$" + "い".repeat(150)),
 });
-await sheet.getByText(/あああ/).first().waitFor();
+await sheet
+  .getByText(/あああ/)
+  .first()
+  .waitFor();
 assert.equal(await parts.locator(".mathInText .katex").count(), 1);
 assert.deepEqual(errors, []);
 await browser.close();

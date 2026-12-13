@@ -430,15 +430,36 @@ export function Chart({ e }: { e: Item }) {
     </svg>
   );
 }
-export function DataTable({ rows }: { rows: string[][] }) {
+export function tableCell(e: Item, row: number, col: number) {
+  const bold = row === 0 || (!!e.firstColumn && col === 0);
+  const fill = bold
+    ? (e.tableHeader ?? "#e6efff")
+    : e.banded && row % 2 === 0
+      ? "#f1f5fa"
+      : undefined;
+  return { bold, fill };
+}
+export function DataTable({ rows, e }: { rows: string[][]; e: Item }) {
+  const width = rows.reduce((max, r) => Math.max(max, r.length), 1);
   return (
     <table>
       {rows.map((row, i) => (
         <tbody key={i}>
           <tr>
-            {row.map((cell, j) => (
-              <td key={j}>{cell}</td>
-            ))}
+            {Array.from({ length: width }, (_, j) => {
+              const { bold, fill } = tableCell(e, i, j);
+              return (
+                <td
+                  key={j}
+                  style={{
+                    backgroundColor: fill,
+                    fontWeight: bold ? 600 : undefined,
+                  }}
+                >
+                  {row[j]}
+                </td>
+              );
+            })}
           </tr>
         </tbody>
       ))}
@@ -530,6 +551,7 @@ export function DataEditor({
     }
   }
   const input = useRef<HTMLInputElement>(null);
+  const [focus, selectCell] = useState([0, 0]);
   const rows = rowsOf(e.value),
     w = rows.reduce((a, v) => Math.max(a, v.length), 1);
   const barProblem =
@@ -546,6 +568,27 @@ export function DataEditor({
     set({ ...e, chartType: mode(e), value: value || '""' });
     return true;
   };
+  const row = Math.min(focus[0], rows.length - 1);
+  const col = Math.min(focus[1], w - 1);
+  function sort(direction: number) {
+    const compare = new Intl.Collator("ja", { numeric: true });
+    const body = rows.slice(1).sort((a, b) => {
+      const left = a[col] ?? "",
+        right = b[col] ?? "";
+      if (!left.trim() || !right.trim())
+        return Number(!left.trim()) - Number(!right.trim());
+      const aNumber = Number(left),
+        bNumber = Number(right);
+      const numericA = Number.isFinite(aNumber),
+        numericB = Number.isFinite(bNumber);
+      if (numericA !== numericB) return numericA ? -direction : direction;
+      return (
+        direction *
+        (numericA ? aNumber - bNumber : compare.compare(left, right))
+      );
+    });
+    replace([rows[0], ...body]);
+  }
   function paste(text: string, at?: [number, number], extension = "") {
     let data: string[][];
     try {
@@ -612,6 +655,75 @@ export function DataEditor({
             <X />
           </button>
         </h3>
+        <div className="dataTools" inert={busy}>
+          <span>
+            {row + 1} 行 {col + 1} 列
+          </span>
+          <button
+            onClick={() =>
+              replace([
+                ...rows.slice(0, row),
+                Array(w).fill(""),
+                ...rows.slice(row),
+              ])
+            }
+          >
+            上に行を挿入
+          </button>
+          <button
+            onClick={() =>
+              replace(
+                rows.map((r) => [
+                  ...r.slice(0, col),
+                  ...Array(Math.max(0, col - r.length)).fill(""),
+                  "",
+                  ...r.slice(col),
+                ]),
+              )
+            }
+          >
+            左に列を挿入
+          </button>
+          <button
+            disabled={rows.length < 2}
+            onClick={() => replace(rows.filter((_, i) => i !== row))}
+          >
+            選択行を削除
+          </button>
+          <button
+            disabled={w < 2}
+            onClick={() =>
+              replace(rows.map((r) => r.filter((_, j) => j !== col)))
+            }
+          >
+            選択列を削除
+          </button>
+          <button
+            title="見出しを除いて選択列で並べ替え"
+            onClick={() => sort(1)}
+          >
+            昇順
+          </button>
+          <button
+            title="見出しを除いて選択列で並べ替え"
+            onClick={() => sort(-1)}
+          >
+            降順
+          </button>
+          <button
+            disabled={rows.length > 50}
+            onClick={() => {
+              replace(
+                Array.from({ length: w }, (_, j) =>
+                  rows.map((r) => r[j] ?? ""),
+                ),
+              );
+              selectCell([col, row]);
+            }}
+          >
+            行列入れ替え
+          </button>
+        </div>
         <div className="researchActions sourceBar">
           <small>CSV / TSV / JSON / LaTeX (.tex)</small>
           <b />
@@ -650,6 +762,7 @@ export function DataEditor({
                       <td key={j}>
                         <input
                           aria-label={i + 1 + "行 " + (j + 1) + "列"}
+                          onFocus={() => selectCell([i, j])}
                           value={r[j] ?? ""}
                           onPaste={(a) => {
                             const text = a.clipboardData.getData("text");
@@ -671,9 +784,47 @@ export function DataEditor({
             </table>
           </div>
           <div className="dataPreview">
-            {e.kind === "chart" ? <Chart e={e} /> : <DataTable rows={rows} />}
+            {e.kind === "chart" ? (
+              <Chart e={e} />
+            ) : (
+              <DataTable rows={rows} e={e} />
+            )}
           </div>
         </div>
+        {e.kind === "table" && (
+          <div className="dataTools">
+            <label>
+              見出しの色{" "}
+              <select
+                value={e.tableHeader ?? "#e6efff"}
+                onChange={(ev) => set({ ...e, tableHeader: ev.target.value })}
+              >
+                <option value="#e6efff">ブルー</option>
+                <option value="#d5f5eb">グリーン</option>
+                <option value="#ffe8d4">オレンジ</option>
+                <option value="#eee5ff">パープル</option>
+                <option value="#e9ebef">グレー</option>
+                <option value="#ffffff">ホワイト</option>
+              </select>
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={!!e.firstColumn}
+                onChange={(ev) => set({ ...e, firstColumn: ev.target.checked })}
+              />
+              先頭列を強調
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={!!e.banded}
+                onChange={(ev) => set({ ...e, banded: ev.target.checked })}
+              />
+              縞模様
+            </label>
+          </div>
+        )}
         {e.kind === "chart" && !["pie", "heatmap"].includes(mode(e)) && (
           <AxisEditor
             e={e}
@@ -708,7 +859,11 @@ export function DataEditor({
           列
           <button
             title="列を追加"
-            onClick={() => replace(rows.map((r) => [...r, ""]))}
+            onClick={() =>
+              replace(
+                rows.map((r) => [...r, ...Array(w + 1 - r.length).fill("")]),
+              )
+            }
           >
             <Plus />
           </button>

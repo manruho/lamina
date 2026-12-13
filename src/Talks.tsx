@@ -20,6 +20,10 @@ export function talkDeck(deck: Deck) {
     palettes[deck.palette ?? 0],
     true,
   );
+  // Continue a fully timed show through generated pages at the last slide's pace.
+  if (main.length && main.every((s) => s.advanceSeconds))
+    for (const page of references)
+      page.advanceSeconds = main[main.length - 1].advanceSeconds;
   // Master fields refer to the source page, even in a shorter talk.
   const original = { ...deck, masters: filtered.masters };
   const indices = new Map(deck.slides.map((page, i) => [page.id, i]));

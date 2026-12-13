@@ -23,6 +23,10 @@ import { palettes, themed } from "./Gallery";
 import { fonts } from "./formatting";
 import { effects } from "./motion";
 import {
+  Strikethrough,
+  Superscript,
+  Subscript,
+  Highlighter,
   Bold,
   Italic,
   Underline,
@@ -50,6 +54,9 @@ import {
   CornerDownRight,
   MoveDown,
   ZoomIn,
+  RotateCw,
+  Circle,
+  FlipHorizontal2,
   Blend,
   Wind,
   Shapes,
@@ -181,6 +188,7 @@ export function Ribbon({
     "画面切り替え",
     "アニメーション",
     "スライドショー",
+    "校閲",
     "表示",
   ];
   if (t)
@@ -269,6 +277,38 @@ export function Ribbon({
               <Icon />
             </button>
           ))}
+          <button
+            title="取り消し線"
+            className={f.strike ? "active" : ""}
+            onClick={() => change({ strike: !f.strike })}
+          >
+            <Strikethrough />
+          </button>
+          <button
+            title="上付き文字"
+            className={f.script === "super" ? "active" : ""}
+            onClick={() =>
+              change({ script: f.script === "super" ? "normal" : "super" })
+            }
+          >
+            <Superscript />
+          </button>
+          <button
+            title="下付き文字"
+            className={f.script === "sub" ? "active" : ""}
+            onClick={() =>
+              change({ script: f.script === "sub" ? "normal" : "sub" })
+            }
+          >
+            <Subscript />
+          </button>
+          <button
+            title="蛍光ペン"
+            className={f.highlight ? "active" : ""}
+            onClick={() => change({ highlight: f.highlight ? "" : "#ffed84" })}
+          >
+            <Highlighter />
+          </button>
           <i />
           <Color
             value={isNode(f) ? (f.labelColor ?? textColor(f)) : f.color}
@@ -287,6 +327,10 @@ export function Ribbon({
                 bold: false,
                 italic: false,
                 underline: false,
+                strike: false,
+                script: "normal",
+                highlight: "",
+                spacing: 0,
                 ...(isNode(f)
                   ? { labelColor: undefined }
                   : { color: "#102142" }),
@@ -566,6 +610,9 @@ export function Ribbon({
     PanelLeft,
     ArrowUpFromLine,
     MoveDown,
+    RotateCw,
+    Circle,
+    FlipHorizontal2,
   ];
   return (
     <div className={"workbench " + (compact ? "folded" : "")}>
@@ -676,7 +723,12 @@ export function Ribbon({
           </>
         ) : active === "挿入" ? (
           <>
-            <Group name="ページ">{large("newSlide templates")}</Group>
+            <Group name="ページ">
+              {large("newSlide bulk")}
+              {pair("templates sections")}
+              {large("footer")}
+            </Group>
+            <Group name="メディア">{large("media ink")}</Group>
             <Group name="ダイアグラム">
               {pair("process tree")}
               {pair("cycle decision")}
@@ -741,20 +793,13 @@ export function Ribbon({
                 apply={(bg) => slideChange({ bg })}
               />
               {pair("background size")}
+              {large("fontReplace")}
             </Group>
           </>
         ) : active === "画面切り替え" ? (
           <>
             <Group name="切り替え効果">
-              {[
-                "なし",
-                "フェード",
-                "スライド",
-                "ワイプ",
-                "ズーム",
-                "浮き上がる",
-                "落下",
-              ].map((v, i) => {
+              {["なし", ...Object.values(effects)].map((v, i) => {
                 const Icon = [PanelTop, ...effectsIcons][i];
                 return (
                   <button
@@ -770,7 +815,7 @@ export function Ribbon({
                 );
               })}
             </Group>
-            <Group name="設定">{large("applyTransition play")}</Group>
+            <Group name="設定">{large("autoTime applyTransition play")}</Group>
           </>
         ) : active === "アニメーション" ? (
           <>
@@ -799,13 +844,21 @@ export function Ribbon({
             <Group name="スライドショーの開始">
               {large("start play desk")}
             </Group>
+            <Group name="再生設定">{large("shows autoTime rehearsal")}</Group>
             <Group name="発表の準備">
               {large("talks practice notes skip sorter timeline")}
             </Group>
           </>
+        ) : active === "校閲" ? (
+          <>
+            <Group name="コメント">{large("comments")}</Group>
+            <Group name="確認">{large("check references find")}</Group>
+          </>
         ) : active === "表示" ? (
           <>
-            <Group name="表示モード">{large("sorter master notes")}</Group>
+            <Group name="表示モード">
+              {large("sorter master notes handouts")}
+            </Group>
             <Group name="表示">
               {pair("ruler grid")}
               {pair("guides thumbs")}

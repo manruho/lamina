@@ -55,6 +55,8 @@ const labels = {
   text: "テキスト",
   image: "画像",
   rect: "図形",
+  video: "動画",
+  audio: "音声",
   wave: "波",
   ellipse: "楕円",
   line: "直線",

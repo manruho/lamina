@@ -8,6 +8,9 @@ export function base(t: Item): Marks {
     bold: t.bold,
     italic: !!t.italic,
     underline: !!t.underline,
+    strike: t.strike,
+    script: t.script,
+    highlight: t.highlight,
   };
 }
 function same(a: Marks, b: Marks) {
@@ -16,6 +19,9 @@ function same(a: Marks, b: Marks) {
     a.color === b.color &&
     a.bold === b.bold &&
     a.italic === b.italic &&
+    !!a.strike === !!b.strike &&
+    (a.script || "normal") === (b.script || "normal") &&
+    (a.highlight || "") === (b.highlight || "") &&
     a.underline === b.underline
   );
 }
@@ -97,7 +103,16 @@ export function patchItem(t: Item, a: Partial<Item>): Item {
     ]);
   } else {
     const marks: Partial<Marks> = {};
-    for (const key of ["color", "size", "bold", "italic", "underline"] as const)
+    for (const key of [
+      "color",
+      "size",
+      "bold",
+      "italic",
+      "underline",
+      "script",
+      "strike",
+      "highlight",
+    ] as const)
       if (key === "color" && isNode(t)) {
         if ("labelColor" in a) marks.color = textColor(next);
       } else if (key in a) Object.assign(marks, { [key]: a[key] });

@@ -114,14 +114,44 @@
     width: 100%;
   }
 }
+.twirl {
+  animation: twirl 0.6s ease-out;
+}
+.iris {
+  animation: iris 0.55s ease-out;
+}
+.turn {
+  animation: turn 0.6s ease-out;
+}
+@keyframes twirl {
+  from {
+    rotate: -90deg;
+    scale: 0.25;
+    opacity: 0;
+  }
+}
+@keyframes iris {
+  from {
+    clip-path: circle(0%);
+  }
+  to {
+    clip-path: circle(75%);
+  }
+}
+@keyframes turn {
+  from {
+    rotate: y 90deg;
+    opacity: 0;
+  }
+}
 .wipe {
-  animation: motionWipe ease-out;
+  animation: motionWipe 0.45s ease-out;
 }
 .rise {
-  animation: motionRise ease-out;
+  animation: motionRise 0.45s ease-out;
 }
 .drop {
-  animation: motionDrop ease-out;
+  animation: motionDrop 0.45s ease-out;
 }
 @keyframes motionWipe {
   from {
@@ -147,6 +177,9 @@
   .wipe,
   .rise,
   .drop,
+  .twirl,
+  .iris,
+  .turn,
   .playhead {
     animation: none;
   }

@@ -40,11 +40,11 @@ export function numberedTargets(d: Deck) {
 }
 
 // Keep the displayed text in the document so plain-text search and PPTX use the same labels.
-export function renumber(d: Deck): Deck {
+export function renumber(d: Deck, targetDeck: Deck = d): Deck {
   const refs = new Map(
     citationOrder(d).map((ref, i) => [referenceKey(ref), "[" + (i + 1) + "]"]),
   );
-  const targets = numberedTargets(d);
+  const targets = numberedTargets(targetDeck);
   function update(t: Item) {
     if (t.numbered && t.citation) {
       const value = refs.get(referenceKey(t.citation)) ?? "[–]";
