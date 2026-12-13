@@ -65,9 +65,12 @@ export function renumber(d: Deck): Deck {
     const items = s.items.map(update);
     return items.some((t, i) => s.items[i] !== t) ? { ...s, items } : s;
   }
-  return {
-    ...d,
-    slides: d.slides.map(revise),
-    masters: d.masters?.map(revise),
-  };
+  const slides = d.slides.map(revise);
+  const masters = d.masters?.map(revise);
+  if (
+    slides.every((s, i) => s === d.slides[i]) &&
+    !masters?.some((s, i) => s !== d.masters?.[i])
+  )
+    return d;
+  return { ...d, slides, masters };
 }
