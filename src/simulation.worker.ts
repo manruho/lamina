@@ -21,7 +21,8 @@ const prelude = `
           const units = x => Number(((x - min) / step).toPrecision(15));
           const last = Math.floor(units(max));
           const index = Math.max(0, Math.min(last, Math.round(units(raw))));
-          const value = Number((min + step * index).toPrecision(15));
+          const snapped = Number((min + step * index).toPrecision(15));
+          const value = Math.min(max, Math.max(min, snapped));
           sliders.push({ label, min, max, step, value });
           return value;
         }

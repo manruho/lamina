@@ -67,6 +67,11 @@ try {
     await dialog.getByRole("slider", { name: "x" }).inputValue(),
     "8",
   );
+  await code.fill(
+    'slider("角度", 0, 2 * Math.PI, 2 * Math.PI, Math.PI / 2); background("#fff");',
+  );
+  await click("実行");
+  await running();
   await code.fill("while (true) {}");
   assert.ok(await insert.isDisabled());
   await click("実行");
