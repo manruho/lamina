@@ -527,12 +527,14 @@ export function DataEditor({
         right = b[col] ?? "";
       if (!left.trim() || !right.trim())
         return Number(!left.trim()) - Number(!right.trim());
-      const difference = Number(left) - Number(right);
+      const aNumber = Number(left),
+        bNumber = Number(right);
+      const numericA = Number.isFinite(aNumber),
+        numericB = Number.isFinite(bNumber);
+      if (numericA !== numericB) return numericA ? -direction : direction;
       return (
         direction *
-        (Number.isFinite(difference)
-          ? difference
-          : compare.compare(left, right))
+        (numericA ? aNumber - bNumber : compare.compare(left, right))
       );
     });
     replace([rows[0], ...body]);
