@@ -2,6 +2,9 @@ import { useState } from "react";
 import { Printer } from "lucide-react";
 import { Dialog } from "./DeckTools";
 import { type Deck, headingItem, slideHeading } from "./model";
+import { citationOrder, renumber } from "./numbering";
+import { bibliography } from "./bibliography";
+import { palettes } from "./Gallery";
 import { compose } from "./masters";
 import { Render } from "./Visual";
 import { download } from "./files";
@@ -9,27 +12,57 @@ import { raster } from "./raster";
 import { zipSync } from "fflate";
 
 export function Handouts({
-  deck,
+  deck: source,
+  pageCount,
   close,
   fail,
 }: {
   deck: Deck;
+  pageCount: number;
   close: () => void;
   fail: (e: unknown) => void;
 }) {
   const [layout, choose] = useState("notes");
   const [hidden, include] = useState(false);
   const [from, first] = useState(1);
-  const [to, last] = useState(deck.slides.length);
+  const [to, last] = useState(pageCount);
   const [progress, report] = useState("");
   const [resolution, scale] = useState(1);
-  const pages = deck.slides.flatMap((s, i) =>
+  const pages = source.slides.flatMap((s, i) =>
     i + 1 >= from && i + 1 <= to && (hidden || !s.skip) ? [i] : [],
   );
+  // Select sources before computing reference numbers, including citations on masters.
+  const selected = renumber({
+    ...source,
+    slides: pages.map((i) => source.slides[i]),
+  });
+  const deck = { ...selected, slides: source.slides.slice() };
+  pages.forEach((index, i) => {
+    deck.slides[index] = selected.slides[i];
+  });
+  let error = "";
+  if (to > source.slides.length) {
+    try {
+      const refs = bibliography(
+        citationOrder(selected),
+        source.width,
+        palettes[source.palette ?? 0],
+        true,
+      );
+      for (const ref of refs) {
+        if (deck.slides.length >= to) break;
+        pages.push(deck.slides.length);
+        deck.slides.push(ref);
+      }
+    } catch (err) {
+      error = String(err);
+    }
+  }
   const invalid =
+    !!error ||
     !pages.length ||
     from < 1 ||
-    to > deck.slides.length ||
+    to > pageCount ||
     ![from, to].every(Number.isInteger);
   const notes = layout === "notes";
   const count = Number(layout) || 1;
@@ -46,10 +79,10 @@ export function Handouts({
   async function images(format: "png" | "jpeg") {
     const files: Record<string, Uint8Array> = {};
     try {
-      const nodes = document.querySelectorAll<HTMLElement>(".print > .paper");
+      const nodes = document.querySelectorAll<HTMLElement>(".handouts .paper");
       for (const [i, index] of pages.entries()) {
         report(i + 1 + " / " + pages.length);
-        const canvas = await raster(nodes[index], resolution);
+        const canvas = await raster(nodes[i], resolution);
         const blob = await new Promise<Blob | null>((resolve) =>
           canvas.toBlob(resolve, "image/" + format, 0.94),
         );
@@ -106,7 +139,7 @@ export function Handouts({
             <input
               type="number"
               min={1}
-              max={deck.slides.length}
+              max={pageCount}
               value={from}
               onChange={(ev) => first(Number(ev.target.value))}
             />
@@ -116,7 +149,7 @@ export function Handouts({
             <input
               type="number"
               min={1}
-              max={deck.slides.length}
+              max={pageCount}
               value={to}
               onChange={(ev) => last(Number(ev.target.value))}
             />
@@ -143,7 +176,9 @@ export function Handouts({
             </select>
           </label>
           <b />
-          {invalid ? "範囲を確認してください" : groups.length + " ページ"}
+          {invalid
+            ? error || "範囲を確認してください"
+            : groups.length + " ページ"}
           <button
             className="primary"
             disabled={invalid || !!progress}
@@ -212,14 +247,20 @@ export function Handouts({
                     }}
                   >
                     <div
-                      className="paper"
                       style={{
-                        width: deck.width,
-                        background: deck.slides[i].bg,
                         transform: "scale(" + width / deck.width + ")",
+                        transformOrigin: "top left",
                       }}
                     >
-                      <Render s={compose(deck, i)} />
+                      <div
+                        className="paper"
+                        style={{
+                          width: deck.width,
+                          background: deck.slides[i].bg,
+                        }}
+                      >
+                        <Render s={compose(deck, i)} />
+                      </div>
                     </div>
                   </div>
                   <div style={{ textAlign: "center" }}>{i + 1}</div>

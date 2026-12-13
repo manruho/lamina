@@ -3769,7 +3769,12 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         <Papers deck={output.deck} />
       </div>
       {modal === "handouts" && (
-        <Handouts deck={output.deck} close={() => show("")} fail={problem} />
+        <Handouts
+          deck={d}
+          pageCount={output.deck.slides.length}
+          close={() => show("")}
+          fail={problem}
+        />
       )}
       {modal === "ink" && (
         <InkDialog

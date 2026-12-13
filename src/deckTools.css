@@ -30,8 +30,13 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.handouts {
-  display: none;
+@media screen {
+  .handouts {
+    position: fixed;
+    left: -20000px;
+    top: 0;
+    visibility: hidden;
+  }
 }
 @media print {
   #root:has(> .handouts) > .print {

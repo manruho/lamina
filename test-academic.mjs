@@ -166,6 +166,15 @@ await upload.setInputFiles({
 const printPages = p.locator(".print .paper");
 assert.match(await printPages.nth(1).textContent(), /\[1\]/);
 assert.match(await printPages.last().textContent(), /Sample preprint/);
+await click("書き出し");
+await click("配布資料と一括出力");
+const handouts = p.locator(".handouts");
+assert.doesNotMatch(await handouts.textContent(), /Sample preprint/);
+await p.getByLabel("非表示を含める").check();
+assert.match(await handouts.textContent(), /Sample preprint/);
+await p.getByRole("dialog").getByLabel("開始").fill("3");
+assert.doesNotMatch(await handouts.textContent(), /Sample preprint/);
+await escape();
 const shared = await exportAs("HTML スライド");
 assert.doesNotMatch(await readFile(shared, "utf8"), /Sample preprint/);
 const staged = structuredClone(data);
