@@ -1,0 +1,131 @@
+.overlay .researchDialog {
+  width: min(760px, 95vw);
+  max-height: 90dvh;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  line-height: 1.6;
+}
+.researchDialog h3 svg:first-child {
+  color: var(--primary);
+}
+.researchDialog form,
+.researchDialog form label {
+  display: grid;
+  gap: 10px;
+}
+.researchDialog form label {
+  gap: 4px;
+}
+.researchDialog form input,
+.researchDialog textarea,
+.refQuery {
+  min-width: 0;
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+}
+.researchDialog textarea {
+  height: 230px;
+  font-family: monospace;
+  resize: vertical;
+}
+.researchActions,
+.refRow,
+.refQuery {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.researchActions {
+  flex-wrap: wrap;
+}
+.refQuery {
+  flex: 1 1 215px;
+  color: #53627a;
+}
+.refQuery input {
+  min-width: 0;
+  width: 100%;
+}
+.refQuery:focus-within {
+  border-color: var(--primary);
+}
+.researchActions select {
+  width: auto;
+}
+.researchDialog button:not(.primary) {
+  padding: 7px;
+}
+.researchDialog button svg,
+.refQuery svg {
+  width: 17px;
+}
+.researchDialog [role="status"] {
+  color: #08735f;
+}
+.researchList {
+  min-height: 110px;
+  overflow: auto;
+  border-block: 1px solid var(--edge);
+  scrollbar-width: thin;
+}
+.researchEmpty {
+  padding: 44px 10px;
+  color: #54637c;
+  text-align: center;
+}
+.refRow {
+  padding: 14px 4px;
+}
+.refRow + .refRow {
+  border-top: 1px solid var(--edge);
+}
+.refInfo {
+  flex: 1;
+  overflow-wrap: anywhere;
+  color: #536079;
+}
+.refInfo strong {
+  font-size: 14px;
+  color: #14233f;
+}
+.issueRow {
+  width: 100%;
+  text-align: left;
+  gap: 14px;
+  white-space: normal;
+  border-bottom: 1px solid var(--edge);
+}
+.issueRow > span {
+  color: var(--primary);
+  background: #edf3ff;
+  padding: 4px 9px;
+  border-radius: 6px;
+  font-weight: 600;
+}
+.issueRow > div {
+  min-width: 0;
+  flex: 1;
+}
+.issueRow small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #56657b;
+}
+@media (max-width: 580px) {
+  .overlay .researchDialog {
+    padding: 14px;
+  }
+  .refRow {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .refInfo {
+    flex: 1 1 100%;
+  }
+}

@@ -21,6 +21,8 @@
   },
   "homepage": "https://github.com/manruho/lamina#readme",
   "dependencies": {
+    "@citation-js/core": "0.7.18",
+    "@citation-js/plugin-bibtex": "0.7.18",
     "fflate": "^0.8.4",
     "idb-keyval": "^6.3.0",
     "katex": "^0.19.1",

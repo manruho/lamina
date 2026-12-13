@@ -5,6 +5,7 @@ import {
   AlignVerticalJustifyEnd,
   ArrowLeftRight,
   ArrowRight,
+  PanelTopOpen,
 } from "lucide-react";
 import { SwitchType } from "./Data";
 import { type ReactNode, useState } from "react";
@@ -171,6 +172,7 @@ export function Ribbon({
   setTab,
 }: Props) {
   const [compact, collapse] = useState(false);
+  const [full, setFull] = useState(false);
   const tabs = [
     "ホーム",
     "挿入",
@@ -189,6 +191,7 @@ export function Ribbon({
           : "書式",
     );
   const active = tabs.includes(tab) ? tab : tabs[0];
+  const shortcuts = active === "ホーム" && !t && !full;
   const buttons = (names: string, mode = "") =>
     names.split(" ").map((name) => <Tool key={name} c={c[name]} mode={mode} />);
   const large = (names: string) => buttons(names, "rBig");
@@ -586,6 +589,18 @@ export function Ribbon({
         </div>
         <b />
         {buttons("commands", "rLine")}
+        {active === "ホーム" && !t && (
+          <button
+            title={full ? "クイックツールに戻す" : "すべての編集ツールを表示"}
+            aria-pressed={full}
+            onClick={() => {
+              setFull(!full);
+              collapse(false);
+            }}
+          >
+            <PanelTopOpen />
+          </button>
+        )}
         <button
           title={compact ? "リボンを展開" : "リボンを折りたたむ"}
           onClick={() => collapse(!compact)}
@@ -594,12 +609,21 @@ export function Ribbon({
         </button>
       </div>
       <div
-        className="rBand"
+        className={"rBand" + (shortcuts ? " shortcuts" : "")}
         onMouseDown={(ev) => {
           if ((ev.target as Element).closest("button")) ev.preventDefault();
         }}
       >
-        {active === "ホーム" ? (
+        {shortcuts ? (
+          <>
+            <Group name="スライド">{large("newSlide duplicateSlide")}</Group>
+            <Group name="挿入">{children}</Group>
+            <Group name="研究">{large("references check")}</Group>
+            <div className="shortcutViews">
+              {buttons("layers props", "rLine")}
+            </div>
+          </>
+        ) : active === "ホーム" ? (
           <>
             <Group name="クリップボード">
               {large("paste")}
@@ -675,6 +699,7 @@ export function Ribbon({
               {pair("fraction integral")}
               {pair("matrix sum")}
             </Group>
+            <Group name="研究">{large("references check")}</Group>
           </>
         ) : active === "デザイン" ? (
           <>

@@ -4,10 +4,12 @@ import "./axes.css";
 export function AxisEditor({
   e,
   scatter,
+  barProblem,
   set,
 }: {
   e: Item;
   scatter: boolean;
+  barProblem: string;
   set: (p: Partial<Item>) => void;
 }) {
   function row(key: "xAxis" | "yAxis") {
@@ -66,6 +68,14 @@ export function AxisEditor({
       {row("xAxis")}
       {row("yAxis")}
       <div className="axisExtras">
+        <label>
+          <input
+            type="checkbox"
+            checked={!!e.errorBars}
+            onChange={(ev) => set({ errorBars: ev.target.checked })}
+          />
+          誤差棒（±）
+        </label>
         {scatter && (
           <label>
             <input
@@ -88,12 +98,24 @@ export function AxisEditor({
         <b />
         <button
           onClick={() =>
-            set({ xAxis: undefined, yAxis: undefined, regression: undefined })
+            set({
+              xAxis: undefined,
+              yAxis: undefined,
+              regression: undefined,
+              errorBars: undefined,
+            })
           }
         >
           リセット
         </button>
       </div>
+      {e.errorBars && (
+        <small>
+          列の順序は X、測定値 A、誤差 A、測定値 B、誤差 B、… です。誤差には SD
+          などの絶対量を入力します。
+        </small>
+      )}
+      {barProblem && <small role="alert">{barProblem}</small>}
     </div>
   );
 }

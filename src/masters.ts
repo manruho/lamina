@@ -41,6 +41,7 @@ export function subset(d: Deck, slides: Slide[]) {
   return {
     ...d,
     id: uid(),
+    references: undefined,
     slides,
     masters: d.masters?.filter((m) => ids.has(m.id)),
     defaultMaster: ids.has(d.defaultMaster) ? d.defaultMaster : undefined,

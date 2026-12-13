@@ -34,6 +34,17 @@ export function typeset(value: string, display = true, strict = false) {
 const inlinePattern = () =>
   /(?<!\\)\$(?!\s)([^$\n]+?)(?<![\\\s])\$(?!\d)|\\\((.+?)\\\)/g;
 export const containsMath = (s: string) => inlinePattern().test(s);
+export function formulaError(t: Item) {
+  try {
+    if (t.kind === "math") typeset(t.value, true, true);
+    else if (t.inlineTex !== false)
+      for (const match of t.value.matchAll(inlinePattern()))
+        typeset(match[1] ?? match[2], false, true);
+    return false;
+  } catch {
+    return true;
+  }
+}
 export function TextLayer({ t }: { t: Item }) {
   const chunks = segments(t);
   function render(a: number, b: number) {

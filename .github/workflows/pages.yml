@@ -35,6 +35,7 @@ jobs:
           node test-timeline.mjs
           node test-motion-edit.mjs
           node test-axes.mjs
+          node test-research.mjs
           node test-workbench.mjs
           node test-picture.mjs
           node test-ribbon-edit.mjs

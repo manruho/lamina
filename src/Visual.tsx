@@ -46,6 +46,41 @@ function wave() {
   );
 }
 const art = wave();
+// Two families of phase-shifted waves on the new sample cover.
+function interference() {
+  const lines = [];
+  for (let i = 0; i <= 96; i++) {
+    const t = i / 96;
+    const y = 535 + 230 * t;
+    const crest = 40 + 490 * t;
+    lines.push(
+      `<path d="M440 ${y} C760 ${y - 25} 782 ${crest - 190} 986 ${crest + 110} S1210 ${780 - 665 * t} 1390 ${180 - 295 * t}"/>`,
+    );
+    lines.push(
+      `<path opacity=".45" d="M605 ${845 - 135 * t} C840 ${630 - 580 * t} 1050 ${90 + 820 * t} 1360 ${530 - 260 * t}"/>`,
+    );
+  }
+  return (
+    "data:image/svg+xml;charset=utf-8," +
+    encodeURIComponent(`
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" fill="none">
+      <defs>
+        <linearGradient id="ink" gradientUnits="userSpaceOnUse" x1="565" x2="1300">
+          <stop stop-color="#7796ff" stop-opacity="0"/>
+          <stop offset=".35" stop-color="#4944ff" stop-opacity=".65"/>
+          <stop offset=".69" stop-color="#1050fa"/>
+          <stop offset="1" stop-color="#00bfdf"/>
+        </linearGradient>
+        <linearGradient id="mist"><stop stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#e5f5ff"/></linearGradient>
+        <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.35" fill="#a9cafb"/></pattern>
+      </defs>
+      <path d="M530 0H1280V720H530Z" fill="url(#mist)"/>
+      <path d="M760 0H1280V720H760Z" fill="url(#dots)" opacity=".58"/>
+      <g transform="translate(110 0) scale(.92 1)" stroke="url(#ink)" stroke-width="1.7">${lines.join("")}</g>
+    </svg>`)
+  );
+}
+const seminarArt = interference();
 export const Visual = memo(function Visual({
   e,
   children,
@@ -126,7 +161,7 @@ function Body({ e }: { e: Item }) {
           draggable={false}
           width="100%"
           height="100%"
-          src={k === "wave" ? art : v}
+          src={k === "wave" ? (v === "interference" ? seminarArt : art) : v}
         />
       </div>
     );

@@ -17,11 +17,19 @@ export function pack(d: Deck) {
   return new Blob([new Uint8Array(bytes)], { type: "application/zip" });
 }
 export function valid(d: Deck) {
+  const reference = (v: unknown) =>
+    !!v &&
+    typeof v === "object" &&
+    ["title", "authors", "year", "journal", "doi"].every(
+      (k) => typeof (v as Record<string, unknown>)[k] === "string",
+    );
   const color = (s: string) =>
     typeof s === "string" && /^#[0-9a-f]{6}$/i.test(s);
   function check(e: Item) {
     return (
       typeof e.id === "string" &&
+      (e.citation === undefined ||
+        (e.kind === "text" && reference(e.citation))) &&
       (e.link === undefined ||
         (typeof e.link === "string" && /^(#|https?:\/\/)/i.test(e.link))) &&
       [
@@ -65,6 +73,7 @@ export function valid(d: Deck) {
       validAxis(e.xAxis) &&
       validAxis(e.yAxis) &&
       (e.regression === undefined || typeof e.regression === "boolean") &&
+      (e.errorBars === undefined || typeof e.errorBars === "boolean") &&
       (e.chartType === undefined ||
         ["bar", "line", "area", "scatter", "pie"].includes(e.chartType)) &&
       [e.stroke, e.lineHeight, e.opacity, e.radius].every(
@@ -118,6 +127,8 @@ export function valid(d: Deck) {
   }
   return (
     d?.version === 1 &&
+    (d.references === undefined ||
+      (Array.isArray(d.references) && d.references.every(reference))) &&
     (d.palette === undefined ||
       (Number.isInteger(d.palette) && d.palette >= 0 && d.palette < 6)) &&
     [1280, 960].includes(d.width) &&
@@ -329,6 +340,7 @@ export async function editablePptx(deck: Deck) {
             values: labels.map((x) => (x?.trim() ? Number(x) : NaN)),
           });
         if (
+          !t.errorBars &&
           !(kind === "scatter" && (t.regression || t.xAxis?.log)) &&
           !(kind !== "pie" && t.yAxis?.log) &&
           rows.length &&

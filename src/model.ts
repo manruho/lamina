@@ -25,7 +25,15 @@ export type Axis = {
   max?: number;
   log?: boolean;
 };
+export type Reference = {
+  title: string;
+  authors: string;
+  year: string;
+  journal: string;
+  doi: string;
+};
 export type Item = {
+  citation?: Reference;
   from?: string;
   to?: string;
   dashed?: boolean;
@@ -43,6 +51,7 @@ export type Item = {
   xAxis?: Axis;
   yAxis?: Axis;
   regression?: boolean;
+  errorBars?: boolean;
   runs?: Run[];
   inlineTex?: boolean;
   preset?: Preset;
@@ -94,6 +103,7 @@ export type Slide = {
   transition: string;
 };
 export type Deck = {
+  references?: Reference[];
   masters?: Slide[];
   defaultMaster?: string;
   palette?: number;
@@ -140,6 +150,13 @@ export const slide = (items: Item[] = []): Slide => ({
   transition: "なし",
   notes: "",
 });
+export function slideHeading(s: Slide) {
+  const text = s.items.filter(
+    (t) => t.kind === "text" && !t.hidden && t.value.trim(),
+  );
+  const first = text.sort((a, b) => b.size - a.size || a.y - b.y)[0];
+  return first?.value.trim().split("\n")[0] || s.name || "無題のスライド";
+}
 export const blank = (): Deck => ({
   version: 1,
   id: uid(),
@@ -156,14 +173,14 @@ const line = (x: number, y: number, w: number) =>
 const heading = (v: string) => [title(v, 74, 58, 1100, 48), line(76, 145, 72)];
 export function example(): Deck {
   const cover = slide([
-    item("wave", 0, 0, 1280, 720),
-    line(84, 119, 58),
-    label("RESEARCH  PRESENTATION", 162, 105),
-    title("波の干渉と", 80, 203, 680, 75),
-    title("重ね合わせの原理", 80, 304, 720, 75),
-    item("text", 85, 442, 720, 62, "波動現象の理論と実験的検証", 34, "#475979"),
-    item("text", 85, 584, 640, 48, "物理学研究室　 山田 太郎", 25, ink, true),
-    item("text", 85, 630, 600, 44, "2026.04.15", 23, "#566783"),
+    item("wave", 0, 0, 1280, 720, "interference"),
+    line(84, 101, 48),
+    label("PHYSICS    /    RESEARCH SEMINAR", 150, 89),
+    title("波の干渉と", 78, 188, 590, 76),
+    title("重ね合わせの原理", 78, 287, 648, 76),
+    item("text", 84, 424, 600, 62, "波動現象の理論と実験的検証", 33, "#475979"),
+    item("text", 84, 574, 510, 48, "物理学研究室　 山田 太郎", 25, ink, true),
+    item("text", 84, 620, 480, 44, "2026.04.15", 22, "#566783"),
   ]);
   cover.notes = "波が重なるとき、振幅がどのように変化するかを紹介します。";
   const agenda = slide([
@@ -179,7 +196,25 @@ export function example(): Deck {
       item("rect", 84, 288 + i * 104, 1080, 2, "", 1, "#e2e9fa"),
     ]),
   ]);
-  const graph = item("chart", 615, 193, 575, 390, "", 30, blue);
+  const waves = Array.from({ length: 81 }, (_, i) => {
+    const phase = (i * Math.PI) / 20;
+    const a = Math.round(100 * Math.sin(phase));
+    const b = Math.round(100 * Math.sin(phase + Math.PI / 3));
+    return [i, (a + b) / 100, a / 100, b / 100].join(",");
+  });
+  const graph = item(
+    "chart",
+    615,
+    193,
+    575,
+    390,
+    ["位置,合成波,波 1,波 2", ...waves].join("\n"),
+    30,
+    blue,
+  );
+  graph.chartType = "line";
+  graph.xAxis = { title: "位置 (cm)" };
+  graph.yAxis = { title: "変位 (mm)" };
   const bg = slide([
     ...heading("研究背景と目的"),
     title("波の干渉とは", 80, 214, 500, 35),
@@ -219,18 +254,41 @@ export function example(): Deck {
   ]);
   const result = slide([
     ...heading("実験方法と結果"),
-    { ...graph, id: uid(), x: 75, w: 640 },
-    title("位相差と振幅", 760, 240, 480, 36),
+    {
+      ...graph,
+      id: uid(),
+      x: 70,
+      w: 655,
+      h: 405,
+      chartType: "scatter",
+      errorBars: true,
+      xAxis: { title: "位相差 (°)", min: 0, max: 180 },
+      yAxis: { title: "合成波の振幅 (mm)", min: 0, max: 2.2 },
+      value:
+        "位相差,平均,SD\n0,1.98,0.08\n30,1.95,0.07\n60,1.71,0.09\n90,1.42,0.08\n120,1.02,0.06\n150,0.51,0.09\n180,0.04,0.03",
+    },
     item(
       "text",
-      760,
-      320,
-      420,
-      260,
-      "同じ振幅の波を重ね、位相差を変えながら合成波の振幅を比較する。",
-      30,
+      120,
+      607,
+      625,
+      40,
+      "図 1　位相差ごとの平均と標準偏差（架空データ）",
+      21,
+      "#475979",
+    ),
+    title("位相差と振幅", 768, 216, 440, 36),
+    item(
+      "text",
+      768,
+      302,
+      425,
+      330,
+      "振幅 1 mm の正弦波を2つ重ね、位相差を30°ずつ変えて合成波の振幅を測定した。\n\n位相差が180°に近づくほど振幅は小さくなった。",
+      28,
     ),
   ]);
+  result.notes = "説明用の架空データ。各条件での平均と標準偏差を示しています。";
   const end = slide([
     ...heading("まとめと今後の展望"),
     item(

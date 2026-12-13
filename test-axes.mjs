@@ -123,18 +123,59 @@ ppt
       valAxisMaxVal: 25,
     },
   );
-await p
-  .locator('input[accept*=".lamina"]')
-  .setInputFiles({
-    name: "bar.pptx",
-    mimeType: "application/zip",
-    buffer: Buffer.from(await ppt.write({ outputType: "arraybuffer" })),
-  });
+await p.locator('input[accept*=".lamina"]').setInputFiles({
+  name: "bar.pptx",
+  mimeType: "application/zip",
+  buffer: Buffer.from(await ppt.write({ outputType: "arraybuffer" })),
+});
 await click("新しい資料で開く");
 await p.locator(".sheet .chart").dblclick();
 assert.equal(await label("横軸タイトル").inputValue(), "方法");
 assert.equal(await label("縦軸タイトル").inputValue(), "速度 (m/s)");
 assert.equal(await label("縦軸最大値").inputValue(), "25");
+await click("リセット");
+await editor.getByTitle("散布図").click();
+await editor.locator("input[type=file]").setInputFiles({
+  name: "measurements.csv",
+  mimeType: "text/csv",
+  buffer: Buffer.from(
+    "x,試料 A,SD A,試料 B,SD B\n1,2,1,4,0.5\n2,4,1,5,\n3,6,4,6,2\n4,,100,,100",
+  ),
+});
+await p.waitForFunction(
+  () => document.querySelector(".cells input").value === "x",
+);
+await label("誤差棒（±）").check();
+await label("線形近似と R²").check();
+assert.equal(await chart.locator(".errorBar").count(), 5);
+assert.equal(await chart.locator(".regression").count(), 2);
+assert.equal(await chart.locator("circle").count(), 6);
+assert.match(await chart.textContent(), /試料 A.*y = 2x/);
+assert.match(await chart.textContent(), /試料 A ± SD A/);
+assert.equal(await chart.locator("text").first().textContent(), "10");
+await label("2行 3列").fill("-1");
+assert.ok(await p.getByRole("button", { name: "適用" }).isDisabled());
+await label("2行 3列").fill("3");
+await label("縦軸対数").check();
+assert.doesNotMatch(
+  await chart.locator(".errorBar").first().getAttribute("d"),
+  /NaN|Infinity/,
+);
+await label("縦軸対数").uncheck();
+await label("線形近似と R²").uncheck();
+await label("横軸タイトル").fill("時間 (s)");
+await label("縦軸タイトル").fill("距離 (m)");
+await p.screenshot({ path: "/tmp/error-bars.png" });
+await click("適用");
+const withBars = await exportChart();
+await p.locator('input[accept*=".lamina"]').setInputFiles({
+  name: "errors.pptx",
+  mimeType: "application/zip",
+  buffer: withBars,
+});
+await click("新しい資料で開く");
+await p.locator(".sheet .errorBar").first().waitFor();
+assert.equal(await p.locator(".sheet .errorBar").count(), 5);
 assert.deepEqual(errors, []);
 await b.close();
 console.log(
