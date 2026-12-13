@@ -1,3 +1,4 @@
+import { readTransition } from "./showXml";
 import { jumpAction } from "./navigation";
 import { isNode, route } from "./diagram";
 import { fonts } from "./formatting";
@@ -538,18 +539,7 @@ export async function readPptx(file: File): Promise<ImportResult> {
     if (transform.dx > 1 || transform.dy > 1) notice("縦横比を調整");
     const transition = child(page, "transition");
     if (transition) {
-      const dir = attr(child(transition, "push"), "dir");
-      const effects: Record<string, string> = {
-        fade: "フェード",
-        wipe: "ワイプ",
-        zoom: "ズーム",
-        circle: "円形",
-        wheel: "回転",
-        split: "反転",
-        push: dir === "u" ? "浮き上がる" : dir === "d" ? "落下" : "スライド",
-      };
-      const name = transition.firstElementChild?.localName;
-      s.transition = name ? (effects[name] ?? "スライド") : "なし";
+      s.transition = readTransition(transition.firstElementChild);
       s.advanceSeconds = Math.min(
         3600,
         Math.max(0, num(transition, "advTm") / 1000),

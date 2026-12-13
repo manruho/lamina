@@ -1,4 +1,5 @@
 import { palettes } from "./themes";
+import { enters, validEffect } from "./effects";
 import { jumpAction } from "./navigation";
 import { writeShow, writeLinks, writeCustomShows } from "./showXml";
 import { writeDiagram } from "./diagramXml";
@@ -159,26 +160,24 @@ export function valid(d: Deck) {
       [e.stroke, e.lineHeight, e.opacity, e.radius].every(
         (v) => v === undefined || Number.isFinite(v),
       ) &&
-      (e.animation === undefined ||
-        [
-          "slide",
-          "zoom",
-          "fade",
-          "rise",
-          "drop",
-          "wipe",
-          "twirl",
-          "iris",
-          "turn",
-        ].includes(e.animation)) &&
-      (e.trigger === undefined ||
-        ["click", "with", "after"].includes(e.trigger)) &&
+      validEffect(e) &&
+      (e.pathDistance === undefined ||
+        (Number.isFinite(e.pathDistance) &&
+          e.pathDistance >= 10 &&
+          e.pathDistance <= 720)) &&
+      (e.followUps === undefined ||
+        (!!e.animation &&
+          !e.exit &&
+          Array.isArray(e.followUps) &&
+          e.followUps.every(
+            (fx, i, all) =>
+              validEffect(fx) &&
+              !!fx.animation &&
+              !enters(fx) &&
+              fx.trigger !== "with" &&
+              (!fx.exit || i === all.length - 1),
+          ))) &&
       (e.cue === undefined || Number.isSafeInteger(e.cue)) &&
-      (e.duration === undefined ||
-        (Number.isFinite(e.duration) && e.duration > 0 && e.duration <= 5)) &&
-      (e.delay === undefined ||
-        (Number.isFinite(e.delay) && e.delay >= 0 && e.delay <= 10)) &&
-      (e.exit === undefined || typeof e.exit === "boolean") &&
       typeof e.value === "string" &&
       (e.preset === undefined || isPreset(e.preset)) &&
       (e.runs === undefined ||

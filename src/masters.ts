@@ -24,8 +24,11 @@ export function field(t: Item, d: Deck, i: number) {
 export function background(d: Deck, i: number) {
   const master = d.masters?.find((m) => m.id === d.slides[i].masterId);
   const layers: Item[] =
-    master?.items.map((t) => ({ ...field(t, d, i), animation: undefined })) ??
-    [];
+    master?.items.map((t) => ({
+      ...field(t, d, i),
+      animation: undefined,
+      followUps: undefined,
+    })) ?? [];
   const f = d.footer;
   if (!f || (i === 0 && f.omitFirst)) return layers;
   const page = f.number

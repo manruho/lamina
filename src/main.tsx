@@ -37,9 +37,17 @@ import * as I from "lucide-react";
 import { Ribbon } from "./Ribbon";
 import { Commands, type Command } from "./Commands";
 import { copyStyle, paragraph } from "./formatting";
-import { effects } from "./motion";
+import { effects, transitions, transitionKey } from "./effects";
+import { EffectGallery } from "./EffectGallery";
 import { Timeline, EffectSelect } from "./Timeline";
-import { appendMotion, setEffect, timing } from "./motion";
+import {
+  appendMotion,
+  setEffect,
+  timing,
+  copyMotion,
+  track,
+  replaceTrack,
+} from "./motion";
 import { Sparkles } from "lucide-react";
 import { Masters, masterFields } from "./MasterDialog";
 import {
@@ -334,7 +342,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     ...textStyle,
     color: textStyle.color ?? defaultInk,
   };
-  const [painter, paint] = useState<Item>();
+  const [painter, paint] = useState<{ source: Item; motion: boolean }>();
   const [context, anchorAt] = useState({ x: 0, y: 0 });
   const clip = useRef<{ items?: Item[]; deck?: Deck; text?: string }>({});
   const [wire, drawWire] = useState<{
@@ -850,6 +858,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       runs: undefined,
       group: undefined,
       animation: undefined,
+      followUps: undefined,
       link: undefined,
     };
     const candidates = [
@@ -1593,9 +1602,13 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     if (painter) {
       const targets = expand(s.items, [t.id]);
       change({
-        items: s.items.map((v) =>
-          targets.includes(v.id) ? patchItem(v, copyStyle(painter)) : v,
-        ),
+        items: painter.motion
+          ? copyMotion(s.items, targets, painter.source)
+          : s.items.map((v) =>
+              targets.includes(v.id)
+                ? patchItem(v, copyStyle(painter.source))
+                : v,
+            ),
       });
       paint(undefined);
       select(targets);
@@ -2155,10 +2168,15 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     paint: cmd(
       "書式コピー",
       I.Paintbrush,
-      () => paint(painter ? undefined : e),
+      () =>
+        paint(
+          (painter && !painter.motion) || !e
+            ? undefined
+            : { source: e, motion: false },
+        ),
       "",
       !e,
-      !!painter,
+      !!painter && !painter.motion,
     ),
     newSlide: cmd("新しいスライド", I.PanelTop, () => addSlide(), "Ctrl M"),
     duplicateSlide: cmd("スライドの複製", I.CopyPlus, duplicate),
@@ -2277,6 +2295,29 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         },
         true,
       ),
+    ),
+    fxGallery: cmd("効果一覧", I.LayoutGrid, () => show("fxGallery"), "", !e),
+    addFx: cmd(
+      "効果を追加",
+      I.BadgePlus,
+      () => show("addFx"),
+      "",
+      !e || chosen.some((v) => !v.animation || track(v).at(-1)?.exit),
+    ),
+    copyFx: cmd(
+      "アニメーションのコピー",
+      I.Paintbrush,
+      () => {
+        if (painter?.motion || !e) return paint(undefined);
+        paint({ source: e, motion: true });
+        say("コピー先のオブジェクトをクリック");
+      },
+      "",
+      !painter?.motion && (!e?.animation || chosen.length !== 1),
+      !!painter?.motion,
+    ),
+    transitionGallery: cmd("切り替え一覧", I.LayoutGrid, () =>
+      show("transitionGallery"),
     ),
     timeline: cmd("順序とタイミング", Sparkles, () => show("timeline")),
     removeFx: cmd(
@@ -3367,7 +3408,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                       value={s.transition}
                       onChange={(a) => change({ transition: a.target.value })}
                     >
-                      {["なし", ...Object.values(effects)].map((t) => (
+                      {["なし", ...Object.values(transitions)].map((t) => (
                         <option key={t}>{t}</option>
                       ))}
                     </select>
@@ -3715,6 +3756,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                             <label>アニメーション</label>
                             <EffectSelect
                               value={e.animation}
+                              exit={e.exit}
                               set={(animation) =>
                                 change({
                                   items: setEffect(s.items, ids, animation),
@@ -4340,6 +4382,41 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
           close={() => show("")}
           save={(link) => {
             modify({ link });
+            show("");
+          }}
+        />
+      )}
+      {modal === "transitionGallery" && (
+        <EffectGallery
+          mode="transition"
+          fx={{ animation: transitionKey(s.transition) }}
+          close={() => show("")}
+          apply={(key) => {
+            slideChange({ transition: effects[key] });
+            show("");
+          }}
+        />
+      )}
+      {(modal === "fxGallery" || modal === "addFx") && e && (
+        <EffectGallery
+          mode={modal === "addFx" ? "append" : "replace"}
+          fx={modal === "fxGallery" ? e : undefined}
+          close={() => show("")}
+          apply={(animation, exit) => {
+            if (modal === "addFx") {
+              change({
+                items: s.items.map((v) =>
+                  ids.includes(v.id)
+                    ? replaceTrack(v, [
+                        ...track(v),
+                        { animation, exit, trigger: "after" },
+                      ])
+                    : v,
+                ),
+              });
+            } else {
+              change({ items: setEffect(s.items, ids, animation, exit) });
+            }
             show("");
           }}
         />
