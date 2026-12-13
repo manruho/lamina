@@ -3715,15 +3715,20 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       {present && talk && (
         <Presenter
           desk={desk.current}
+          sourceSlides={d.slides}
           saveInk={(lines) => {
-            commit({
-              ...d,
-              slides: d.slides.map((v) =>
-                lines[v.id]?.length
-                  ? { ...v, items: [...v.items, inkImage(lines[v.id])] }
-                  : v,
-              ),
-            });
+            const images = new Map(
+              Object.entries(lines).map(([id, strokes]) => [
+                id,
+                inkImage(strokes),
+              ]),
+            );
+            function addInk(page: Slide) {
+              const image = images.get(page.id);
+              return image ? { ...page, items: [...page.items, image] } : page;
+            }
+            commit({ ...d, slides: d.slides.map(addInk) });
+            setTalk({ ...talk, slides: talk.slides.map(addInk) });
             say("書き込みを保存しました");
           }}
           rehearse={

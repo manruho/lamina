@@ -150,6 +150,38 @@ await viewer.context().setOffline(true);
 await viewer.setContent(await readFile(html, "utf8"));
 assert.equal(await viewer.locator(".frame").count(), 4);
 await viewer.close();
+await p.keyboard.press("F5");
+const screen = p.locator(".present .screen");
+await screen.locator(".theorem").waitFor();
+await p.keyboard.press("p");
+async function markSlide() {
+  const box = await screen.locator("svg.ink").boundingBox();
+  await p.mouse.move(box.x + 120, box.y + 120);
+  await p.mouse.down();
+  await p.mouse.move(box.x + 190, box.y + 160, { steps: 4 });
+  await p.mouse.up();
+  await screen.locator("svg.ink path").waitFor();
+}
+await markSlide();
+await p.keyboard.press("End");
+await screen.getByText("参考文献", { exact: true }).waitFor();
+await markSlide();
+const saveInk = p.getByTitle("書き込みをスライドに保存");
+await saveInk.click();
+await saveInk.waitFor({ state: "detached" });
+assert.equal(await screen.locator("svg.ink path").count(), 1);
+await p.keyboard.press("Home");
+await screen.locator("img[alt=手描き]").waitFor();
+await p.keyboard.press("End");
+await screen.locator("svg.ink path").waitFor();
+await escape();
+const inkDeck = JSON.parse(
+  await readFile(await exportAs("JSON（Git 用）"), "utf8"),
+);
+assert.equal(
+  inkDeck.slides[1].items.filter((t) => t.alt === "手描き").length,
+  1,
+);
 await upload.setInputFiles({
   name: "roundtrip.lamina.json",
   mimeType: "application/json",
@@ -348,7 +380,10 @@ await upload.setInputFiles({
   mimeType: "text/markdown",
   buffer: Buffer.from("あ".repeat(450) + "$x + y$" + "い".repeat(150)),
 });
-await sheet.getByText(/あああ/).first().waitFor();
+await sheet
+  .getByText(/あああ/)
+  .first()
+  .waitFor();
 assert.equal(await parts.locator(".mathInText .katex").count(), 1);
 assert.deepEqual(errors, []);
 await browser.close();

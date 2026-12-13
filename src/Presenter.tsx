@@ -142,7 +142,9 @@ export function Presenter({
   rehearse,
   practice,
   saveInk,
+  sourceSlides,
 }: {
+  sourceSlides: Slide[];
   saveInk: (lines: Record<string, Stroke[]>) => void;
   practice: boolean;
   rehearse?: (times: Map<string, number[]>) => void;
@@ -208,6 +210,16 @@ export function Presenter({
   const count = (i: number) => (slides[i] ? timing(slides[i]).steps : 0);
   const max = count(n);
   const lines = strokes[s.id] ?? [];
+  // Generated bibliography pages exist only for the duration of this talk.
+  const sourceIds = new Set(sourceSlides.map((page) => page.id));
+  const pendingInk = Object.entries(strokes).filter(
+    ([, paths]) => paths.length,
+  );
+  const canSave = pendingInk.some(([id]) => sourceIds.has(id));
+  function saveStrokes() {
+    saveInk(Object.fromEntries(pendingInk.filter(([id]) => sourceIds.has(id))));
+    draw(Object.fromEntries(pendingInk.filter(([id]) => !sourceIds.has(id))));
+  }
   function jump(i: number, last = false, savedStep?: number) {
     if (i < 0 || i >= slides.length) return;
     if (!s.appendix && slides[i].appendix) resume.current = { index: n, step };
@@ -563,14 +575,11 @@ export function Presenter({
           >
             <Eraser />
           </button>
-          {Object.values(strokes).some((v) => v.length > 0) && (
-            <button
-              title="書き込みをスライドに保存"
-              onClick={() => {
-                saveInk(strokes);
-                draw({});
-              }}
-            >
+          {lines.length > 0 && !sourceIds.has(s.id) && (
+            <small>参考文献の書き込みは発表中のみ表示</small>
+          )}
+          {canSave && (
+            <button title="書き込みをスライドに保存" onClick={saveStrokes}>
               <Save />
             </button>
           )}
