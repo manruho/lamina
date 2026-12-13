@@ -162,6 +162,13 @@ assert.equal(
     .evaluate((el) => getComputedStyle(el).overflow),
   "visible",
 );
+await node("top").dblclick();
+const labelEditor = sheet.locator(".nodeLabel textarea");
+await labelEditor.fill("試料\n前処理\n測定");
+assert.ok(
+  await labelEditor.evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
+  "Three lines should fit in the 150px-high shape while editing",
+);
 assert.deepEqual(errors, []);
 await b.close();
 console.log(

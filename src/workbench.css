@@ -743,6 +743,7 @@
 }
 .element .nodeLabel textarea {
   height: auto;
+  field-sizing: content;
   min-height: 1.4em;
   max-height: 100%;
   border: none;
