@@ -210,7 +210,6 @@ export function Presenter({
   const moreButton = useRef<HTMLButtonElement>(null);
   function toggleTool(mode: "pen" | "laser") {
     showMore(false);
-    blank(false);
     zoom(false);
     setTool(tool === mode ? "pointer" : mode);
   }
