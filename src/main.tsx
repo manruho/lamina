@@ -314,7 +314,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     [rail, film] = useState(true);
   const [baseText] = useState(() => item("text", 0, 0, 0, 0, "", 40));
   const [textStyle, defaults] = useState<Partial<Item>>({});
-  const defaultInk = contrastingText(s.bg, palettes[d.palette ?? 0][1]);
+  const defaultInk = contrastingText(page.bg, palettes[d.palette ?? 0][1]);
   const nextText = {
     ...baseText,
     ...textStyle,
@@ -880,7 +880,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     };
     const layers = master ? s.items : compose(d, n).items;
     const fills = layers.filter((t) => !t.noFill && hit(t, point));
-    const color = contrastingText(s.bg, palettes[d.palette ?? 0][1], fills);
+    const color = contrastingText(page.bg, palettes[d.palette ?? 0][1], fills);
     add({ ...obj, color: equation ? color : (textStyle.color ?? color) });
   }
   function insert(k: Kind, value = "", preset?: Preset) {

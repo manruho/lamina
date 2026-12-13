@@ -79,6 +79,16 @@ assert.equal(
   await el("暗い背景").evaluate((node) => node.style.color),
   "rgb(255, 255, 255)",
 );
+await click("ファイル");
+await click("スライドマスター");
+await click("作成して編集");
+await p.evaluate(() => navigator.clipboard.writeText("共通の注記"));
+await p.keyboard.press("Control+v");
+assert.equal(
+  await el("共通の注記").evaluate((node) => node.style.color),
+  "rgb(255, 255, 255)",
+);
+await click("完了");
 await p.locator(".thumb").nth(2).click();
 await p.evaluate(() => navigator.clipboard.writeText("グラフの注記"));
 await p.keyboard.press("Control+v");
