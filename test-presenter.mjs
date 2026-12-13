@@ -84,7 +84,10 @@ await p.mouse.move(x, y);
 await dot.waitFor();
 await p.screenshot({ path: "/tmp/lamina-laser.png", animations: "disabled" });
 const barOpacity = () =>
-  controls.evaluate((el) => Number(getComputedStyle(el).opacity));
+  controls.evaluate(async (el) => {
+    await Promise.all(el.getAnimations().map((animation) => animation.finished));
+    return Number(getComputedStyle(el).opacity);
+  });
 assert.ok((await barOpacity()) < 0.35);
 await laser.hover();
 await p.screenshot({ path: "/tmp/lamina-toolbar.png", animations: "disabled" });
@@ -109,6 +112,10 @@ await p.keyboard.press("e");
 assert.equal(await p.locator(".ink path").count(), 0);
 await consolePage.keyboard.press("b");
 await p.waitForSelector(".blackout");
+assert.ok(
+  (await barOpacity()) > 0,
+  "touch controls remain visible during blackout",
+);
 await consolePage.getByTitle("レーザーポインター (L)").click();
 assert.ok(await p.locator(".blackout").isVisible());
 await consolePage.keyboard.press("w");

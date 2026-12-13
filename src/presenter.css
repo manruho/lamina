@@ -152,8 +152,10 @@
   background: transparent;
   box-shadow: inset 0 -2px currentColor;
 }
-.blackout ~ .controls:not(:hover, :active, :has(:focus-visible, .showMenu)) {
-  opacity: 0;
+@media (hover: hover) and (pointer: fine) {
+  .blackout ~ .controls:not(:hover, :active, :has(:focus-visible, .showMenu)) {
+    opacity: 0;
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .controls {
