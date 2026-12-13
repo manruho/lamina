@@ -41,6 +41,18 @@ export function markedLines(spec: string | undefined, count: number) {
   return marks;
 }
 
+// Keep code following block comments, including comments with nested highlighting.
+function withoutComments(line: string, language?: string) {
+  if (!language || !Object.hasOwn(languages, language) || line.length >= 4000)
+    return line;
+  const tokens = document.createElement("template");
+  tokens.innerHTML = hljs.highlight(line, { language }).value;
+  tokens.content
+    .querySelectorAll(".hljs-comment")
+    .forEach((comment) => comment.remove());
+  return tokens.content.textContent ?? "";
+}
+
 // Use the browser's editing operation so indentation participates in native undo.
 export function codeKey(
   ev: KeyboardEvent<HTMLTextAreaElement>,
@@ -70,14 +82,7 @@ export function codeKey(
   if (ev.key === "Enter") {
     const before = value.slice(from, start);
     const padding = before.match(/^[ \t]*/)?.[0] ?? "";
-    // Ignore punctuation in a line comment, but keep comment markers inside strings.
-    const code =
-      language && Object.hasOwn(languages, language) && before.length < 4000
-        ? hljs
-            .highlight(before, { language })
-            .value.split('<span class="hljs-comment">', 1)[0]
-            .replace(/<[^>]+>/g, "")
-        : before;
+    const code = withoutComments(before, language);
     const extra =
       /[({\[]\s*$/.test(code) || (language === "python" && /:\s*$/.test(code))
         ? indent
