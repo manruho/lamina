@@ -582,7 +582,7 @@ export function Shows({
 
 export function TimingDialog({ deck, n, save, close }: DeckToolProps) {
   const page = deck.slides[n];
-  const [seconds, time] = useState(page.timings?.[0] ?? page.seconds ?? 5);
+  const [seconds, time] = useState<number | "">("");
   const [duration, transition] = useState(page.transitionDuration ?? 0.45);
   const [loop, repeat] = useState(!!deck.loop);
   function apply(all: boolean) {
@@ -591,7 +591,11 @@ export function TimingDialog({ deck, n, save, close }: DeckToolProps) {
       loop,
       slides: deck.slides.map((s, i) =>
         all || i === n
-          ? { ...s, seconds, timings: undefined, transitionDuration: duration }
+          ? {
+              ...s,
+              ...(seconds !== "" && { seconds, timings: undefined }),
+              transitionDuration: duration,
+            }
           : s,
       ),
     });
@@ -617,12 +621,17 @@ export function TimingDialog({ deck, n, save, close }: DeckToolProps) {
           max={3600}
           step={0.1}
           value={seconds}
-          onChange={(ev) => time(Number(ev.target.value))}
+          placeholder={
+            page.timings?.length ? "記録済み" : String(page.seconds ?? 0)
+          }
+          onChange={(ev) =>
+            time(ev.target.value === "" ? "" : Number(ev.target.value))
+          }
         />
       </label>
       <p>
-        0
-        秒で手動に戻ります。クリックごとに進むアニメーションにもこの間隔を使います。
+        空欄なら各ページの記録を保持します。数値を入力するとクリックごとの記録を一律の間隔に置き換えます。0
+        秒で手動に戻ります。
       </p>
       <label>
         <input type="checkbox" checked={loop} onChange={() => repeat(!loop)} />
@@ -634,7 +643,9 @@ export function TimingDialog({ deck, n, save, close }: DeckToolProps) {
             key={String(all)}
             className={all ? "" : "primary"}
             disabled={
-              seconds < 0 || seconds > 3600 || duration < 0.1 || duration > 10
+              (seconds !== "" && (seconds < 0 || seconds > 3600)) ||
+              duration < 0.1 ||
+              duration > 10
             }
             onClick={() => apply(all)}
           >

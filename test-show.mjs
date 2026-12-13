@@ -208,6 +208,12 @@ await p.locator(".present").waitFor({ state: "hidden" });
 const rehearsed = project(await exportFile("Lamina ファイル"));
 assert(rehearsed.slides[0].timings[0] >= 0.1);
 assert(rehearsed.slides[1].timings[0] >= 0.1);
+await click("自動送り");
+await dialog.getByLabel("切り替え効果の長さ（秒）").fill("1.1");
+await click("すべてに適用");
+const retimed = project(await exportFile("Lamina ファイル"));
+assert.deepEqual(retimed.slides[0].timings, rehearsed.slides[0].timings);
+assert.equal(retimed.slides[1].transitionDuration, 1.1);
 assert.deepEqual(errors, []);
 await browser.close();
 console.log(
