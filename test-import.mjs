@@ -41,6 +41,13 @@ const parts = unzipSync(
   new Uint8Array(await ppt.write({ outputType: "arraybuffer" })),
 );
 const xml = strFromU8(parts["ppt/presentation.xml"]);
+const firstPage = "ppt/slides/slide1.xml";
+parts[firstPage] = strToU8(
+  strFromU8(parts[firstPage]).replace(
+    "</p:clrMapOvr>",
+    '</p:clrMapOvr><p:transition><p:zoom dir="out"/></p:transition>',
+  ),
+);
 parts["ppt/presentation.xml"] = strToU8(
   xml.replace(/(<p:sldId [^>]*\/>)(\s*)(<p:sldId [^>]*\/>)/, "$3$2$1"),
 );
@@ -100,6 +107,7 @@ assert.equal(d.title, "研究資料");
 assert.equal(d.width, 960);
 assert.equal(d.slides[0].items[0].value, "結論");
 const data = d.slides[1];
+assert.equal(data.transition, "ズーム");
 assert.equal(data.notes, "非公開ノート");
 assert.equal(data.bg, "#f1f4f9");
 assert.equal(data.items.find((t) => t.kind === "text").runs[0].bold, true);

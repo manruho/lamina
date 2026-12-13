@@ -45,6 +45,8 @@ const pptTransitions: Record<
 };
 export function readTransition(node: Element | null) {
   if (!node) return "なし";
+  // Box uses Zoom Out as an export approximation only.
+  if (node.localName === "zoom") return transitions.zoom;
   const matches = (
     Object.keys(pptTransitions) as (keyof typeof transitions)[]
   ).filter((key) => {
