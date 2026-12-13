@@ -1,5 +1,5 @@
 import { AxisEditor } from "./AxisEditor";
-import { scale, linearFit, validAxis } from "./axes";
+import { scale, linearFit, validAxis, errorBarProblem } from "./axes";
 import { useRef, useState } from "react";
 import {
   ChartColumn,
@@ -51,6 +51,10 @@ export function Chart({ e }: { e: Item }) {
   const [header, ...source] = rowsOf(e.value),
     kind = mode(e),
     palette = seriesColors(e.color);
+  const paired = !!e.errorBars && kind !== "pie";
+  const columns = header
+    .map((_, i) => i)
+    .filter((i) => i > 0 && (!paired || i % 2 === 1));
   const rows =
     kind === "scatter"
       ? source.filter(
@@ -58,19 +62,17 @@ export function Chart({ e }: { e: Item }) {
             r[0]?.trim() &&
             Number.isFinite(+r[0]) &&
             (!e.xAxis?.log || +r[0] > 0) &&
-            r
-              .slice(1, header.length)
-              .some(
-                (v) =>
-                  v?.trim() && Number.isFinite(+v) && (!e.yAxis?.log || +v > 0),
-              ),
+            columns.some((col) => {
+              const v = r[col];
+              return (
+                v?.trim() && Number.isFinite(+v) && (!e.yAxis?.log || +v > 0)
+              );
+            }),
         )
       : source;
-  const values = header
-    .slice(1)
-    .map((_, i) =>
-      rows.map((row) => (row[i + 1]?.trim() ? Number(row[i + 1]) : NaN)),
-    );
+  const values = columns.map((col) =>
+    rows.map((row) => (row[col]?.trim() ? Number(row[col]) : NaN)),
+  );
   const points = values.flat().filter(Number.isFinite);
   if (!points.length || !rows.length) return <div>—</div>;
   const scatter = kind === "scatter",
@@ -78,6 +80,26 @@ export function Chart({ e }: { e: Item }) {
     logY = e.yAxis?.log;
   if (kind !== "pie" && (!validAxis(e.yAxis) || !validAxis(e.xAxis)))
     return <div>—</div>;
+  // Error columns affect the domain, never the fitted observations.
+  const intervals = paired
+    ? values.map((data, j) =>
+        data.map((v, i) => {
+          const delta = Number(rows[i][columns[j] + 1]);
+          if (
+            !(delta > 0) ||
+            !Number.isFinite(delta) ||
+            !Number.isFinite(v) ||
+            (logY && v <= 0)
+          )
+            return;
+          const low = v - delta,
+            high = v + delta;
+          if (!Number.isFinite(low) || !Number.isFinite(high)) return;
+          points.push(low, high);
+          return { low, high };
+        }),
+      )
+    : [];
   const ys = scale(points, e.yAxis, true, kind === "bar" || kind === "area");
   const y = (v: number) => 315 - ys.at(v) * 270;
   const base = logY ? 315 : Math.max(45, Math.min(315, y(0)));
@@ -214,6 +236,8 @@ export function Chart({ e }: { e: Item }) {
             const c = palette[j % palette.length],
               width = (step * 0.75) / values.length;
             const fit = fits[j];
+            const name = header[columns[j]];
+            const uncertainty = paired && header[columns[j] + 1]?.trim();
             const intercept = fit ? (offset ? fit.at(offset) : fit.b) : 0;
             const finite = (v: number, i: number) =>
               Number.isFinite(x(i)) && Number.isFinite(y(v));
@@ -252,16 +276,17 @@ export function Chart({ e }: { e: Item }) {
                   fill={c}
                 />
                 <text x={93 + j * 145} y="20">
-                  {header[j + 1]}
+                  {name}
+                  {uncertainty && " ± " + uncertainty}
                 </text>
                 {fits.length > 0 && !fit && (
                   <text fill={c} x="60" y={395 + j * 23}>
-                    {header[j + 1]}　近似不可
+                    {name}　近似不可
                   </text>
                 )}
                 {fit && (
                   <text fill={c} x="60" y={395 + j * 23}>
-                    {header[j + 1]}　y = {Number(fit.m.toPrecision(7))}
+                    {name}　y = {Number(fit.m.toPrecision(7))}
                     {shifted} {intercept < 0 ? "−" : "+"}{" "}
                     {Number(Math.abs(intercept).toPrecision(7))}　R² ={" "}
                     {fit.r2 === undefined ? "—" : fmt(fit.r2)}
@@ -335,6 +360,47 @@ export function Chart({ e }: { e: Item }) {
                       )
                     ),
                   )}
+                  {intervals[j]?.map((interval, i) => {
+                    if (
+                      !interval ||
+                      !finite(data[i], i) ||
+                      x(i) < 60 ||
+                      x(i) > 580
+                    )
+                      return null;
+                    const center =
+                      kind === "bar"
+                        ? x(i) - step * 0.375 + (j + 0.45) * width
+                        : x(i);
+                    const top = y(interval.high);
+                    const bottom =
+                      logY && interval.low <= 0 ? Infinity : y(interval.low);
+                    if (top > 315 || bottom < 45) return null;
+                    const half = kind === "bar" ? Math.min(5, width * 0.36) : 5;
+                    const cap = (height: number) =>
+                      " M" + (center - half) + " " + height + "h" + half * 2;
+                    const bar =
+                      "M" +
+                      center +
+                      " " +
+                      Math.max(45, top) +
+                      "V" +
+                      Math.min(315, bottom);
+                    return (
+                      <path
+                        key={i}
+                        className="errorBar"
+                        fill="none"
+                        stroke={kind === "bar" ? "#243653" : c}
+                        strokeWidth="1.8"
+                        d={
+                          bar +
+                          (top >= 45 ? cap(top) : "") +
+                          (bottom <= 315 ? cap(bottom) : "")
+                        }
+                      />
+                    );
+                  })}
                 </svg>
               </g>
             );
@@ -417,6 +483,10 @@ export function DataEditor({
   const input = useRef<HTMLInputElement>(null);
   const rows = rowsOf(e.value),
     w = rows.reduce((a, v) => Math.max(a, v.length), 1);
+  const barProblem =
+    e.kind === "chart" && mode(e) !== "pie" && e.errorBars
+      ? errorBarProblem(rows)
+      : "";
   const replace = (data: string[][]) => {
     if (data.length > 1000 || data.some((row) => row.length > 50)) {
       warn("上限は 1,000 行 × 50 列です");
@@ -531,6 +601,7 @@ export function DataEditor({
           <AxisEditor
             e={e}
             scatter={mode(e) === "scatter"}
+            barProblem={barProblem}
             set={(a) => set({ ...e, ...a })}
           />
         )}
@@ -568,7 +639,9 @@ export function DataEditor({
           {error}
           <button
             className="primary"
-            disabled={!validAxis(e.xAxis) || !validAxis(e.yAxis)}
+            disabled={
+              !validAxis(e.xAxis) || !validAxis(e.yAxis) || !!barProblem
+            }
             onClick={() => apply(e)}
           >
             <Check />

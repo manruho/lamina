@@ -136,9 +136,25 @@ assert.equal(
 await click("図形");
 await p.getByTitle("三角形", { exact: true }).click();
 await click("数式");
-await click("行列");
+// Start the next edit as soon as React commits the template, before the next frame.
+await p
+  .getByRole("button", { name: "行列", exact: true })
+  .first()
+  .evaluate(async (button) => {
+    button.click();
+    await Promise.resolve();
+    const input = document.querySelector(".props textarea");
+    if (
+      document.activeElement !== input ||
+      input.value.slice(input.selectionStart, input.selectionEnd) !== "a"
+    )
+      throw Error(
+        "Matrix placeholder was not selected after inserting the template",
+      );
+  });
 await p.locator(".stage .katex .mtable").waitFor();
 await p.locator(".props textarea").fill("a^2+b^2=c^2");
+assert.equal(await p.locator(".props textarea").inputValue(), "a^2+b^2=c^2");
 await click("テキスト");
 await p.locator(".stage textarea").fill("期待値 $E=mc^2$");
 await p.keyboard.press("Escape");

@@ -113,6 +113,7 @@ export function formulaSource(t: Item) {
               xAxis: t.xAxis,
               yAxis: t.yAxis,
               regression: t.regression,
+              errorBars: t.errorBars,
               chartType: t.chartType,
             }
           : {}),
@@ -172,6 +173,7 @@ export function restoreSource(el: Item, alt: string, scale: number) {
           xAxis: info.xAxis,
           yAxis: info.yAxis,
           regression: info.regression,
+          errorBars: info.errorBars,
           chartType: info.chartType,
         }
       : {}),

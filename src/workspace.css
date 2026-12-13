@@ -1,0 +1,274 @@
+.office {
+  --chrome: #fff;
+  --edge: #e1e6ee;
+  --primary: #2659dc;
+  grid-template-rows: 54px auto minmax(0, 1fr) 36px;
+}
+.office > header {
+  border-bottom: 1px solid var(--edge);
+  padding-top: 0;
+}
+.office .brand {
+  font-size: 20px;
+}
+.office .title {
+  font-size: 14px;
+  font-weight: 600;
+}
+.office .title:hover,
+.office .title:focus {
+  background: #f1f5fb;
+}
+.office .saved {
+  font-size: 12px;
+  color: #506579;
+}
+.office .primary {
+  padding-inline: 19px;
+  box-shadow: 0 2px 4px #1d4cd424;
+}
+.workbench {
+  padding: 0;
+  border-bottom: 1px solid var(--edge);
+}
+.rTop {
+  height: 39px;
+  padding: 0 14px;
+  background: #fff;
+  border-bottom: 1px solid var(--edge);
+}
+.rTabs button,
+.rTop > .dropdown > button {
+  height: 38px;
+  border-radius: 0;
+}
+.rTabs button[aria-selected="true"] {
+  color: var(--primary);
+}
+.rTop .rLine {
+  background: #f5f7fa;
+  border-color: transparent;
+  border-radius: 7px;
+  padding-block: 4px;
+}
+.rBand {
+  border: 0;
+  border-radius: 0;
+  background: #f8fafe;
+  box-shadow: none;
+  height: 78px;
+  padding: 7px 0;
+}
+.rGroup > small {
+  display: none;
+}
+.rGroup {
+  justify-content: center;
+}
+.shortcuts {
+  padding-inline: 8px;
+}
+.shortcuts .rGroup {
+  height: 44px;
+  padding-inline: clamp(6px, 1.15vw, 24px);
+  order: 0;
+}
+.shortcuts .quickInsert {
+  display: flex;
+  justify-content: start;
+  gap: clamp(0px, 0.4vw, 12px);
+  background: transparent;
+}
+.shortcuts .rBig,
+.shortcuts .quickInsert > button,
+.shortcuts .quickInsert > .dropdown > button {
+  font-size: 12px;
+  font-weight: 500;
+  height: 60px;
+  gap: 6px;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  min-width: clamp(55px, 4.7vw, 80px);
+  padding: 3px 8px;
+  border-radius: 8px;
+}
+.shortcuts .rBig svg,
+.shortcuts .quickInsert svg.lucide {
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.8;
+  color: #304b73;
+}
+.shortcuts .quickInsert .lucide-chevron-down {
+  display: none;
+}
+.shortcuts .rBig:first-child svg {
+  color: var(--primary);
+}
+.shortcuts .quickInsert .lucide-sigma {
+  color: #7140cc;
+}
+.shortcuts .quickInsert .lucide-chart-column {
+  color: #087c82;
+}
+.shortcuts .quickInsert .menu {
+  left: min(33vw, calc(100vw - 235px));
+  right: auto;
+  top: 151px;
+}
+.shortcutViews {
+  display: flex;
+  margin-left: auto;
+  padding-inline: 12px;
+  gap: 5px;
+}
+.shortcutViews button {
+  padding-inline: 9px;
+}
+.office .slides,
+.office .props {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+.office .slides {
+  border-right: 1px solid var(--edge);
+}
+.office .props {
+  border-left: 1px solid var(--edge);
+}
+.office .stage {
+  background: #edf0f6;
+}
+.office .sheet {
+  box-shadow:
+    0 0 0 1px #1e355612,
+    0 6px 22px #1e355615;
+}
+.office h3 {
+  min-height: 47px;
+  border-bottom: 1px solid var(--edge);
+  font-size: 13px;
+  padding: 0 12px 0 16px;
+  gap: 5px;
+}
+.office h3 svg.lucide {
+  width: 16px;
+  color: #52627b;
+}
+.office .slides h3 button:last-child {
+  background: #ebf0ff;
+}
+.office .props article {
+  padding: 15px 17px;
+  gap: 9px;
+}
+.office .props article > label:not(.color, .num) {
+  font-size: 12px;
+  font-weight: 600;
+  color: #455369;
+}
+.office .props .masterLink,
+.office .props .masterLink + button {
+  padding-inline: 9px;
+}
+.office .themes button {
+  border-radius: 6px;
+}
+.office .themes button.chosen {
+  outline-color: var(--primary);
+}
+@media (min-width: 621px) {
+  .office .thumbs {
+    padding: 8px 0;
+  }
+  .office .thumb {
+    padding-block: 10px;
+  }
+  .office .thumb.current {
+    background: #eef3ff;
+  }
+}
+.outlineView .thumb {
+  align-items: baseline;
+  justify-content: flex-start;
+}
+.outlineText {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+.current .outlineText {
+  color: var(--primary);
+  font-weight: 600;
+}
+.skipped .outlineText {
+  text-decoration: line-through;
+}
+@media (max-width: 1230px) {
+  .shortcutViews {
+    flex-direction: column;
+    padding-inline: 4px;
+  }
+}
+@media (max-width: 1050px) {
+  .shortcuts .rBig,
+  .shortcuts .quickInsert > button,
+  .shortcuts .quickInsert > .dropdown > button {
+    min-width: 0;
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 760px) {
+  .office .primary {
+    padding-inline: 8px;
+  }
+  .office h3 {
+    padding: 0 4px;
+    gap: 1px;
+    font-size: 12px;
+  }
+  .office .slides h3 {
+    font-size: 0;
+    justify-content: center;
+  }
+  .office .slides h3 b {
+    display: none;
+  }
+  .focusSwitch {
+    display: none;
+  }
+  .rTop {
+    gap: 0;
+  }
+}
+@media (max-width: 620px) {
+  .office .slides h3 {
+    flex-direction: column;
+    gap: 6px;
+  }
+  .office .shortcuts .rGroup:has(.quickInsert) {
+    order: -2;
+  }
+  .shortcuts .quickInsert .menu {
+    left: 8px;
+  }
+  .office .shortcuts .quickInsert > button,
+  .office .shortcuts .quickInsert > .dropdown > button {
+    min-width: 47px;
+    font-size: 11px;
+    padding-inline: 4px;
+  }
+  .office .shortcuts .quickInsert > button:first-child {
+    order: 1;
+  }
+  .outlineView .thumb {
+    align-items: center;
+  }
+  .outlineText {
+    max-height: 54px;
+    overflow: hidden;
+  }
+}

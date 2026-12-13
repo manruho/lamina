@@ -1,4 +1,23 @@
 import type { Axis } from "./model";
+export function errorBarProblem(rows: string[][]) {
+  const width = rows[0].length;
+  if (width < 3 || width % 2 === 0 || rows.some((row) => row.length > width))
+    return "先頭列の後に、測定値と誤差の列をペアで入力してください。";
+  for (let i = 1; i < rows.length; i++) {
+    for (let col = 2; col < width; col += 2) {
+      const v = rows[i][col]?.trim();
+      if (v && (!Number.isFinite(+v) || +v < 0))
+        return (
+          i +
+          1 +
+          "行 " +
+          (col + 1) +
+          "列の誤差は 0 以上の数値か空欄にしてください。"
+        );
+    }
+  }
+  return "";
+}
 export function validAxis(a?: Axis) {
   return (
     a === undefined ||

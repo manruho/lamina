@@ -30,6 +30,8 @@ import {
 } from "./masters";
 import { PanelsLeftBottom, Hash, LetterText, Check, Eye } from "lucide-react";
 import { SearchDialog } from "./Search";
+import { References } from "./References";
+import { Preflight } from "./Preflight";
 import { Sorter } from "./Sorter";
 import { Search, LayoutGrid } from "lucide-react";
 import Papa from "papaparse";
@@ -108,6 +110,7 @@ import {
   layout,
   item,
   slide,
+  slideHeading,
   blue,
   ink,
 } from "./model";
@@ -140,6 +143,7 @@ import {
 import "./style.css";
 import "./studio.css";
 import "./workbench.css";
+import "./workspace.css";
 
 type Snap = { d: Deck; n: number };
 type Link = { handle: FileSystemFileHandle; stamp: number };
@@ -188,6 +192,13 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
   const [present, play] = useState(false),
     [busy, wait] = useState(false);
   const [tab, setTab] = useState("ホーム");
+  const [outline, setOutline] = useState(false);
+  const [panes, setPanes] = useState<{ side: boolean; rail: boolean }>();
+  function toggleFocus() {
+    panel(panes?.side ?? false);
+    film(panes?.rail ?? false);
+    setPanes(panes ? undefined : { side, rail });
+  }
   const [ruler, rulers] = useState(false),
     [centers, center] = useState(false),
     [rail, film] = useState(true);
@@ -1195,6 +1206,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         return;
       }
       if (k === "escape") {
+        if (panes && !ids.length && !editing && !menu) toggleFocus();
         paint(undefined);
         if (master && !ids.length && !editing) setMaster("");
         clear();
@@ -1632,6 +1644,9 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
   const grouped =
     chosen.length > 1 && chosen.every((v) => v.group && v.group === e?.group);
   const commands: Record<string, Command> = {
+    references: cmd("文献・引用", I.BookOpen, () => show("references")),
+    check: cmd("発表前チェック", I.ListChecks, () => show("check")),
+    focus: cmd("集中モード", I.Scan, toggleFocus, "", false, !!panes),
     process: cmd("工程図", I.Workflow, () =>
       add(...diagram("process", W, palettes[d.palette ?? 0][0])),
     ),
@@ -2240,6 +2255,8 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                 {action("スライドマスター", <PanelsLeftBottom />, () =>
                   show("masters"),
                 )}
+                {action("文献・引用", <I.BookOpen />, commands.references.run)}
+                {action("発表前チェック", <I.ListChecks />, commands.check.run)}
                 {action(
                   "検索と置換",
                   <Search />,
@@ -2300,13 +2317,22 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
           {rail && (
             <aside className="slides">
               <h3>
-                スライド <small>{d.slides.length}</small>
+                {outline ? "アウトライン" : "スライド"}{" "}
+                <small>{d.slides.length}</small>
                 <b />
+                <button
+                  className="outlineSwitch"
+                  title={outline ? "サムネイルを表示" : "アウトラインを表示"}
+                  aria-pressed={outline}
+                  onClick={() => setOutline(!outline)}
+                >
+                  {outline ? <I.GalleryVerticalEnd /> : <I.ListTree />}
+                </button>
                 <button title="スライドを追加" onClick={() => addSlide()}>
                   <Plus />
                 </button>
               </h3>
-              <div className="thumbs">
+              <div className={"thumbs" + (outline ? " outlineView" : "")}>
                 {d.slides.map((v, j) => (
                   <button
                     key={v.id}
@@ -2315,6 +2341,8 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                         el.scrollIntoView({ block: "nearest" });
                     }}
                     draggable
+                    aria-current={j === n ? "page" : undefined}
+                    title={slideHeading(v)}
                     onDragStart={() => (dragIndex.current = j)}
                     onDragOver={(a) => a.preventDefault()}
                     onDrop={() => {
@@ -2347,20 +2375,24 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                       {j + 1}
                       {v.skip && <I.EyeOff size={13} />}
                     </span>
-                    <div
-                      className="mini"
-                      style={{ aspectRatio: W + "/720", background: v.bg }}
-                    >
+                    {outline ? (
+                      <span className="outlineText">{slideHeading(v)}</span>
+                    ) : (
                       <div
-                        className="paper"
-                        style={{
-                          width: W,
-                          transform: "scale(calc(100cqw / " + W + "px))",
-                        }}
+                        className="mini"
+                        style={{ aspectRatio: W + "/720", background: v.bg }}
                       >
-                        <Render s={compose(d, j)} />
+                        <div
+                          className="paper"
+                          style={{
+                            width: W,
+                            transform: "scale(calc(100cqw / " + W + "px))",
+                          }}
+                        >
+                          <Render s={compose(d, j)} />
+                        </div>
                       </div>
-                    </div>
+                    )}
                   </button>
                 ))}
               </div>
@@ -2649,6 +2681,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
           {side && (
             <aside className="props">
               <h3>
+                <SlidersHorizontal size={16} />
                 {e ? "オブジェクト" : master ? "マスター" : "スライド設定"}
                 <b />
                 <button title="閉じる" onClick={() => panel(false)}>
@@ -3237,6 +3270,17 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
             <StickyNote size={16} />
             ノート
           </button>
+          {!master && (
+            <button
+              title={panes ? "集中モードを終了" : "集中モード"}
+              aria-pressed={!!panes}
+              className={"focusSwitch" + (panes ? " active" : "")}
+              onClick={toggleFocus}
+            >
+              <I.Scan size={16} />
+              {panes ? "集中モードを終了" : "集中モード"}
+            </button>
+          )}
           <b />
           <button
             title="縮小"
@@ -3287,6 +3331,41 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
           </div>
         ))}
       </div>
+      {modal === "check" && (
+        <Preflight
+          deck={d}
+          close={() => show("")}
+          go={({ page, target, masterId, notes }) => {
+            show("");
+            move(page);
+            setMaster(masterId ?? "");
+            magnify(1);
+            if (notes) note(true);
+            if (target) {
+              const source = masterId
+                ? d.masters!.find((v) => v.id === masterId)!
+                : d.slides[page];
+              select(expand(source.items, [target.id]));
+              panel(true);
+              setLayers(locked(target));
+              setTab("ホーム");
+            }
+          }}
+        />
+      )}
+      {modal === "references" && (
+        <References
+          deck={d}
+          index={n}
+          colors={palettes[d.palette ?? 0]}
+          close={() => show("")}
+          insert={(t) => add(t)}
+          save={(next, index) => {
+            commit(next, index);
+            if (index !== undefined) clear();
+          }}
+        />
+      )}
       {modal === "data" && e && (
         <DataEditor
           initial={e}
@@ -3433,77 +3512,64 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
           close={() => show("")}
         />
       )}
-      {modal !== "search" &&
-        modal !== "library" &&
-        modal !== "versions" &&
-        modal !== "import" &&
-        !["link", "objectMenu", "slideMenu", "canvasMenu", "commands"].includes(
-          modal,
-        ) &&
-        modal !== "crop" &&
-        modal !== "timeline" &&
-        modal !== "masters" &&
-        modal !== "sorter" &&
-        modal !== "gallery" &&
-        modal !== "data" &&
-        (modal || busy) && (
-          <div className="overlay" onClick={() => show("")}>
-            <section onClick={(a) => a.stopPropagation()}>
-              {!busy && (
-                <button style={{ float: "right" }} onClick={() => show("")}>
-                  <X />
-                </button>
-              )}
-              {busy ? (
-                reading ? (
-                  "PowerPoint を読み込み中…"
-                ) : (
-                  "PowerPoint を作成中…"
-                )
+      {(modal === "sync" || modal === "conflict" || (busy && !modal)) && (
+        <div className="overlay" onClick={() => show("")}>
+          <section onClick={(a) => a.stopPropagation()}>
+            {!busy && (
+              <button style={{ float: "right" }} onClick={() => show("")}>
+                <X />
+              </button>
+            )}
+            {busy ? (
+              reading ? (
+                "PowerPoint を読み込み中…"
               ) : (
-                <>
-                  <h3>
-                    {modal === "sync"
-                      ? "同期フォルダを使う"
-                      : "ファイルが更新されています"}
-                  </h3>
-                  <p>
-                    {modal === "sync"
-                      ? "Google Drive や OneDrive のデスクトップアプリで同期しているフォルダに保存してください。別の端末からは同期後に「開く」で読み込めます。編集内容を反映するには毎回ファイルに保存してください。"
-                      : "変更が競合しています。別名で保存し、両方の内容を確認してください。"}
-                  </p>
-                  {modal === "sync" && "showDirectoryPicker" in window && (
-                    <>
-                      <p>
-                        自動バックアップを有効にすると、この資料を開いている間、編集が10秒止まるたびに選んだフォルダに新しいファイルを作ります。古いファイルは残ります。
-                      </p>
-                      {backup ? (
-                        <button onClick={() => folder(null)}>
-                          {backup.name} への保存を停止
-                        </button>
-                      ) : (
-                        <button onClick={enableBackup}>
-                          <FolderSync />
-                          自動バックアップを有効化
-                        </button>
-                      )}
-                      <hr />
-                    </>
-                  )}
-                  <button
-                    className="primary"
-                    onClick={() => {
-                      show("");
-                      save(true);
-                    }}
-                  >
-                    名前を付けて保存
-                  </button>
-                </>
-              )}
-            </section>
-          </div>
-        )}
+                "PowerPoint を作成中…"
+              )
+            ) : (
+              <>
+                <h3>
+                  {modal === "sync"
+                    ? "同期フォルダを使う"
+                    : "ファイルが更新されています"}
+                </h3>
+                <p>
+                  {modal === "sync"
+                    ? "Google Drive や OneDrive のデスクトップアプリで同期しているフォルダに保存してください。別の端末からは同期後に「開く」で読み込めます。編集内容を反映するには毎回ファイルに保存してください。"
+                    : "変更が競合しています。別名で保存し、両方の内容を確認してください。"}
+                </p>
+                {modal === "sync" && "showDirectoryPicker" in window && (
+                  <>
+                    <p>
+                      自動バックアップを有効にすると、この資料を開いている間、編集が10秒止まるたびに選んだフォルダに新しいファイルを作ります。古いファイルは残ります。
+                    </p>
+                    {backup ? (
+                      <button onClick={() => folder(null)}>
+                        {backup.name} への保存を停止
+                      </button>
+                    ) : (
+                      <button onClick={enableBackup}>
+                        <FolderSync />
+                        自動バックアップを有効化
+                      </button>
+                    )}
+                    <hr />
+                  </>
+                )}
+                <button
+                  className="primary"
+                  onClick={() => {
+                    show("");
+                    save(true);
+                  }}
+                >
+                  名前を付けて保存
+                </button>
+              </>
+            )}
+          </section>
+        </div>
+      )}
       {toast && <div className="toast">{toast}</div>}
     </>
   );
