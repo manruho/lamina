@@ -63,6 +63,7 @@ assert.ok(!raw.includes("/Subtype /Image"));
 assert.equal((raw.match(/\/Type \/Page\b/g) || []).length, 1);
 assert.match(raw, /\/MediaBox \[0 0 337\d[^ ]* 238\d/);
 const pptx = await exportAs("PowerPoint（編集可能）");
+await p.locator("main:not([inert])").waitFor();
 await p.keyboard.press("F5");
 const marked = p.locator('.present .katex [style*="royalblue"]');
 await p.locator(".present .katex").waitFor();
@@ -155,6 +156,37 @@ await upload.setInputFiles({
   buffer: Buffer.from(JSON.stringify(data)),
 });
 await sheet.locator(".equation .katex").waitFor();
+const staged = structuredClone(data);
+const [intro, body] = staged.slides;
+intro.exclude = [];
+intro.items.find((t) => t.kind === "math").animation = "fade";
+body.exclude = [5];
+intro.masterId = "master";
+staged.masters = [
+  {
+    ...body,
+    id: "master",
+    items: [
+      { ...body.items[0], id: "counter", value: "{{page}} of {{pages}}" },
+    ],
+  },
+];
+await upload.setInputFiles({
+  name: "staged.json",
+  mimeType: "application/json",
+  buffer: Buffer.from(JSON.stringify(staged)),
+});
+await sheet.getByText("1 of 3").waitFor();
+await p.keyboard.press("F5");
+await p.locator(".present").getByText("1 of 3").waitFor();
+await p.keyboard.press("q");
+await p.locator(".overview button").filter({ hasText: "Backup" }).click();
+await p.keyboard.press("q");
+await p.locator(".present").getByText("1 of 3").waitFor();
+assert.equal(await p.locator(".present .equation").count(), 0);
+await p.keyboard.press("ArrowRight");
+await marked.first().waitFor();
+await escape();
 await tab("研究");
 await click("コード");
 await sheet.locator(".highlightLine .hljs-keyword").waitFor();
