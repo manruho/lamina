@@ -65,11 +65,12 @@ export function updateReference(
   before: Reference,
   next: Reference,
 ) {
-  const revise = (page: Slide) => ({
-    ...page,
-    items: page.items.map((t) => {
+  const revise = (page: Slide) => {
+    const items = page.items.slice();
+    const master = deck.masters?.find((m) => m.id === page.masterId);
+    items.forEach((t, index) => {
       if (!t.citation || referenceKey(t.citation) !== referenceKey(before))
-        return t;
+        return;
       const revised = patchItem(t, {
         citation: next,
         value:
@@ -78,13 +79,20 @@ export function updateReference(
       });
       if (t.value !== revised.value) {
         fitText(revised, Math.max(160, t.h));
-        // Keep a footer's bottom edge in place when the citation wraps.
         revised.h = Math.max(t.h, revised.h);
-        revised.y = Math.max(0, t.y + t.h - revised.h);
+        if (revised.h > t.h && !t.hidden) {
+          revised.y = citationPosition(
+            revised,
+            [...(master?.items ?? []), ...items.filter((v) => v !== t)],
+            deck.width,
+            t.y + t.h,
+          );
+        }
       }
-      return revised;
-    }),
-  });
+      items[index] = revised;
+    });
+    return { ...page, items };
+  };
   return {
     ...deck,
     slides: deck.slides.map(revise),
@@ -131,21 +139,44 @@ export function footnote(ref: Reference, page: Slide, width: number) {
     dark ? "#ffffff" : "#455877",
   );
   fitText(t, 160);
-  const obstacles = page.items
-    .filter((o) => !o.hidden && o.w * o.h < width * 720 * 0.85)
-    .map(rotated);
-  t.y = 696 - t.h;
-  for (const o of obstacles.sort((a, b) => b.y - a.y)) {
-    if (
-      o.y < t.y + t.h + 6 &&
-      o.y + o.h > t.y - 6 &&
-      o.x < width - 64 &&
-      o.x + o.w > 64
-    )
-      t.y = o.y - t.h - 8;
-  }
-  if (t.y < 16) t.y = 696 - t.h;
+  t.y = citationPosition(t, page.items, width, 696);
   return { ...t, inlineTex: false, link: link(ref), citation: ref };
+}
+
+// Choose the free vertical gap nearest to the citation's previous bottom edge.
+function citationPosition(
+  t: Item,
+  items: Item[],
+  width: number,
+  bottom: number,
+) {
+  const obstacles = items
+    .filter((o) => !o.hidden && o.w * o.h < width * 720 * 0.85)
+    .map(rotated)
+    .filter((o) => o.x < t.x + t.w && o.x + o.w > t.x)
+    .sort((a, b) => a.y - b.y);
+  const preferred = bottom - t.h;
+  let start = 16;
+  let best: number | undefined;
+  function consider(end: number) {
+    if (end - start < t.h) return;
+    const y = Math.max(start, Math.min(preferred, end - t.h));
+    if (
+      best === undefined ||
+      Math.abs(y - preferred) < Math.abs(best - preferred)
+    )
+      best = y;
+  }
+  for (const o of obstacles) {
+    consider(Math.min(696, o.y - 8));
+    start = Math.max(start, o.y + o.h + 8);
+  }
+  consider(696);
+  if (best === undefined)
+    throw Error(
+      "引用が収まる余白がありません。スライド内に余白を作ってください。",
+    );
+  return best;
 }
 export function bibliography(
   refs: Reference[],

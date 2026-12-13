@@ -47,6 +47,9 @@ await click("引用");
 assert.match(await sheet.textContent(), /Doe.*2024.*10.1234/);
 await page.keyboard.press("Escape");
 await click("文献・引用");
+await click("引用");
+await page.keyboard.press("Escape");
+await click("文献・引用");
 await click("文献を編集");
 await dialog.getByLabel("出版年").fill("2025");
 await dialog
@@ -68,6 +71,10 @@ const data = JSON.parse(
 assert.equal(data.slides[0].items[0].link, "https://doi.org/10.1234/ab");
 const citation = data.slides[0].items[0];
 assert.ok(citation.h > 40 && citation.y + citation.h <= 696);
+const other = data.slides[0].items[1];
+assert.ok(
+  citation.y + citation.h <= other.y || other.y + other.h <= citation.y,
+);
 await page.locator('input[accept*=".lamina"]').setInputFiles(file);
 await page.getByText("保存済み", { exact: true }).waitFor();
 await page.reload();
@@ -84,7 +91,7 @@ await page.keyboard.press("Escape");
 await click("発表前チェック");
 await dialog.getByText("グラフの軸タイトルが未入力です").waitFor();
 await dialog.getByLabel("文字サイズ").selectOption("24");
-await dialog.getByText("文字サイズが 20 px です").waitFor();
+assert.equal(await dialog.getByText("文字サイズが 20 px です").count(), 2);
 await dialog.getByLabel("ノートの未入力").check();
 assert.equal(await dialog.getByText("発表者ノートが空です").count(), 2);
 await page.screenshot({ path: "/tmp/preflight.png" });
