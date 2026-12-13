@@ -10,7 +10,7 @@ import {
 } from "react";
 import { AlertTriangle, Check } from "lucide-react";
 import { segments } from "./runs";
-import type { Item } from "./model";
+import { item, type Item } from "./model";
 import "katex/dist/katex.min.css";
 import "./formula.css";
 
@@ -62,19 +62,104 @@ export function typeset(
     return { __html: '<span style="color:#be2441">⚠</span>' };
   }
 }
+const displayPattern = /\$\$([^$]+?)\$\$|\\\[([\s\S]+?)\\\]/;
+const inline = /(?<!\\)\$(?!\s)([^$\n]+?)(?<![\\\s])\$(?!\d)|\\\((.+?)\\\)/;
+const environment =
+  /\\begin\{((?:align|equation|gather)\*?|aligned|gathered|split|cases|[pbBvV]?matrix)\}[\s\S]*?\\end\{\1\}/;
 export const inlinePattern = () =>
-  /(?<!\\)\$(?!\s)([^$\n]+?)(?<![\\\s])\$(?!\d)|\\\((.+?)\\\)/g;
+  new RegExp(
+    "(?<!\\\\)(?:" + displayPattern.source + ")|" + inline.source,
+    "g",
+  );
+
+export function* displayBlocks(section: string) {
+  // Match the closing delimiter first, then check line boundaries. A trailing
+  // sentence after the delimiter must not swallow the next display equation.
+  const atLineStart = (pattern: RegExp) =>
+    new RegExp("^[ \\t]*(?:" + pattern.source + ")", "gm");
+  const matches = [
+    ...section.matchAll(atLineStart(displayPattern)),
+    ...section.matchAll(atLineStart(environment)),
+  ];
+  let start = 0;
+  for (const match of matches.sort((a, b) => a.index - b.index)) {
+    if (match.index < start) continue;
+    const end = match.index + match[0].length;
+    const newline = section.indexOf("\n", end);
+    if (section.slice(end, newline < 0 ? undefined : newline).trim()) continue;
+    if (start < match.index)
+      yield* section.slice(start, match.index - 1).split("\n");
+    yield match[0];
+    start = newline < 0 ? section.length : newline + 1;
+  }
+  if (start < section.length) yield* section.slice(start).split("\n");
+}
+
+function delimited(match: RegExpMatchArray) {
+  return {
+    body: match[1] ?? match[2] ?? match[3] ?? match[4],
+    display: !!(match[1] || match[2]),
+  };
+}
+
+// A full match is required so pasting prose with one or more formulas stays text.
+export function standaloneTex(source: string) {
+  const value = source.trim();
+  const match = inlinePattern().exec(value);
+  if (match?.[0] === value) return delimited(match).body.trim();
+  if (environment.exec(value)?.[0] === value) return value;
+}
+
 export const containsMath = (s: string) => inlinePattern().test(s);
 export function formulaError(t: Item, preamble = "") {
   try {
     if (t.kind === "math") typeset(t.value, true, true, preamble);
     else if (t.inlineTex !== false)
-      for (const match of t.value.matchAll(inlinePattern()))
-        typeset(match[1] ?? match[2], false, true, preamble);
+      for (const match of t.value.matchAll(inlinePattern())) {
+        const { body, display } = delimited(match);
+        typeset(body, display, true, preamble);
+      }
     return false;
   } catch {
     return true;
   }
+}
+// Use the same KaTeX layout as the canvas for tall matrices and long derivations.
+export function equationItem(
+  value: string,
+  width: number,
+  macros = "",
+  color?: string,
+  size = 40,
+) {
+  const probe = document.createElement("div");
+  probe.className = "equation";
+  probe.style.cssText =
+    "position:fixed;visibility:hidden;width:max-content;height:auto";
+  probe.style.fontSize = size + "px";
+  probe.innerHTML = typeset(value, true, false, macros).__html;
+  document.body.append(probe);
+  const scale = Math.min(
+    1,
+    (width - 184) / probe.offsetWidth,
+    560 / probe.offsetHeight,
+  );
+  const w = Math.min(
+    width - 152,
+    Math.max(180, Math.ceil(probe.offsetWidth * scale) + 32),
+  );
+  const h = Math.max(80, Math.ceil(probe.offsetHeight * scale) + 26);
+  probe.remove();
+  return item(
+    "math",
+    (width - w) / 2,
+    (720 - h) / 2,
+    w,
+    h,
+    value,
+    Math.max(1, Math.floor(size * scale)),
+    color,
+  );
 }
 export function TextLayer({ t }: { t: Item }) {
   const chunks = segments(t);
@@ -113,12 +198,13 @@ export function TextLayer({ t }: { t: Item }) {
     ? []
     : t.value.matchAll(inlinePattern())) {
     const i = m.index;
+    const { body, display } = delimited(m);
     pieces.push(render(start, i));
     pieces.push(
       <span
         key={"eq" + i}
-        className="mathInText"
-        dangerouslySetInnerHTML={typeset(m[1] ?? m[2], false, false, preamble)}
+        className={display ? "mathInText mathBlock" : "mathInText"}
+        dangerouslySetInnerHTML={typeset(body, display, false, preamble)}
       />,
     );
     start = i + m[0].length;
@@ -138,12 +224,24 @@ export function TextLayer({ t }: { t: Item }) {
     </>
   );
 }
+export const snippets = [
+  ["分数", "\\frac{§a§}{b}"],
+  ["平方根", "\\sqrt{§x§}"],
+  ["行列", "\\begin{pmatrix}§a§ & b \\\\ c & d\\end{pmatrix}"],
+  [
+    "式変形",
+    "\\begin{aligned}\n§f(x)§ &= x^2+2x+1 \\\\\n&= (x+1)^2\n\\end{aligned}",
+  ],
+  ["場合分け", "\\begin{cases}§x§ & x\\ge 0 \\\\ -x & x<0\\end{cases}"],
+  ["化学式", "\\ce{§H2O§}"],
+];
+const [fraction, root, matrix] = snippets;
 const groups = [
   {
     label: "基本",
     cells: [
-      ["分数", "\\frac{§a§}{b}"],
-      ["平方根", "\\sqrt{§x§}"],
+      fraction,
+      root,
       ["べき乗", "{§x§}^{n}"],
       ["添字", "{§x§}_{i}"],
       ["総和", "\\sum_{i=1}^{n} §x_i§"],
@@ -153,7 +251,7 @@ const groups = [
       ["ベクトル", "\\vec{§v§}"],
       ["絶対値", "\\abs{§x§}"],
       ["ノルム", "\\norm{§v§}"],
-      ["行列", "\\begin{pmatrix}§a§ & b \\\\ c & d\\end{pmatrix}"],
+      matrix,
     ],
   },
   {

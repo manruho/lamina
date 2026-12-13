@@ -73,7 +73,13 @@ import {
 } from "./publish";
 import { Figure } from "./Figure";
 import { MacroEditor } from "./MacroEditor";
-import { MacroContext, FormulaEditor } from "./Formula";
+import { TexEntry } from "./TexEntry";
+import {
+  MacroContext,
+  FormulaEditor,
+  standaloneTex,
+  equationItem,
+} from "./Formula";
 import { ImportDialog } from "./ImportDialog";
 import { type ImportResult } from "./pptx";
 import { shapes, type Preset } from "./shapes";
@@ -492,6 +498,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
           const value = await (await entry.getType("text/plain")).text();
           if (token === session.current && latest.current.snap === snap) {
             if (value === data.text) return local();
+            if (pasteEquation(value)) return;
             const tabular = value.includes("\t");
             insert(
               tabular ? "table" : "text",
@@ -678,7 +685,25 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     const { selectionStart: start, selectionEnd: end } = el;
     highlight(start !== end ? { id, start, end } : undefined);
   }
-  function listEnter(ev: React.KeyboardEvent<HTMLTextAreaElement>) {
+  function textKeyDown(ev: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (
+      e &&
+      !ev.nativeEvent.isComposing &&
+      ev.altKey &&
+      (ev.code === "Equal" || ev.key === "=") &&
+      !ev.ctrlKey &&
+      !ev.metaKey &&
+      !e.language &&
+      e.inlineTex !== false
+    ) {
+      ev.preventDefault();
+      const field = ev.currentTarget;
+      const { selectionStart: start, selectionEnd: end, value } = field;
+      const inline = "\\(" + value.slice(start, end) + "\\)";
+      modify({ value: value.slice(0, start) + inline + value.slice(end) });
+      requestAnimationFrame(() => field.setSelectionRange(start + 2, end + 2));
+      return;
+    }
     if (ev.key !== "Enter" || ev.shiftKey || ev.nativeEvent.isComposing) return;
     const el = ev.currentTarget;
     const { value, selectionStart: pos, selectionEnd: end } = el;
@@ -862,6 +887,12 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
   }
   function placeObjects(...items: Item[]) {
     add(...placeInSpace(items, s.items, W));
+  }
+  function pasteEquation(text: string) {
+    const value = standaloneTex(text);
+    if (!value) return false;
+    placeObjects(equationItem(value, W, d.macros, palettes[d.palette ?? 0][1]));
+    return true;
   }
   function insert(k: Kind, value = "", preset?: Preset) {
     const [w, h] =
@@ -1329,6 +1360,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         );
         const text = data.getData("text/plain");
         if (f) picture(f);
+        else if (pasteEquation(text)) return ev.preventDefault();
         else if (text.includes("\t")) {
           const rows = Papa.parse<string[]>(text.replace(/\r?\n$/, ""), {
             delimiter: "\t",
@@ -1344,7 +1376,9 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
               (text.split("\n").length + Math.floor(text.length / 37)) * 46,
             ),
           );
-          add(item("text", W * 0.1, 360 - h / 2, W * 0.8, h, text, 30));
+          placeObjects(
+            item("text", W * 0.1, 360 - h / 2, W * 0.8, h, text, 30),
+          );
         } else return;
       }
       ev.preventDefault();
@@ -1412,6 +1446,22 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         return;
       }
       if ((ev.target as Element).closest("input,textarea,select")) return;
+      if (
+        !cmd &&
+        !ev.repeat &&
+        (ev.altKey ? ev.code === "Equal" || ev.key === "=" : k === "\\")
+      ) {
+        ev.preventDefault();
+        toggle("");
+        show(ev.altKey ? "tex" : "texCommand");
+        return;
+      }
+      if (k === "f2" && e?.kind === "math" && !locked(e)) {
+        ev.preventDefault();
+        select([e.id]);
+        show("editTex");
+        return;
+      }
       if (k === "f2" && e && !e.xref && !e.numbered && hasText(e)) {
         ev.preventDefault();
         select([e.id]);
@@ -2191,6 +2241,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     chart: cmd("グラフ", ChartColumn, () => insert("chart", sample)),
     image: cmd("画像", Picture, () => pic.current?.click()),
     text: cmd("テキスト", Type, () => insert("text", "テキスト")),
+    tex: cmd("TeX 入力", I.SquareFunction, () => show("tex"), "Alt+="),
     math: cmd("数式", Sigma, () => insert("math", "E = mc^2")),
     matrix: cmd("行列", Grid2X2, () =>
       insert("math", String.raw`\begin{pmatrix}a&b\\c&d\end{pmatrix}`),
@@ -2878,6 +2929,10 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                         style={
                           {
                             ...style(t),
+                            visibility:
+                              modal === "editTex" && e === t
+                                ? "hidden"
+                                : undefined,
                             pointerEvents: locked(t) ? "none" : undefined,
                             "--unit": 1 / Z,
                           } as React.CSSProperties
@@ -2888,6 +2943,9 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                             if (isNode(t)) setTab("ホーム");
                             select([t.id]);
                             edit(t.id);
+                          } else if (t.kind === "math") {
+                            select([t.id]);
+                            show("editTex");
                           } else if (t.kind === "simulation") {
                             select([t.id]);
                             show("editSimulation");
@@ -2904,7 +2962,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                           (() => {
                             const editor = (
                               <textarea
-                                onKeyDown={listEnter}
+                                onKeyDown={textKeyDown}
                                 onSelect={(a) =>
                                   selectedText(t.id, a.currentTarget)
                                 }
@@ -3058,7 +3116,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                     }}
                   />
                 )}
-                {box && !editing && !marquee && (
+                {box && !editing && !marquee && modal !== "editTex" && (
                   <div
                     className="floater"
                     style={{
@@ -3347,7 +3405,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                               <label>テキスト</label>
                             )}
                             <textarea
-                              onKeyDown={listEnter}
+                              onKeyDown={textKeyDown}
                               key={e.id}
                               onSelect={(a) =>
                                 selectedText(e.id, a.currentTarget)
@@ -3959,6 +4017,24 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
               n + 1,
             );
             clear();
+            show("");
+          }}
+        />
+      )}
+      {["tex", "texCommand", "editTex"].includes(modal) && paper.current && (
+        <TexEntry
+          paper={paper.current}
+          target={modal === "editTex" ? e : undefined}
+          initial={
+            modal === "editTex" ? e!.value : modal === "texCommand" ? "\\" : ""
+          }
+          items={s.items}
+          width={W}
+          color={palettes[d.palette ?? 0][1]}
+          close={() => show("")}
+          save={(draft) => {
+            if (modal === "editTex") modify(draft);
+            else add(draft);
             show("");
           }}
         />

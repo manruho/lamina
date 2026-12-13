@@ -1,0 +1,125 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const browser = await chromium.launch();
+const p = await browser.newPage({
+  viewport: { width: 1366, height: 820 },
+  serviceWorkers: "block",
+});
+p.setDefaultTimeout(7000);
+const errors = [];
+p.on("pageerror", (err) => {
+  console.error(err);
+  errors.push(err);
+});
+const click = (name) =>
+  p.getByRole("button", { name, exact: true }).first().click();
+const tab = (name) => p.getByRole("tab", { name, exact: true }).click();
+const key = (name) => p.keyboard.press(name);
+const sheet = p.locator(".sheet");
+const formula = sheet.locator(".equation");
+const field = p.getByLabel("TeX ソース");
+const paste = (text) =>
+  p.evaluate((value) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", value);
+    document.body.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData, bubbles: true }),
+    );
+  }, text);
+
+await p.goto(process.argv[2] || "http://localhost:4173/");
+await click("ファイル");
+await click("新規作成");
+await tab("研究");
+await click("共有マクロ");
+await p.getByLabel("マクロ定義").fill("\\newcommand{\\field}[1]{\\mathbb{#1}}");
+await click("全スライドに適用");
+await key("Backslash");
+await field.pressSequentially("fie");
+await key("Tab");
+assert.equal(await field.inputValue(), "\\field ");
+await field.pressSequentially("{R}");
+await sheet.locator(".texDraft .mathbb").waitFor();
+await key("Control+Enter");
+await formula.locator(".mathbb").waitFor();
+await key("F2");
+await field.fill("\\frac{");
+await p.getByRole("alert").waitFor();
+await key("Control+Enter");
+assert.ok(await field.isVisible());
+await key("Escape");
+await formula.locator(".mathbb").waitFor();
+await formula.dblclick();
+assert.equal(await field.inputValue(), "\\field {R}");
+await field.fill("$$\\frac{1}{n} \\sum_{i=1}^n x_i$$");
+await click("更新");
+await formula.locator(".mfrac").first().waitFor();
+await key("Control+z");
+await formula.locator(".mathbb").waitFor();
+await key("Control+y");
+await formula.locator(".mfrac").first().waitFor();
+
+await key("Alt+Equal");
+await click("式変形");
+await sheet.locator(".texDraft .mtable").waitFor();
+await p.screenshot({ path: "/tmp/lamina-tex.png" });
+await key("Control+Enter");
+assert.equal(await formula.count(), 2);
+
+await paste("\\[\n\\sqrt{x^2+y^2}\n\\]");
+await formula.locator(".sqrt").first().waitFor();
+await paste("本文 $x$ と \\(y\\) と $$z$$");
+assert.equal(await sheet.locator(".mathInText").count(), 3);
+assert.equal(await formula.count(), 3);
+await sheet.getByText(/本文/).first().dblclick();
+const text = sheet.locator("textarea");
+await text.fill("集合 x^2");
+await text.evaluate((el) => el.setSelectionRange(3, 6));
+await key("Alt+Equal");
+assert.equal(await text.inputValue(), "集合 \\(x^2\\)");
+await key("Escape");
+await sheet.locator(".mathInText .katex").waitFor();
+await click("書き出し");
+const file = p.waitForEvent("download");
+await click("Lamina ファイル");
+const bytes = await readFile(await (await file).path());
+await click("ファイル");
+await click("新規作成");
+await p
+  .locator('input[accept*=".lamina"]')
+  .setInputFiles({
+    name: "math.lamina",
+    mimeType: "application/zip",
+    buffer: bytes,
+  });
+await formula.locator(".mtable").first().waitFor();
+assert.equal(await formula.count(), 3);
+await formula.first().dblclick();
+assert.equal(await field.inputValue(), "\\frac{1}{n} \\sum_{i=1}^n x_i");
+await key("Escape");
+await tab("研究");
+await click("TeX 入力");
+await field.fill("x");
+await key("Control+a");
+await p.locator(".texDock").getByText("分数").click();
+assert.equal(await field.inputValue(), "\\frac{x}{b}");
+await key("Escape");
+await click("Markdown");
+await p
+  .locator(".researchDialog textarea")
+  .fill(
+    "# 結果\r\n$$\r\n\\begin{aligned}\na&=b\\\\\n&=c\n\\end{aligned}\n$$\n本文 $x$$y$\n\\[\\field{R}\\]\n---\n\\begin{align*}\nx &= 1\n\\end{align*}",
+  );
+await click("現在のページの後に追加");
+await sheet.locator(".equation .mathbb").waitFor();
+assert.equal(await formula.count(), 2);
+assert.equal(await sheet.locator(".mathInText").count(), 2);
+await key("PageDown");
+await formula.locator(".mtable").waitFor();
+assert.deepEqual(errors, []);
+await browser.close();
+console.log(
+  "TeX keyboard entry, macros, templates, undo, paste, reload and Markdown passed",
+);

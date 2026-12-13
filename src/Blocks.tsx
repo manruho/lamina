@@ -16,7 +16,13 @@ import {
   type Item,
 } from "./model";
 import { numberedTargets } from "./numbering";
-import { inlinePattern, TextLayer } from "./Formula";
+import {
+  displayBlocks,
+  equationItem,
+  inlinePattern,
+  standaloneTex,
+  TextLayer,
+} from "./Formula";
 import { format } from "./runs";
 
 const languages = { python, cpp, javascript, rust, julia };
@@ -191,7 +197,7 @@ export function Blocks({
             />
             {markdown ? (
               <small>
-                # 見出し・箇条書き・**太字**・インライン数式に対応。---
+                # 見出し・箇条書き・**太字**・$行内式$・$$独立数式$$ に対応。---
                 の行でページを分けます。
               </small>
             ) : (
@@ -203,7 +209,8 @@ export function Blocks({
               className="primary"
               disabled={!value.trim()}
               onClick={() => {
-                if (markdown) pages(markdownSlides(value, deck.width));
+                if (markdown)
+                  pages(markdownSlides(value, deck.width, deck.macros));
                 else {
                   const group = theorem.id;
                   add(
@@ -221,11 +228,23 @@ export function Blocks({
     </div>
   );
 }
-export function markdownSlides(source: string, width: number) {
+export function markdownSlides(source: string, width: number, macros = "") {
   const pages: Slide[] = [];
   for (const section of source.split(/^---[ \t]*\r?$/m)) {
     let y = 720;
-    for (const line of section.trim().split("\n")) {
+    for (const line of displayBlocks(section.trim())) {
+      const formula =
+        /^\s*(\$\$|\\\[|\\begin\{)/.test(line) && standaloneTex(line);
+      if (formula) {
+        const equation = equationItem(formula, width, macros, undefined, 32);
+        if (y + equation.h > 674) {
+          pages.push(slide());
+          y = 62;
+        }
+        pages.at(-1)!.items.push({ ...equation, y });
+        y += equation.h + 12;
+        continue;
+      }
       if (!line.trim()) {
         y += 12;
         continue;
