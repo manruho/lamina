@@ -83,7 +83,15 @@ export function Notebook({
         target ?? item("image", (width - w) / 2, (720 - h) / 2, w, h);
       const value = canvas.toDataURL();
       if (!value.startsWith("data:image/png;")) throw Error();
-      save({ ...base, value, alt: name + " · " + choice.title });
+      save({
+        ...base,
+        value,
+        crop: "contain",
+        imageZoom: 1,
+        panX: 50,
+        panY: 50,
+        alt: name + " · " + choice.title,
+      });
     } catch {
       warn("この画像は読み込めません。");
     } finally {

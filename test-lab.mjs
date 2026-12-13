@@ -164,7 +164,12 @@ await research("Jupyter");
 await loadNotebook();
 await dialog.getByLabel("出力セル").selectOption("1");
 await click("選択した図を差し替え");
-await sheet.locator('img[alt*="出力 2"]').waitFor();
+const replaced = sheet.locator('img[alt*="出力 2"]');
+await replaced.waitFor();
+assert.equal(
+  await replaced.evaluate((img) => getComputedStyle(img).objectFit),
+  "contain",
+);
 await empty();
 await research("画像比較");
 await dialog.locator('input[type="file"]').setInputFiles(
