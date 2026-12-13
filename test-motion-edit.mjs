@@ -13,6 +13,7 @@ const title = "波の干渉と",
   second = "重ね合わせの原理",
   third = "物理学研究室";
 const layer = (text) => p.locator(".layers .row").filter({ hasText: text });
+await p.getByRole("button", { name: "プロパティ", exact: true }).click();
 for (const text of [title, second, third]) {
   await el(text).click();
   await p.getByLabel("アニメーション").selectOption("fade");

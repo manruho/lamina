@@ -28,6 +28,7 @@ async function exportAs(name) {
 await p.goto(process.argv[2] || "http://localhost:4173/");
 await click("ファイル");
 await click("新規作成");
+await p.getByRole("button", { name: "プロパティ", exact: true }).click();
 await p.getByLabel("用紙サイズ").selectOption("A0");
 await tab("研究");
 await click("共有マクロ");

@@ -4,6 +4,7 @@
 }
 .shortcuts .rGroup {
   height: 35px;
+  justify-content: center;
   padding-inline: clamp(6px, 1.15vw, 24px);
   order: 0;
 }
@@ -38,15 +39,6 @@
   left: min(33vw, calc(100vw - 235px));
   right: auto;
   top: 139px;
-}
-.shortcutViews {
-  display: flex;
-  margin-left: auto;
-  padding-inline: 12px;
-  gap: 5px;
-}
-.shortcutViews button {
-  padding-inline: 9px;
 }
 .office h3 {
   min-height: 44px;
@@ -87,13 +79,21 @@
 }
 @media (min-width: 621px) {
   .office .thumbs {
-    padding: 8px 0;
+    padding: 3px 0 8px;
   }
   .office .thumb {
-    padding-block: 10px;
+    padding-block: 12px;
   }
   .office .thumb.current {
-    background: var(--selected);
+    background: transparent;
+  }
+  .office .thumb:hover {
+    background: #e8e8e9;
+  }
+  .office .slides h3 {
+    border: 0;
+    min-height: 38px;
+    padding-top: 5px;
   }
 }
 .outlineView .thumb {
@@ -112,12 +112,6 @@
 }
 .skipped .outlineText {
   text-decoration: line-through;
-}
-@media (max-width: 1230px) {
-  .shortcutViews {
-    flex-direction: column;
-    padding-inline: 4px;
-  }
 }
 @media (max-width: 1050px) {
   .shortcuts .rBig,
@@ -174,7 +168,7 @@
   }
   .office .shortcuts .quickInsert > button,
   .office .shortcuts .quickInsert > .dropdown > button {
-    min-width: max(44px, calc((100vw - 12px) / 7));
+    min-width: max(42px, calc((100vw - 23px) / 7));
     font-size: 11px;
     padding-inline: 0;
   }

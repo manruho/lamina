@@ -25,6 +25,7 @@ async function save(name) {
   return readFile(await (await wait).path());
 }
 const master = () => p.locator(".masterLink").click();
+await p.getByRole("button", { name: "プロパティ", exact: true }).click();
 await p.getByLabel("資料名").fill("波動解析");
 await master();
 await p.locator(".masterTile").first().waitFor();
@@ -74,6 +75,7 @@ await click("完了");
 await p.getByText("保存済み", { exact: true }).waitFor({ state: "attached" });
 await p.reload();
 await thumb(7).waitFor();
+await click("プロパティ");
 await thumb(1).click();
 await click("発表");
 await p.locator(".present .element").filter({ hasText: "2 / 8" }).waitFor();
