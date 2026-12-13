@@ -154,7 +154,14 @@ export function SimulationPlayer({
     <div
       className={"simulation" + (poster ? " simLive" : "")}
       data-paused={!playing || undefined}
-      onClick={(ev) => ev.stopPropagation()}
+      onClick={(ev) => {
+        // Only a linked canvas should invoke the presenter's click handler.
+        if (
+          ev.target !== canvas.current ||
+          !ev.currentTarget.closest("[data-link]")
+        )
+          ev.stopPropagation();
+      }}
     >
       {poster && !ready && (
         <img src={poster} alt="" width="100%" height="100%" />
