@@ -1,3 +1,4 @@
+import { jumpAction } from "./navigation";
 import { strFromU8, strToU8, type Unzipped } from "fflate";
 import type { Deck, Slide, Item } from "./model";
 const pres = "http://schemas.openxmlformats.org/presentationml/2006/main";
@@ -84,6 +85,13 @@ export function writeLinks(
       return;
     }
     if (!t.link || t.kind === "video") return;
+    const click = node.ownerDocument.createElementNS(draw, "a:hlinkClick");
+    if (jumpAction(t.link)) {
+      click.setAttributeNS(rel, "r:id", "");
+      click.setAttribute("action", t.link);
+      node.prepend(click);
+      return;
+    }
     const internal = t.link.startsWith("#");
     const dest = deck.slides.findIndex((s) => "#" + s.id === t.link);
     if (internal ? dest < 0 : !/^https?:\/\//i.test(t.link)) return;
@@ -94,7 +102,6 @@ export function writeLinks(
     r.setAttribute("Target", internal ? "slide" + (dest + 1) + ".xml" : t.link);
     if (!internal) r.setAttribute("TargetMode", "External");
     rels.documentElement.append(r);
-    const click = node.ownerDocument.createElementNS(draw, "a:hlinkClick");
     click.setAttributeNS(rel, "r:id", id);
     if (internal) click.setAttribute("action", "ppaction://hlinksldjump");
     node.prepend(click);

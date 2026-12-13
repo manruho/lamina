@@ -21,7 +21,14 @@ for (const width of [320, 390, 640, 768, 1024, 1366]) {
     width,
     metrics.filter(([, s, c]) => s > c + 2),
   );
-  if (width === 390) await p.screenshot({ path: "/tmp/mobile-lamina.png" });
+  if (width === 390) {
+    await p.screenshot({ path: "/tmp/mobile-lamina.png" });
+    await p.getByTitle("リボンを右にスクロール").click();
+    await p.getByTitle("リボンを左にスクロール").waitFor();
+    await p.getByRole("tab", { name: "挿入" }).click();
+    await p.getByRole("tab", { name: "ホーム" }).click();
+    assert.equal(await p.locator(".rBand").evaluate((el) => el.scrollLeft), 0);
+  }
   await p.getByTitle("アウトラインを表示").click();
   await p.locator(".outlineText").nth(2).click();
   assert.match(await p.locator(".sheet").textContent(), /研究背景/);

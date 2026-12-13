@@ -1,3 +1,4 @@
+import { actions, jumpAction } from "./navigation";
 import { type Item, type Slide } from "./model";
 import { Visual, style } from "./Visual";
 import { StageContext, lastMark } from "./Formula";
@@ -66,6 +67,7 @@ export function Motion({
     .filter((t) => !t.hidden)
     .map((t) => {
       const c = byId.get(t.id);
+      const action = jumpAction(t.link);
       const future = c && step !== undefined && c.click > step;
       const past =
         c && step !== undefined && (c.click < step || (still && !future));
@@ -79,7 +81,13 @@ export function Motion({
               ev.currentTarget.style.pointerEvents = "none";
           }}
           data-link={t.link}
-          title={t.link?.startsWith("#") ? "スライドへ移動" : t.link}
+          title={
+            action
+              ? actions[action]
+              : t.link?.startsWith("#")
+                ? "スライドへ移動"
+                : t.link
+          }
           className={
             "element " + (play ? t.animation + (t.exit ? " leaving" : "") : "")
           }

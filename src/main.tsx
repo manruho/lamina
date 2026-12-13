@@ -21,7 +21,11 @@ import {
   Shows,
   TimingDialog,
 } from "./DeckTools";
+import { ShareCopy } from "./ShareCopy";
+import { PhotoLab } from "./PhotoLab";
 import { PictureEditor } from "./PictureEditor";
+import { IconLibrary } from "./IconLibrary";
+import { ActionButton, ThumbnailIndex } from "./NavigationTools";
 import { LinkBox } from "./LinkBox";
 import * as I from "lucide-react";
 import { Ribbon } from "./Ribbon";
@@ -155,6 +159,7 @@ import {
   arrange,
   bounds,
   cloneSet,
+  placeInSpace,
   expand,
   frame,
   locked,
@@ -291,19 +296,24 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     [zoom, magnify] = useState(1),
     [fit, scale] = useState(0.6),
     [grid, showGrid] = useState(false),
-    [notes, note] = useState(false),
-    [side, panel] = useState(innerWidth > 760);
+    [notes, note] = useState(innerWidth > 1000 && innerHeight >= 720),
+    [side, panel] = useState(false);
   const [backup, folder] = useState<FileSystemDirectoryHandle | null>(null);
   const [backupStatus, report] = useState("");
   const [present, play] = useState(false),
     [busy, wait] = useState(false);
   const [tab, setTab] = useState("ホーム");
   const [outline, setOutline] = useState(false);
-  const [panes, setPanes] = useState<{ side: boolean; rail: boolean }>();
+  const [panes, setPanes] = useState<{
+    side: boolean;
+    rail: boolean;
+    notes: boolean;
+  }>();
   function toggleFocus() {
     panel(panes?.side ?? false);
     film(panes?.rail ?? false);
-    setPanes(panes ? undefined : { side, rail });
+    note(panes?.notes ?? false);
+    setPanes(panes ? undefined : { side, rail, notes });
   }
   const [ruler, rulers] = useState(false),
     [centers, center] = useState(false),
@@ -851,39 +861,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     say("周囲に図形を追加できる余白がありません");
   }
   function placeObjects(...items: Item[]) {
-    const obj = bounds(items);
-    const { x, y, w, h } = obj;
-    const obstacles = s.items.filter(
-      (t) => !t.hidden && t.w * t.h < W * 720 * 0.85,
-    );
-    const cost = (x: number, y: number) =>
-      obstacles.reduce((total, t) => {
-        const overlapX = Math.max(
-          0,
-          Math.min(x + w + 10, t.x + t.w) - Math.max(x - 10, t.x),
-        );
-        const overlapY = Math.max(
-          0,
-          Math.min(y + h + 10, t.y + t.h) - Math.max(y - 10, t.y),
-        );
-        return total + overlapX * overlapY;
-      }, 0);
-    let score = cost(obj.x, obj.y);
-    if (score > 0) {
-      search: for (let y = 60; y < 720 - h - 20; y += 20)
-        for (let x = 70; x < W - w - 20; x += 20) {
-          const next = cost(x, y);
-          if (next < score) {
-            obj.x = x;
-            obj.y = y;
-            score = next;
-          }
-          if (score === 0) break search;
-        }
-    }
-    add(
-      ...items.map((t) => ({ ...t, x: t.x + obj.x - x, y: t.y + obj.y - y })),
-    );
+    add(...placeInSpace(items, s.items, W));
   }
   function insert(k: Kind, value = "", preset?: Preset) {
     const [w, h] =
@@ -1718,12 +1696,12 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
             マスター
           </button>
         ) : (
-          <button onClick={() => show("gallery")}>
+          <button title="テンプレート" onClick={() => show("gallery")}>
             <PanelsTopLeft />
             テンプレート
           </button>
         )}
-        <button onClick={() => insert("text", "テキスト")}>
+        <button title="テキスト" onClick={() => insert("text", "テキスト")}>
           <Type />
           テキスト
         </button>
@@ -1754,32 +1732,64 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
             </div>
           </>,
         )}
-        <button onClick={() => pic.current?.click()}>
+        <button title="画像" onClick={() => pic.current?.click()}>
           <Picture />
           画像
         </button>
-        <button onClick={() => insert("math", "E = mc^2")}>
+        <button title="数式" onClick={() => insert("math", "E = mc^2")}>
           <Sigma />
           数式
         </button>
         <button
+          title="表"
           onClick={() =>
             insert("table", "項目,測定値,理論値\nA,1.02,1.00\nB,2.01,2.00")
           }
         >
           <Table2 />表
         </button>
-        <button onClick={() => insert("chart", sample)}>
+        <button title="グラフ" onClick={() => insert("chart", sample)}>
           <ChartColumn />
           グラフ
         </button>
       </>
     );
   }
+  function layoutChoices(showNames: boolean) {
+    return (
+      <div className="layouts">
+        {[
+          "白紙",
+          "表紙",
+          "タイトルと本文",
+          "2列",
+          "タイトルのみ",
+          "セクション",
+        ].map((name, j) => (
+          <button
+            title={name + " を新規追加"}
+            key={j}
+            onClick={() =>
+              addSlide(themed(slide(layout(j, W)), palettes[d.palette ?? 0]))
+            }
+          >
+            <div className={"layout l" + j}>
+              <div />
+              <span />
+              <span />
+            </div>
+            {showNames && <span>{name}</span>}
+          </button>
+        ))}
+      </div>
+    );
+  }
   function drop(id: string, button: ReactNode, children: ReactNode, cls = "") {
     return (
       <div className={"dropdown " + cls}>
         <button
+          aria-expanded={menu === id}
+          title={id === "shape" ? "図形" : undefined}
           className={menu === id ? "active" : ""}
           onClick={() => toggle(menu === id ? "" : id)}
         >
@@ -1872,6 +1882,17 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
   const grouped =
     chosen.length > 1 && chosen.every((v) => v.group && v.group === e?.group);
   const commands: Record<string, Command> = {
+    icons: cmd("アイコン", I.LibraryBig, () => show("icons")),
+    actionButton: cmd("操作ボタン", I.MousePointerClick, () =>
+      show("actionButton"),
+    ),
+    thumbnailIndex: cmd(
+      "サムネイル目次",
+      I.GalleryHorizontalEnd,
+      () => show("thumbnailIndex"),
+      "",
+      !!master,
+    ),
     bulk: cmd("まとめて作成", I.Images, () => show("bulk")),
     fontReplace: cmd("フォントの置換", I.Replace, () => show("fontReplace")),
     ink: cmd("手描き", I.PenLine, () => show("ink")),
@@ -2035,12 +2056,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       !e,
       !!painter,
     ),
-    newSlide: cmd(
-      "新しいスライド",
-      I.GalleryVerticalEnd,
-      () => addSlide(),
-      "Ctrl M",
-    ),
+    newSlide: cmd("新しいスライド", I.PanelTop, () => addSlide(), "Ctrl M"),
     duplicateSlide: cmd("スライドの複製", I.CopyPlus, duplicate),
     deleteSlide: cmd(
       "スライドの削除",
@@ -2062,7 +2078,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       Layers,
       () => {
         panel(true);
-        setLayers(!layers);
+        setLayers(!side || !layers);
       },
       "",
       false,
@@ -2071,10 +2087,13 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     props: cmd(
       "プロパティ",
       SlidersHorizontal,
-      () => panel(!side),
+      () => {
+        if (side && !layers) panel(false);
+        else props();
+      },
       "",
       false,
-      side,
+      side && !layers,
     ),
     grid: cmd(
       "グリッドと吸着",
@@ -2270,6 +2289,13 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         ),
       "Ctrl A",
     ),
+    photoLab: cmd(
+      "透明色と色調",
+      I.Pipette,
+      () => show("photoLab"),
+      "",
+      e?.kind !== "image" || ids.length !== 1 || locked(e) || !!e.diagramSource,
+    ),
     crop: cmd(
       "画像を編集",
       I.Crop,
@@ -2294,6 +2320,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     format: cmd("書式設定", SlidersHorizontal, props),
     save: cmd("保存", Save, () => save(), "Ctrl S"),
     open: cmd("開く", FolderOpen, open, "Ctrl O"),
+    shareCopy: cmd("配布用コピー", I.FileCheck2, () => show("shareCopy")),
     handouts: cmd("配布資料と一括出力", I.Printer, () => show("handouts")),
     pdf: cmd("PDF / 印刷", FileDown, () => publish("pdf")),
     ppt: cmd("PowerPoint に書き出し", Download, () => ppt(true)),
@@ -2434,32 +2461,12 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         ) : (
           <header>
             <button className="brand" title="ライブラリ" onClick={recent}>
-              <img width={26} src="./logo.svg" alt="" />
+              <span className="appMark" aria-hidden="true">
+                L
+              </span>
               Lamina
             </button>
             <i />
-            <input
-              aria-label="資料名"
-              className="title"
-              style={{
-                width: Math.min(380, Math.max(110, d.title.length * 14 + 20)),
-              }}
-              value={d.title}
-              onChange={(a) =>
-                commit({ ...d, title: a.target.value }, n, "title")
-              }
-            />
-            <button
-              title="ブラウザ内の資料"
-              className={"saved " + (saved.includes("失敗") ? "error" : "")}
-              onClick={recent}
-            >
-              {saved === "保存中" && <I.Clock3 />}
-              {saved === "保存済み" && <Check />}
-              {saved.includes("失敗") && <I.AlertCircle />}
-              {saved}
-            </button>
-            <b />
             <div className="quickAccess">
               <button title="保存 (Ctrl S)" onClick={() => save()}>
                 <Save />
@@ -2479,6 +2486,40 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                 <Redo2 />
               </button>
             </div>
+            <i />
+            <input
+              aria-label="資料名"
+              className="title"
+              style={{
+                width: Math.min(380, Math.max(110, d.title.length * 14 + 20)),
+              }}
+              value={d.title}
+              onChange={(a) =>
+                commit({ ...d, title: a.target.value }, n, "title")
+              }
+            />
+            <button
+              title="ブラウザ内の資料"
+              className={"saved " + (saved.includes("失敗") ? "error" : "")}
+              onClick={recent}
+            >
+              {saved === "保存中" && <I.Clock3 />}
+              {saved === "保存済み" && <I.CheckCheck />}
+              {saved.includes("失敗") && <I.AlertCircle />}
+              <span>{saved}</span>
+            </button>
+            <b />
+            <button
+              className="commandSearch"
+              aria-label={commands.commands.label}
+              title="操作を検索 (Ctrl /)"
+              onClick={commands.commands.run}
+            >
+              <Search size={16} />
+              <span>操作を検索</span>
+              <kbd>Ctrl /</kbd>
+            </button>
+            <b />
             {backup && (
               <button
                 className="backupStatus"
@@ -2501,6 +2542,13 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
             >
               <History />
             </button>
+            <button
+              className="commentButton"
+              title="コメントを開く"
+              onClick={commands.comments.run}
+            >
+              <I.MessageSquare />
+            </button>
             <button title="発表者ツール" onClick={() => start(true)}>
               <MonitorPlay />
             </button>
@@ -2514,6 +2562,9 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
               <>
                 {action("Lamina ファイル", <Save />, () =>
                   download(pack(d), d.title + ".lamina"),
+                )}
+                {action("配布用コピー", <I.FileCheck2 />, () =>
+                  show("shareCopy"),
                 )}
                 {action("配布資料と一括出力", <I.Printer />, () =>
                   show("handouts"),
@@ -2534,7 +2585,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
               onClick={() => start()}
               title={d.minutes ? d.minutes + "分版" : "発表"}
             >
-              <Play size={16} fill="currentColor" />
+              <I.Presentation size={16} />
               発表
             </button>
           </header>
@@ -2564,11 +2615,8 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
             <b />
             <button
               title="レイヤー"
-              className={layers ? "active" : ""}
-              onClick={() => {
-                panel(true);
-                setLayers(!layers);
-              }}
+              className={commands.layers.active ? "active" : ""}
+              onClick={commands.layers.run}
             >
               <Layers />
             </button>
@@ -2581,14 +2629,26 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
             </button>
             <button
               title="プロパティ"
-              className={side ? "active" : ""}
-              onClick={() => panel(!side)}
+              className={commands.props.active ? "active" : ""}
+              onClick={commands.props.run}
             >
               <SlidersHorizontal />
             </button>
           </nav>
         ) : (
           <Ribbon
+            layoutMenu={drop(
+              "layout",
+              <>
+                <I.PanelsTopLeft />
+                レイアウト
+              </>,
+              <>
+                <strong>レイアウトから追加</strong>
+                {layoutChoices(true)}
+              </>,
+              "layoutMenu",
+            )}
             file={drop(
               "files",
               "ファイル",
@@ -3030,6 +3090,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
             </div>
             {notes && !master && (
               <textarea
+                aria-label="発表者ノート"
                 className="notes"
                 placeholder="発表者ノートを入力…"
                 value={s.notes}
@@ -3156,35 +3217,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                   </article>
                   <article>
                     <strong>レイアウトから追加</strong>
-                    <div className="layouts">
-                      {[
-                        "白紙",
-                        "表紙",
-                        "タイトルと本文",
-                        "2列",
-                        "タイトルのみ",
-                        "セクション",
-                      ].map((name, j) => (
-                        <button
-                          title={name + " を新規追加"}
-                          key={j}
-                          onClick={() =>
-                            addSlide(
-                              themed(
-                                slide(layout(j, W)),
-                                palettes[d.palette ?? 0],
-                              ),
-                            )
-                          }
-                        >
-                          <div className={"layout l" + j}>
-                            <div />
-                            <span />
-                            <span />
-                          </div>
-                        </button>
-                      ))}
-                    </div>
+                    {layoutChoices(false)}
                   </article>
                   <article>
                     <label htmlFor="slideTransition">画面切り替え</label>
@@ -3815,6 +3848,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       <div className="print" data-deck={d.id} data-error={output.error}>
         <Papers deck={output.deck} />
       </div>
+      {modal === "shareCopy" && <ShareCopy deck={d} close={() => show("")} />}
       {modal === "handouts" && (
         <Handouts
           deck={d}
@@ -3862,6 +3896,25 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         />
       )}
       {modal === "footer" && <FooterDialog {...deckTools} />}
+      {modal === "icons" && (
+        <IconLibrary
+          insert={(t) => {
+            placeObjects(t);
+            show("");
+          }}
+          close={() => show("")}
+        />
+      )}
+      {modal === "actionButton" && (
+        <ActionButton
+          insert={(t) => {
+            placeObjects(t);
+            show("");
+          }}
+          close={() => show("")}
+        />
+      )}
+      {modal === "thumbnailIndex" && <ThumbnailIndex {...deckTools} />}
       {modal === "bulk" && <BulkSlides {...deckTools} />}
       {modal === "fontReplace" && <ReplaceFonts {...deckTools} />}
       {modal === "sections" && <Sections {...deckTools} />}
@@ -3988,6 +4041,24 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                   .split(" ")
                   .map((key) => commands[key])
           }
+        />
+      )}
+      {modal === "photoLab" && e?.kind === "image" && (
+        <PhotoLab
+          key={e.id}
+          source={e}
+          close={() => show("")}
+          save={(value) => {
+            if (
+              new Blob([JSON.stringify(d)]).size -
+                e.value.length +
+                value.length >
+              265000000
+            )
+              return say("資料が保存できる容量を超えます");
+            modify({ value });
+            show("");
+          }}
         />
       )}
       {modal === "crop" && e && (

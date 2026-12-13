@@ -8,7 +8,7 @@ import {
   PanelTopOpen,
 } from "lucide-react";
 import { SwitchType } from "./Data";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useState, useLayoutEffect, useRef } from "react";
 import { type Command } from "./Commands";
 import {
   type Deck,
@@ -43,6 +43,8 @@ import {
   PaintBucket,
   Baseline,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   MoveRight,
   ArrowUpFromLine,
@@ -81,12 +83,13 @@ type Props = {
   insert: (k: Kind, v?: string, preset?: Preset) => void;
   list: (k: string) => void;
   file: ReactNode;
+  layoutMenu: ReactNode;
   tab: string;
   setTab: (name: string) => void;
 };
 function Group({ name, children }: { name: string; children: ReactNode }) {
   return (
-    <div className="rGroup">
+    <div className="rGroup" role="group" aria-label={name + " グループ"}>
       <div className="rContent">{children}</div>
       <small>{name}</small>
     </div>
@@ -104,7 +107,6 @@ function Tool({ c, mode = "" }: { c: Command; mode?: string }) {
     >
       <c.icon />
       {mode && <span>{c.label}</span>}
-      {mode === "commandSearch" && <kbd>{c.key}</kbd>}
     </button>
   );
 }
@@ -176,11 +178,19 @@ export function Ribbon({
   insert,
   list,
   file,
+  layoutMenu,
   tab,
   setTab,
 }: Props) {
   const [compact, collapse] = useState(false);
-  const [full, setFull] = useState(false);
+  const [full, setFull] = useState<boolean>();
+  const [wide, setWide] = useState(() => window.innerWidth > 1000);
+  useLayoutEffect(() => {
+    const query = matchMedia("(min-width: 1001px)");
+    const update = () => setWide(query.matches);
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
   const tabs = [
     "ホーム",
     "挿入",
@@ -201,7 +211,38 @@ export function Ribbon({
           : "書式",
     );
   const active = tabs.includes(tab) ? tab : tabs[0];
-  const shortcuts = active === "ホーム" && !t && !full;
+  const expanded = full ?? wide;
+  const shortcuts = active === "ホーム" && !t && !expanded;
+  const band = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ left: false, right: false });
+  useLayoutEffect(() => {
+    const el = band.current!;
+    el.scrollLeft = 0;
+    function measure() {
+      const left = el.scrollLeft > 1;
+      const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+      // Move focus before removing the arrow so Tab stays in the editor UI.
+      const arrow = el.parentElement?.querySelector(".rScroll:focus");
+      if (arrow && !(arrow.classList.contains("left") ? left : right)) {
+        const buttons =
+          el.querySelectorAll<HTMLButtonElement>("button:enabled");
+        const index = arrow.classList.contains("left") ? 0 : buttons.length - 1;
+        buttons[index]?.focus({ preventScroll: true });
+      }
+      setEdges((prev) =>
+        prev.left === left && prev.right === right ? prev : { left, right },
+      );
+    }
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    for (const group of el.children) observer.observe(group);
+    el.addEventListener("scroll", measure);
+    return () => {
+      observer.disconnect();
+      el.removeEventListener("scroll", measure);
+    };
+  }, [active, shortcuts, compact, t?.kind, multiple]);
   const buttons = (names: string, mode = "") =>
     names.split(" ").map((name) => <Tool key={name} c={c[name]} mode={mode} />);
   const large = (names: string) => buttons(names, "rBig");
@@ -517,7 +558,7 @@ export function Ribbon({
     <Group name="シミュレーション">{large("editSimulation")}</Group>
   ) : t?.kind === "image" ? (
     <Group name="画像">
-      {large("crop")}
+      {large("crop photoLab")}
       {pair("flipX flipY")}
     </Group>
   ) : t && (t.kind === "chart" || t.kind === "table") ? (
@@ -578,12 +619,6 @@ export function Ribbon({
       </div>
     </Group>
   );
-  const views = (
-    <Group name="編集">
-      {pair("find replace")}
-      {pair("layers props")}
-    </Group>
-  );
   const layouts = (
     <Group name="レイアウトを追加">
       <div className="layoutStrip">
@@ -638,13 +673,17 @@ export function Ribbon({
           ))}
         </div>
         <b />
-        <Tool c={c.commands} mode="commandSearch" />
+        {active !== "表示" && (
+          <div className="panelTools">{buttons("layers props", "rLine")}</div>
+        )}
         {active === "ホーム" && !t && (
           <button
-            title={full ? "クイックツールに戻す" : "すべての編集ツールを表示"}
-            aria-pressed={full}
+            title={
+              expanded ? "クイックツールに戻す" : "すべての編集ツールを表示"
+            }
+            aria-pressed={expanded}
             onClick={() => {
-              setFull(!full);
+              setFull(!expanded);
               collapse(false);
             }}
           >
@@ -659,6 +698,7 @@ export function Ribbon({
         </button>
       </div>
       <div
+        ref={band}
         className={"rBand" + (shortcuts ? " shortcuts" : "")}
         onMouseDown={(ev) => {
           if ((ev.target as Element).closest("button")) ev.preventDefault();
@@ -669,9 +709,6 @@ export function Ribbon({
             <Group name="スライド">{large("newSlide duplicateSlide")}</Group>
             <Group name="挿入">{children}</Group>
             <Group name="研究">{large("references check")}</Group>
-            <div className="shortcutViews">
-              {buttons("layers props", "rLine")}
-            </div>
           </>
         ) : active === "ホーム" ? (
           <>
@@ -684,7 +721,10 @@ export function Ribbon({
             </Group>
             <Group name="スライド">
               {large("newSlide")}
-              {pair("duplicateSlide sorter")}
+              <div className="rPair">
+                {layoutMenu}
+                {buttons("duplicateSlide", "rLine")}
+              </div>
             </Group>
             {graphic ? (
               <>
@@ -713,7 +753,8 @@ export function Ribbon({
               </>
             )}
             <Group name="挿入">{children}</Group>
-            <div className="rOptional">{views}</div>
+            <Group name="研究">{pair("references check")}</Group>
+            <Group name="編集">{pair("find replace")}</Group>
           </>
         ) : active === "研究" ? (
           <>
@@ -730,6 +771,7 @@ export function Ribbon({
               {pair("templates sections")}
               {large("footer")}
             </Group>
+            <Group name="移動">{pair("thumbnailIndex actionButton")}</Group>
             <Group name="メディア">{large("media simulation ink")}</Group>
             <Group name="ダイアグラム">
               {pair("process tree")}
@@ -740,7 +782,7 @@ export function Ribbon({
               {large("table chart")}
             </Group>
             <Group name="図版">
-              {large("image")}
+              {large("image icons")}
               <div className="shapeStrip">
                 {(Object.keys(shapes) as Preset[]).map((k) => (
                   <button
@@ -854,7 +896,9 @@ export function Ribbon({
         ) : active === "校閲" ? (
           <>
             <Group name="コメント">{large("comments")}</Group>
-            <Group name="確認">{large("check references find")}</Group>
+            <Group name="確認">
+              {large("check references find shareCopy")}
+            </Group>
           </>
         ) : active === "表示" ? (
           <>
@@ -867,7 +911,7 @@ export function Ribbon({
               {large("layers props")}
             </Group>
             <Group name="ズーム">{large("out fit in")}</Group>
-            {views}
+            <Group name="編集">{pair("find replace")}</Group>
           </>
         ) : (
           <>
@@ -932,6 +976,30 @@ export function Ribbon({
           </>
         )}
       </div>
+      {(["left", "right"] as const).map(
+        (direction) =>
+          edges[direction] && (
+            <button
+              key={direction}
+              className={"rScroll " + direction}
+              onMouseDown={(ev) => ev.preventDefault()}
+              title={
+                direction === "left"
+                  ? "リボンを左にスクロール"
+                  : "リボンを右にスクロール"
+              }
+              onClick={() => {
+                const el = band.current!;
+                el.scrollBy({
+                  left: el.clientWidth * (direction === "left" ? -0.75 : 0.75),
+                  behavior: "smooth",
+                });
+              }}
+            >
+              {direction === "left" ? <ChevronLeft /> : <ChevronRight />}
+            </button>
+          ),
+      )}
     </div>
   );
 }
