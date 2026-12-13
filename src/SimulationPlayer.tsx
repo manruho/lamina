@@ -16,6 +16,7 @@ import {
 } from "./simulation";
 
 export type Snapshot = { canvas: HTMLCanvasElement; values: number[] };
+const initialPointer = { x: width / 2, y: height / 2, down: false, travel: 0 };
 
 export function SimulationPlayer({
   scene,
@@ -39,7 +40,7 @@ export function SimulationPlayer({
   const [sliders, setSliders] = useState<Slider[]>([]);
   const [error, report] = useState("");
   const [ready, setReady] = useState(false);
-  const pointer = useRef({ x: width / 2, y: height / 2, down: false });
+  const pointer = useRef(initialPointer);
   const values = useRef(scene.values);
   const parameterVersion = useRef(0);
   const dirty = useRef(false);
@@ -143,11 +144,13 @@ export function SimulationPlayer({
     down = pointer.current.down,
   ) {
     const el = ev.currentTarget;
-    pointer.current = {
-      x: (ev.nativeEvent.offsetX * width) / el.clientWidth,
-      y: (ev.nativeEvent.offsetY * height) / el.clientHeight,
-      down,
-    };
+    const prev = pointer.current;
+    const x = (ev.nativeEvent.offsetX * width) / el.clientWidth;
+    const y = (ev.nativeEvent.offsetY * height) / el.clientHeight;
+    const travel = prev.down
+      ? prev.travel + Math.hypot(x - prev.x, y - prev.y)
+      : 0;
+    pointer.current = { x, y, down, travel };
     dirty.current = true;
   }
   return (
@@ -158,6 +161,7 @@ export function SimulationPlayer({
         // Only a linked canvas should invoke the presenter's click handler.
         if (
           ev.target !== canvas.current ||
+          pointer.current.travel > 5 ||
           !ev.currentTarget.closest("[data-link]")
         )
           ev.stopPropagation();
@@ -206,7 +210,7 @@ export function SimulationPlayer({
               setReady(false);
               report("");
               steps.current = 0;
-              pointer.current = { x: width / 2, y: height / 2, down: false };
+              pointer.current = initialPointer;
               restart(generation + 1);
             }}
           >

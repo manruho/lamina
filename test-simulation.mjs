@@ -130,6 +130,38 @@ try {
   assert.ok(await player.isVisible());
   await p.keyboard.press("Escape");
   await player.waitFor({ state: "hidden" });
+  // Dragging a linked canvas still operates the simulation.
+  obj.link = "#destination";
+  deck.slides.push({
+    ...deck.slides[0],
+    id: "destination",
+    items: [
+      {
+        ...obj,
+        id: "label",
+        kind: "text",
+        value: "移動先",
+        link: undefined,
+        simulation: undefined,
+      },
+    ],
+  });
+  await p.locator('input[accept*=".lamina"]').setInputFiles({
+    name: "linked.lamina.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(deck)),
+  });
+  await p.locator(".sheet [data-item] .linkFlag").waitFor();
+  await p.keyboard.press("F5");
+  await running();
+  const bounds = await canvas.boundingBox();
+  await p.mouse.move(bounds.x + 60, bounds.y + 60);
+  await p.mouse.down();
+  await p.mouse.move(bounds.x + 160, bounds.y + 90);
+  await p.mouse.up();
+  assert.ok(await player.isVisible());
+  await canvas.click();
+  await p.locator(".present").getByText("移動先").waitFor();
   assert.deepEqual(errors, []);
   console.log("Simulation passed");
 } finally {
