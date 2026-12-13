@@ -214,6 +214,17 @@ await click("すべてに適用");
 const retimed = project(await exportFile("Lamina ファイル"));
 assert.deepEqual(retimed.slides[0].timings, rehearsed.slides[0].timings);
 assert.equal(retimed.slides[1].transitionDuration, 1.1);
+await click("リハーサル");
+await p.locator(".recordClock").waitFor();
+await p.keyboard.press("End");
+await p.keyboard.press("ArrowRight");
+await p.locator(".recordClock").waitFor();
+await dismiss();
+await p.locator(".present").waitFor({ state: "hidden" });
+assert.deepEqual(
+  project(await exportFile("Lamina ファイル")).slides,
+  retimed.slides,
+);
 assert.deepEqual(errors, []);
 await browser.close();
 console.log(

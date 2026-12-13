@@ -191,7 +191,7 @@ export function Presenter({
   }
   function next() {
     if (black) return blank(false);
-    if (rehearse && step === max && n === slides.length - 1) return finish();
+    if (rehearse && step === max && n === slides.length - 1) return;
     capture();
     if (step < max) {
       freeze(false);
