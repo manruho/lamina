@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { Pipette } from "lucide-react";
 import { Dialog } from "./DeckTools";
 import { type Item } from "./model";
@@ -101,7 +101,6 @@ export function PhotoLab({
   save: (data: string) => void;
   close: () => void;
 }) {
-  const [image, setImage] = useState<HTMLImageElement>();
   const [original, setOriginal] = useState<ImageData>();
   const preview = useRef<HTMLCanvasElement>(null);
   const [key, remove] = useState("");
@@ -114,10 +113,9 @@ export function PhotoLab({
     decodePhoto(source.value)
       .then((img) => {
         if (cancelled) return;
-        const canvas = photoCanvas(img, 960);
+        const canvas = photoCanvas(img, 4096);
         const ctx = canvas.getContext("2d")!;
         setOriginal(ctx.getImageData(0, 0, canvas.width, canvas.height));
-        setImage(img);
       })
       .catch(() => {
         if (!cancelled) fail("画像を読み込めませんでした");
@@ -126,19 +124,14 @@ export function PhotoLab({
       cancelled = true;
     };
   }, [source.value]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (preview.current && original)
       paintImage(preview.current, original, tone, tint, key, tolerance);
   }, [original, tone, tint, key, tolerance]);
   function apply() {
-    if (!image) return;
+    if (!preview.current) return;
     try {
-      const canvas = photoCanvas(image, 4096);
-      const data = canvas
-        .getContext("2d")!
-        .getImageData(0, 0, canvas.width, canvas.height);
-      paintImage(canvas, data, tone, tint, key, tolerance);
-      const result = canvas.toDataURL("image/png");
+      const result = preview.current.toDataURL("image/png");
       if (!result.startsWith("data:image/png")) throw Error();
       save(result);
     } catch {
@@ -236,7 +229,7 @@ export function PhotoLab({
         <b />
         <button
           className="primary"
-          disabled={!image || (!key && tone === tones[0])}
+          disabled={!original || (!key && tone === tones[0])}
           onClick={apply}
         >
           適用

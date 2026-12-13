@@ -192,5 +192,34 @@ await p.keyboard.press("Control+y");
 await p.getByText("保存済み", { exact: true }).waitFor({ state: "attached" });
 await p.reload();
 assert.equal(await picture.getAttribute("src"), after);
+// Alternating single-pixel stripes blend into gray at half resolution.
+const stripes = await p.evaluate(() => {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1920;
+  canvas.height = 480;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "white";
+  ctx.fillRect(0, 0, 1920, 480);
+  ctx.fillStyle = "black";
+  for (let x = 0; x < 1920; x += 2) ctx.fillRect(x, 0, 1, 480);
+  return canvas.toDataURL().split(",")[1];
+});
+await click("ファイル");
+await click("新規作成");
+await p.locator('input[accept="image/*"]').setInputFiles({
+  name: "stripes.png",
+  mimeType: "image/png",
+  buffer: Buffer.from(stripes, "base64"),
+});
+await picture.waitFor();
+await tab("図の形式");
+await click("透明色と色調");
+await dialog.locator("canvas").click();
+await dialog.getByRole("button", { name: "透過を解除" }).waitFor();
+const preview = await dialog
+  .locator("canvas")
+  .evaluate((canvas) => canvas.toDataURL());
+await click("適用");
+assert.equal(await picture.getAttribute("src"), preview);
 assert.deepEqual(errors, []);
 await browser.close();
