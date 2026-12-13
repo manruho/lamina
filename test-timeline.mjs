@@ -16,6 +16,7 @@ const pick = async (text, effect) => {
   await field("アニメーション").selectOption(effect);
 };
 await el("波の干渉と").click();
+await p.getByRole("button", { name: "プロパティ", exact: true }).click();
 await p.getByTitle("アニメーションの順序").click();
 await pick("波の干渉と", "wipe");
 await pick("重ね合わせの原理", "rise");

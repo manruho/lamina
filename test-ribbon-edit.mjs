@@ -16,12 +16,26 @@ await click("ファイル");
 await click("新規作成");
 await click("テキスト");
 await p.locator(".sheet textarea").fill("1. 前半\n2. 後半");
+await p.setViewportSize({ width: 1024, height: 840 });
+const scrollRight = p.getByTitle("リボンを右にスクロール");
+await scrollRight.click();
+await scrollRight.waitFor({ state: "detached" });
+assert.equal(await p.locator(".sheet textarea:focus").count(), 1);
+await p.getByTitle("リボンを左にスクロール").click();
+await p.getByTitle("リボンを左にスクロール").waitFor({ state: "detached" });
 await p.locator(".sheet textarea").press("Control+Home");
 await p.locator(".sheet textarea").press("End");
 await p.locator(".sheet textarea").press("Enter");
 assert.match(await p.locator(".sheet textarea").inputValue(), /2\. \n3\. 後半/);
 await p.keyboard.press("Escape");
 await el("前半").click();
+await scrollRight.press("Enter");
+await scrollRight.waitFor({ state: "detached" });
+assert.ok(
+  await p.locator(".rBand :focus").count(),
+  "keyboard focus stays in the ribbon",
+);
+await p.setViewportSize({ width: 1400, height: 840 });
 await click("切り取り");
 assert.equal(await el("前半").count(), 0);
 await p.keyboard.press("Control+v");

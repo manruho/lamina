@@ -10,6 +10,7 @@ p.on("pageerror", (e) => {
 });
 await p.goto(process.argv[2] || "http://localhost:4173/");
 await p.locator(".stage .element").filter({ hasText: "波の干渉と" }).click();
+await p.getByRole("button", { name: "プロパティ", exact: true }).click();
 await p.getByLabel("アニメーション").selectOption("zoom");
 const win = p.waitForEvent("popup");
 await p.getByTitle("発表者ツール").click();

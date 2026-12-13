@@ -289,19 +289,24 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     [zoom, magnify] = useState(1),
     [fit, scale] = useState(0.6),
     [grid, showGrid] = useState(false),
-    [notes, note] = useState(false),
-    [side, panel] = useState(innerWidth > 760);
+    [notes, note] = useState(innerWidth > 1000 && innerHeight >= 720),
+    [side, panel] = useState(false);
   const [backup, folder] = useState<FileSystemDirectoryHandle | null>(null);
   const [backupStatus, report] = useState("");
   const [present, play] = useState(false),
     [busy, wait] = useState(false);
   const [tab, setTab] = useState("ホーム");
   const [outline, setOutline] = useState(false);
-  const [panes, setPanes] = useState<{ side: boolean; rail: boolean }>();
+  const [panes, setPanes] = useState<{
+    side: boolean;
+    rail: boolean;
+    notes: boolean;
+  }>();
   function toggleFocus() {
     panel(panes?.side ?? false);
     film(panes?.rail ?? false);
-    setPanes(panes ? undefined : { side, rail });
+    note(panes?.notes ?? false);
+    setPanes(panes ? undefined : { side, rail, notes });
   }
   const [ruler, rulers] = useState(false),
     [centers, center] = useState(false),
@@ -1714,12 +1719,12 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
             マスター
           </button>
         ) : (
-          <button onClick={() => show("gallery")}>
+          <button title="テンプレート" onClick={() => show("gallery")}>
             <PanelsTopLeft />
             テンプレート
           </button>
         )}
-        <button onClick={() => insert("text", "テキスト")}>
+        <button title="テキスト" onClick={() => insert("text", "テキスト")}>
           <Type />
           テキスト
         </button>
@@ -1750,32 +1755,64 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
             </div>
           </>,
         )}
-        <button onClick={() => pic.current?.click()}>
+        <button title="画像" onClick={() => pic.current?.click()}>
           <Picture />
           画像
         </button>
-        <button onClick={() => insert("math", "E = mc^2")}>
+        <button title="数式" onClick={() => insert("math", "E = mc^2")}>
           <Sigma />
           数式
         </button>
         <button
+          title="表"
           onClick={() =>
             insert("table", "項目,測定値,理論値\nA,1.02,1.00\nB,2.01,2.00")
           }
         >
           <Table2 />表
         </button>
-        <button onClick={() => insert("chart", sample)}>
+        <button title="グラフ" onClick={() => insert("chart", sample)}>
           <ChartColumn />
           グラフ
         </button>
       </>
     );
   }
+  function layoutChoices(showNames: boolean) {
+    return (
+      <div className="layouts">
+        {[
+          "白紙",
+          "表紙",
+          "タイトルと本文",
+          "2列",
+          "タイトルのみ",
+          "セクション",
+        ].map((name, j) => (
+          <button
+            title={name + " を新規追加"}
+            key={j}
+            onClick={() =>
+              addSlide(themed(slide(layout(j, W)), palettes[d.palette ?? 0]))
+            }
+          >
+            <div className={"layout l" + j}>
+              <div />
+              <span />
+              <span />
+            </div>
+            {showNames && <span>{name}</span>}
+          </button>
+        ))}
+      </div>
+    );
+  }
   function drop(id: string, button: ReactNode, children: ReactNode, cls = "") {
     return (
       <div className={"dropdown " + cls}>
         <button
+          aria-expanded={menu === id}
+          title={id === "shape" ? "図形" : undefined}
           className={menu === id ? "active" : ""}
           onClick={() => toggle(menu === id ? "" : id)}
         >
@@ -2023,12 +2060,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       !e,
       !!painter,
     ),
-    newSlide: cmd(
-      "新しいスライド",
-      I.GalleryVerticalEnd,
-      () => addSlide(),
-      "Ctrl M",
-    ),
+    newSlide: cmd("新しいスライド", I.PanelTop, () => addSlide(), "Ctrl M"),
     duplicateSlide: cmd("スライドの複製", I.CopyPlus, duplicate),
     deleteSlide: cmd(
       "スライドの削除",
@@ -2050,7 +2082,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       Layers,
       () => {
         panel(true);
-        setLayers(!layers);
+        setLayers(!side || !layers);
       },
       "",
       false,
@@ -2059,10 +2091,13 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     props: cmd(
       "プロパティ",
       SlidersHorizontal,
-      () => panel(!side),
+      () => {
+        if (side && !layers) panel(false);
+        else props();
+      },
       "",
       false,
-      side,
+      side && !layers,
     ),
     grid: cmd(
       "グリッドと吸着",
@@ -2422,32 +2457,12 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         ) : (
           <header>
             <button className="brand" title="ライブラリ" onClick={recent}>
-              <img width={26} src="./logo.svg" alt="" />
+              <span className="appMark" aria-hidden="true">
+                L
+              </span>
               Lamina
             </button>
             <i />
-            <input
-              aria-label="資料名"
-              className="title"
-              style={{
-                width: Math.min(380, Math.max(110, d.title.length * 14 + 20)),
-              }}
-              value={d.title}
-              onChange={(a) =>
-                commit({ ...d, title: a.target.value }, n, "title")
-              }
-            />
-            <button
-              title="ブラウザ内の資料"
-              className={"saved " + (saved.includes("失敗") ? "error" : "")}
-              onClick={recent}
-            >
-              {saved === "保存中" && <I.Clock3 />}
-              {saved === "保存済み" && <Check />}
-              {saved.includes("失敗") && <I.AlertCircle />}
-              {saved}
-            </button>
-            <b />
             <div className="quickAccess">
               <button title="保存 (Ctrl S)" onClick={() => save()}>
                 <Save />
@@ -2467,6 +2482,40 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                 <Redo2 />
               </button>
             </div>
+            <i />
+            <input
+              aria-label="資料名"
+              className="title"
+              style={{
+                width: Math.min(380, Math.max(110, d.title.length * 14 + 20)),
+              }}
+              value={d.title}
+              onChange={(a) =>
+                commit({ ...d, title: a.target.value }, n, "title")
+              }
+            />
+            <button
+              title="ブラウザ内の資料"
+              className={"saved " + (saved.includes("失敗") ? "error" : "")}
+              onClick={recent}
+            >
+              {saved === "保存中" && <I.Clock3 />}
+              {saved === "保存済み" && <I.CheckCheck />}
+              {saved.includes("失敗") && <I.AlertCircle />}
+              <span>{saved}</span>
+            </button>
+            <b />
+            <button
+              className="commandSearch"
+              aria-label={commands.commands.label}
+              title="操作を検索 (Ctrl /)"
+              onClick={commands.commands.run}
+            >
+              <Search size={16} />
+              <span>操作を検索</span>
+              <kbd>Ctrl /</kbd>
+            </button>
+            <b />
             {backup && (
               <button
                 className="backupStatus"
@@ -2488,6 +2537,13 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
               onClick={() => show("versions")}
             >
               <History />
+            </button>
+            <button
+              className="commentButton"
+              title="コメントを開く"
+              onClick={commands.comments.run}
+            >
+              <I.MessageSquare />
             </button>
             <button title="発表者ツール" onClick={() => start(true)}>
               <MonitorPlay />
@@ -2522,7 +2578,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
               onClick={() => start()}
               title={d.minutes ? d.minutes + "分版" : "発表"}
             >
-              <Play size={16} fill="currentColor" />
+              <I.Presentation size={16} />
               発表
             </button>
           </header>
@@ -2552,11 +2608,8 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
             <b />
             <button
               title="レイヤー"
-              className={layers ? "active" : ""}
-              onClick={() => {
-                panel(true);
-                setLayers(!layers);
-              }}
+              className={commands.layers.active ? "active" : ""}
+              onClick={commands.layers.run}
             >
               <Layers />
             </button>
@@ -2569,14 +2622,26 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
             </button>
             <button
               title="プロパティ"
-              className={side ? "active" : ""}
-              onClick={() => panel(!side)}
+              className={commands.props.active ? "active" : ""}
+              onClick={commands.props.run}
             >
               <SlidersHorizontal />
             </button>
           </nav>
         ) : (
           <Ribbon
+            layoutMenu={drop(
+              "layout",
+              <>
+                <I.PanelsTopLeft />
+                レイアウト
+              </>,
+              <>
+                <strong>レイアウトから追加</strong>
+                {layoutChoices(true)}
+              </>,
+              "layoutMenu",
+            )}
             file={drop(
               "files",
               "ファイル",
@@ -3015,6 +3080,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
             </div>
             {notes && !master && (
               <textarea
+                aria-label="発表者ノート"
                 className="notes"
                 placeholder="発表者ノートを入力…"
                 value={s.notes}
@@ -3141,35 +3207,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                   </article>
                   <article>
                     <strong>レイアウトから追加</strong>
-                    <div className="layouts">
-                      {[
-                        "白紙",
-                        "表紙",
-                        "タイトルと本文",
-                        "2列",
-                        "タイトルのみ",
-                        "セクション",
-                      ].map((name, j) => (
-                        <button
-                          title={name + " を新規追加"}
-                          key={j}
-                          onClick={() =>
-                            addSlide(
-                              themed(
-                                slide(layout(j, W)),
-                                palettes[d.palette ?? 0],
-                              ),
-                            )
-                          }
-                        >
-                          <div className={"layout l" + j}>
-                            <div />
-                            <span />
-                            <span />
-                          </div>
-                        </button>
-                      ))}
-                    </div>
+                    {layoutChoices(false)}
                   </article>
                   <article>
                     <label htmlFor="slideTransition">画面切り替え</label>

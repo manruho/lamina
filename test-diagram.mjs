@@ -68,6 +68,7 @@ assert.notEqual(angle, "rotate(0deg)");
 await sheet.locator(".wireStart").dragTo(node("測定"));
 assert.equal(await lines.count(), 4);
 assert.equal(await p.getByText("位置とサイズ", { exact: true }).count(), 0);
+await p.getByRole("button", { name: "プロパティ", exact: true }).click();
 await p.getByTitle("双方向", { exact: true }).click();
 await p.getByLabel("線種", { exact: true }).selectOption("dash");
 const first = await items();

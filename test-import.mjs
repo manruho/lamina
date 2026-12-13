@@ -116,6 +116,7 @@ assert.ok(
   data.items.some((t) => t.kind === "table" && t.value.includes('"p, q"')),
 );
 await p.locator(".sheet .element").filter({ hasText: "結論" }).click();
+await p.getByRole("button", { name: "プロパティ", exact: true }).click();
 const area = p.locator(".props textarea");
 await area.focus();
 await area.evaluate((el) => {
