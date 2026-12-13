@@ -452,8 +452,6 @@ export function SwitchType({
               set({
                 kind: i ? "chart" : "table",
                 chartType: types[i - 1],
-                errorBars:
-                  i && types[i - 1] !== "pie" ? e.errorBars : undefined,
                 ...(!validAxis(e.xAxis) && types[i - 1] !== "scatter"
                   ? { xAxis: { title: e.xAxis?.title } }
                   : {}),

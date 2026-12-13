@@ -146,6 +146,11 @@ await p.waitForFunction(
   () => document.querySelector(".cells input").value === "x",
 );
 await label("誤差棒（±）").check();
+for (const view of ["表に変換", "円グラフ"]) {
+  await editor.getByTitle(view).click();
+  await editor.getByTitle("散布図").click();
+  assert.ok(await label("誤差棒（±）").isChecked());
+}
 await label("線形近似と R²").check();
 assert.equal(await chart.locator(".errorBar").count(), 5);
 assert.equal(await chart.locator(".regression").count(), 2);
