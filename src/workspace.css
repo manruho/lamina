@@ -110,7 +110,7 @@
   padding-top: 15px;
   border-top: 1px solid var(--edge);
 }
-@media (min-width: 621px) {
+@media (min-width: 761px) {
   :is(.office, .masterMode) .props:has(.sourceEditor) {
     width: clamp(316px, 28vw, 490px);
   }
@@ -123,7 +123,7 @@
     width: 124px;
   }
 }
-@media (max-width: 620px) {
+@media (max-width: 760px) {
   :is(.office, .masterMode) .props.widePanel {
     flex-basis: 58dvh;
   }

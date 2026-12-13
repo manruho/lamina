@@ -466,6 +466,23 @@ main {
     min-width: 27px;
   }
 }
+@media (max-width: 760px) {
+  .workspace:has(.props) {
+    flex-direction: column;
+  }
+  .props {
+    position: relative;
+    order: 3;
+    flex: 0 1 37dvh;
+    min-height: 0;
+    width: 100%;
+    border-left: 0;
+    border-top: 1px solid var(--edge);
+  }
+  .workspace:has(.props) .slides {
+    display: none;
+  }
+}
 @media (max-width: 620px) {
   main {
     grid-template-rows: 50px 44px minmax(0, 1fr) 36px;
@@ -516,18 +533,7 @@ main {
   .stage {
     padding: 12px;
   }
-  .props {
-    position: relative;
-    order: 3;
-    flex: 0 1 37dvh;
-    min-height: 0;
-    width: 100%;
-    border-left: 0;
-    border-top: 1px solid var(--edge);
-  }
-  .workspace:has(.props) .slides {
-    display: none;
-  }
+
   .props h3 {
     min-height: 35px;
     padding-left: 12px;

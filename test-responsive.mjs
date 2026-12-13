@@ -65,6 +65,26 @@ for (const width of [320, 390, 640, 768, 1024, 1366]) {
     await p.getByRole("button", { name: action, exact: true }).first().click();
     const panel = p.locator(container);
     await panel.locator(".sourceEditor textarea").waitFor();
+    if (action === "コード") {
+      for (const button of ["パネルを広げる", "パネルを縮める"]) {
+        await p.waitForFunction(
+          () => {
+            const sheet = document
+              .querySelector(".sheet")
+              .getBoundingClientRect();
+            const panel = document
+              .querySelector(".props")
+              .getBoundingClientRect();
+            return (
+              sheet.right <= panel.left + 1 || sheet.bottom <= panel.top + 1
+            );
+          },
+          undefined,
+          { timeout: 3000 },
+        );
+        await panel.getByTitle(button).click();
+      }
+    }
     if (action === "シミュレーション") {
       await panel.getByRole("slider").first().waitFor();
       const button = await panel
