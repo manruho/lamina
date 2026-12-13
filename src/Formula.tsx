@@ -62,7 +62,7 @@ export function typeset(
     return { __html: '<span style="color:#be2441">⚠</span>' };
   }
 }
-const displayPattern = /\$\$([^$]+?)\$\$|\\\[([\s\S]+?)\\\]/;
+const displayPattern = /\$\$((?:[^$\\]|\\[\s\S])+)\$\$|\\\[([\s\S]+?)\\\]/;
 const inline = /(?<!\\)\$(?!\s)([^$\n]+?)(?<![\\\s])\$(?!\d)|\\\((.+?)\\\)/;
 const environment =
   /\\begin\{((?:align|equation|gather)\*?|aligned|gathered|split|cases|[pbBvV]?matrix)\}[\s\S]*?\\end\{\1\}/;
