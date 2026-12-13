@@ -70,6 +70,15 @@ assert.equal(
   await el("明るい背景").evaluate((node) => node.style.color),
   "rgb(16, 33, 66)",
 );
+await click("テンプレート");
+await click("データ解析");
+await click("全5枚で新規作成");
+await p.evaluate(() => navigator.clipboard.writeText("暗い背景"));
+await p.keyboard.press("Control+v");
+assert.equal(
+  await el("暗い背景").evaluate((node) => node.style.color),
+  "rgb(255, 255, 255)",
+);
 await b.close();
 console.log(
   "Numbered lists, cut and paste, external clipboard, multi-selection and hidden pages passed",

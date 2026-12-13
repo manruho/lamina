@@ -1347,7 +1347,18 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
               (text.split("\n").length + Math.floor(text.length / 37)) * 46,
             ),
           );
-          add(item("text", W * 0.1, 360 - h / 2, W * 0.8, h, text, 30));
+          add(
+            item(
+              "text",
+              W * 0.1,
+              360 - h / 2,
+              W * 0.8,
+              h,
+              text,
+              30,
+              nextText.color,
+            ),
+          );
         } else return;
       }
       ev.preventDefault();
