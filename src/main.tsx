@@ -894,6 +894,21 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     }
     say("周囲に図形を追加できる余白がありません");
   }
+  function fitsResearchImages(entries: Item[] | Slide[], replaced?: Item) {
+    const bytes = (value: Deck | Item | Slide) =>
+      new Blob([JSON.stringify(value)]).size;
+    let size = bytes(d) - (replaced ? bytes(replaced) : 0);
+    for (const entry of entries) {
+      size += bytes(entry) + 1;
+      if (size > 265000000) {
+        say(
+          "資料が保存できる容量を超えます。画像の枚数やサイズを減らしてください",
+        );
+        return false;
+      }
+    }
+    return true;
+  }
   function placeObjects(...items: Item[]) {
     add(...placeInSpace(items, s.items, W));
   }
@@ -3909,6 +3924,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
           color={defaultInk}
           close={() => show("")}
           save={(items) => {
+            if (!fitsResearchImages(items)) return;
             placeObjects(...items);
             show("");
           }}
@@ -3921,10 +3937,12 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
           references={d.references ?? []}
           close={() => show("")}
           insert={(items) => {
+            if (!fitsResearchImages(items)) return;
             placeObjects(...items);
             show("");
           }}
           create={(pages) => {
+            if (!fitsResearchImages(pages)) return;
             commit(
               {
                 ...d,
@@ -4227,6 +4245,8 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
           }
           close={() => show("")}
           save={(t) => {
+            if (!fitsResearchImages([t], t.id === e?.id ? e : undefined))
+              return;
             if (t.id === e?.id) modify(t);
             else placeObjects(t);
             show("");
