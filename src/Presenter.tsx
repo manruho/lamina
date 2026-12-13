@@ -145,7 +145,7 @@ export function Presenter({
   const [search, query] = useState("");
   const [magnify, zoom] = useState(false);
   const [origin, focus] = useState("50% 50%");
-  const resume = useRef(0);
+  const resume = useRef({ index: 0, step: 0 });
   const firstExtra = slides.findIndex((s) => s.appendix);
   const mainCount = firstExtra < 0 ? slides.length : firstExtra;
   function browse(extra = false) {
@@ -159,14 +159,14 @@ export function Presenter({
   const count = (i: number) => (slides[i] ? timing(slides[i]).steps : 0);
   const max = count(n);
   const lines = strokes[s.id] ?? [];
-  function jump(i: number, last = false) {
+  function jump(i: number, last = false, savedStep?: number) {
     if (i < 0 || i >= slides.length) return;
-    if (!s.appendix && slides[i].appendix) resume.current = n;
+    if (!s.appendix && slides[i].appendix) resume.current = { index: n, step };
     zoom(false);
     blank(false);
     grid(false);
     freeze(last);
-    reveal(last ? count(i) : 0);
+    reveal(savedStep ?? (last ? count(i) : 0));
     move(i);
   }
   function next() {
@@ -181,7 +181,8 @@ export function Presenter({
     if (step > 0) {
       freeze(true);
       reveal(step - 1);
-    } else if (n === mainCount) jump(resume.current, true);
+    } else if (n === mainCount)
+      jump(resume.current.index, true, resume.current.step);
     else jump(n - 1, true);
   }
   useEffect(() => {
@@ -214,7 +215,9 @@ export function Presenter({
       else if (k === "g") browse();
       else if (k === "z") zoom(!magnify);
       else if (k === "q" && firstExtra >= 0)
-        s.appendix ? jump(resume.current, true) : browse(true);
+        s.appendix
+          ? jump(resume.current.index, true, resume.current.step)
+          : browse(true);
       else if (k === "p") setTool(tool === "pen" ? "pointer" : "pen");
       else if (k === "l") setTool(tool === "laser" ? "pointer" : "laser");
       else if (k === "e") draw({ ...strokes, [s.id]: [] });
@@ -417,7 +420,9 @@ export function Presenter({
             <button
               title="補足資料 (Q)"
               onClick={() =>
-                s.appendix ? jump(resume.current, true) : browse(true)
+                s.appendix
+                  ? jump(resume.current.index, true, resume.current.step)
+                  : browse(true)
               }
             >
               {s.appendix ? "本編へ" : "補足"}
