@@ -94,13 +94,11 @@ await click("Lamina ファイル");
 const bytes = await readFile(await (await file).path());
 await click("ファイル");
 await click("新規作成");
-await p
-  .locator('input[accept*=".lamina"]')
-  .setInputFiles({
-    name: "math.lamina",
-    mimeType: "application/zip",
-    buffer: bytes,
-  });
+await p.locator('input[accept*=".lamina"]').setInputFiles({
+  name: "math.lamina",
+  mimeType: "application/zip",
+  buffer: bytes,
+});
 await formula.locator(".mtable").first().waitFor();
 assert.equal(await formula.count(), 3);
 await formula.first().dblclick();
@@ -120,14 +118,26 @@ await click("Markdown");
 await p
   .locator(".researchDialog textarea")
   .fill(
-    "# 結果\r\n$$\r\n\\begin{aligned}\na&=b\\\\\n&=c\n\\end{aligned}\n$$\n本文 $x$$y$\n\\[\\field{R}\\]\n---\n\\begin{align*}\nx &= 1\n\\end{align*}",
+    "# 結果\r\n$$\r\n\\begin{aligned}\na&=b\\\\\n&=c\n\\end{aligned}\n$$\n本文 $x$$y$ $\\begin{pmatrix}a\\end{pmatrix}$\n\\[\\field{R}\\]\n---\n\\begin{align*}\nx &= 1\n\\end{align*}\n費用$$\\frac{\\$5}{n}$$です\n次の段落",
   );
 await click("現在のページの後に追加");
 await sheet.locator(".equation .mathbb").waitFor();
 assert.equal(await formula.count(), 2);
-assert.equal(await sheet.locator(".mathInText").count(), 2);
+assert.equal(await sheet.locator(".mathInText").count(), 3);
 await key("PageDown");
 await formula.locator(".mtable").waitFor();
+assert.equal(await formula.count(), 2);
+const rows = await sheet
+  .locator(".element")
+  .evaluateAll((els) =>
+    els.map((el) => ({
+      top: el.offsetTop,
+      bottom: el.offsetTop + el.scrollHeight,
+    })),
+  );
+assert.equal(rows.length, 5);
+for (let i = 1; i < rows.length; i++)
+  assert.ok(rows[i].top >= rows[i - 1].bottom);
 assert.deepEqual(errors, []);
 await browser.close();
 console.log(

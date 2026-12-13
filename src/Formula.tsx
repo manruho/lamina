@@ -63,7 +63,8 @@ export function typeset(
   }
 }
 const displayPattern = /\$\$((?:[^$\\]|\\[\s\S])+)\$\$|\\\[([\s\S]+?)\\\]/;
-const inline = /(?<!\\)\$(?!\s)([^$\n]+?)(?<![\\\s])\$(?!\d)|\\\(([\s\S]+?)\\\)/;
+const inline =
+  /(?<!\\)\$(?!\s)([^$\n]+?)(?<![\\\s])\$(?!\d)|\\\(([\s\S]+?)\\\)/;
 const environment =
   /\\begin\{((?:align|equation|gather)\*?|aligned|gathered|split|cases|[pbBvV]?matrix)\}[\s\S]*?\\end\{\1\}/;
 export const inlinePattern = () =>
@@ -73,24 +74,22 @@ export const inlinePattern = () =>
   );
 
 export function* displayBlocks(section: string) {
-  // Match the closing delimiter first, then check line boundaries. A trailing
-  // sentence after the delimiter must not swallow the next display equation.
-  const atLineStart = (pattern: RegExp) =>
-    new RegExp("^[ \\t]*(?:" + pattern.source + ")", "gm");
-  const matches = [
-    ...section.matchAll(atLineStart(displayPattern)),
-    ...section.matchAll(atLineStart(environment)),
-  ];
+  // Split prose around display math, even mid-paragraph, so Markdown can
+  // reserve the measured height of each expression before placing more text.
+  // Match inline expressions too, so matrices nested in them stay inline.
+  const pattern = new RegExp(
+    environment.source + "|" + inlinePattern().source,
+    "g",
+  );
   let start = 0;
-  for (const match of matches.sort((a, b) => a.index - b.index)) {
-    if (match.index < start) continue;
-    const end = match.index + match[0].length;
-    const newline = section.indexOf("\n", end);
-    if (section.slice(end, newline < 0 ? undefined : newline).trim()) continue;
-    if (start < match.index)
-      yield* section.slice(start, match.index - 1).split("\n");
+  for (const match of section.matchAll(pattern)) {
+    if (!/^(?:\$\$|\\\[|\\begin\{)/.test(match[0])) continue;
+    const before = section.slice(start, match.index).replace(/\r?\n$/, "");
+    if (before) yield* before.split("\n");
     yield match[0];
-    start = newline < 0 ? section.length : newline + 1;
+    start = match.index + match[0].length;
+    if (section[start] === "\r") start++;
+    if (section[start] === "\n") start++;
   }
   if (start < section.length) yield* section.slice(start).split("\n");
 }
