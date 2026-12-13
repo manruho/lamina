@@ -95,11 +95,7 @@ export function updateReference(
   function place(page: Slide, shared: Item[]) {
     const pending = page.items.filter((t) => growing.has(t));
     if (!pending.length) return;
-    const first = page.items.indexOf(pending[0]);
-    const obstacles = page.items.filter(
-      (t, i) => i >= first || !isBackdrop(t, deck.width),
-    );
-    const fixed = [...shared, ...obstacles].filter((t) => !growing.has(t));
+    const fixed = shared.filter((t) => !growing.has(t));
     // Pack visible footnotes first, then reserve any remaining space for hidden ones.
     const multiple = pending.filter((t) => !t.hidden).length > 1;
     pending.sort(
@@ -108,11 +104,15 @@ export function updateReference(
         growing.get(b)! - growing.get(a)!,
     );
     for (const t of pending) {
+      const layer = page.items.indexOf(t);
+      const obstacles = page.items.filter(
+        (v, i) => !growing.has(v) && (i > layer || !isBackdrop(v, deck.width)),
+      );
       const bottom = multiple && !t.hidden ? 696 : growing.get(t)!;
-      t.y = citationPosition(t, fixed, bottom);
+      t.y = citationPosition(t, [...fixed, ...obstacles], bottom);
       fixed.push({ ...t, hidden: false });
-      growing.delete(t);
     }
+    for (const t of pending) growing.delete(t);
   }
   for (const master of masters ?? []) {
     if (!master.items.some((t) => growing.has(t))) continue;

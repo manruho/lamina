@@ -159,7 +159,15 @@ const packed = {
         short("b", 626),
       ],
     },
-    { ...slide, id: "hidden", items: [{ ...short("c", 665), hidden: true }] },
+    {
+      ...slide,
+      id: "hidden",
+      items: [
+        { ...short("c", 665), hidden: true },
+        { ...block, x: 0, y: 0, w: data.width, h: 720 },
+        short("d", 665),
+      ],
+    },
     {
       ...slide,
       id: "body",
@@ -191,6 +199,8 @@ const [obstacle, lower, upper] = updated.slides[0].items;
 assert.ok(upper.y >= obstacle.h && upper.y + upper.h <= lower.y);
 assert.ok(lower.h === citation.h && lower.y + lower.h <= 696);
 const hidden = updated.slides[1].items[0];
+const foreground = updated.slides[1].items[2];
+assert.ok(foreground.h === citation.h && foreground.y + foreground.h <= 696);
 assert.ok(
   hidden.hidden && hidden.h === citation.h && hidden.y + hidden.h <= 696,
 );
