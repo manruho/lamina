@@ -218,6 +218,16 @@ assert.equal(stored.length, 3);
 const source = stored[1].items.find((t) => t.paperSource).paperSource;
 assert.equal(source.page, 2);
 assert.ok(Math.abs(source.region.w - 0.55) < 0.01);
+await sheet.locator("img").first().dblclick();
+await dialog.getByLabel("画像を変更").setInputFiles({
+  name: "replacement.png",
+  mimeType: "image/png",
+  buffer: png,
+});
+await dialog.locator(".cropFrame img").evaluate((el) => el.decode());
+await click("適用");
+await sheet.locator('img[alt="replacement.png"]').waitFor();
+assert.ok(!unpack(await save()).slides[1].items.some((t) => t.paperSource));
 await empty();
 await open(data);
 await p
