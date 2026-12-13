@@ -105,7 +105,17 @@ await tex.fill(String.raw`a &= 1 \\ c &= 3`);
 await tex.fill(String.raw`a &= 1 \\ y &= 4 \\ c &= 3`);
 await click("次の式");
 assert.equal(await note.inputValue(), "middle");
-await escape();
+await tex.fill(String.raw`a &= 1 \\ x &= 0 \\ y &= 4 \\ c &= 3`);
+await click("次の式");
+assert.equal(await note.inputValue(), "");
+await click("次の式");
+assert.equal(await note.inputValue(), "middle");
+await click("式変形を挿入");
+const savedSteps = unpack(await save()).slides[0].items.find(
+  (t) => t.derivation,
+);
+assert.deepEqual(savedSteps.derivation, ["", "", "middle", ""]);
+await empty();
 await research("表");
 await research("数値連携");
 await dialog.getByLabel("数値の前").fill("Rate ");

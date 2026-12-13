@@ -151,8 +151,6 @@ export function Derivation({
 }) {
   const macros = useContext(MacroContext);
   const [source, set] = useState(target?.value ?? example);
-  // Keep the rows as they were when the notes were edited. A partial TeX
-  // edit can temporarily remove an entire row, including its separator.
   const [annotated, annotate] = useState(() => ({
     rows: derivationRows(source),
     notes: [...(target?.derivation ?? [])] as (string | undefined)[],
@@ -209,6 +207,15 @@ export function Derivation({
         rows={6}
         value={source}
         onChange={(ev) => {
+          // Follow edits to an annotated expression, but keep the previous
+          // anchors if an incomplete edit temporarily removed a noted row.
+          if (
+            !error &&
+            customNotes.filter(Boolean).length ===
+              annotated.notes.filter(Boolean).length
+          ) {
+            annotate({ rows, notes: customNotes });
+          }
           go(0);
           set(ev.target.value);
         }}
