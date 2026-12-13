@@ -181,6 +181,13 @@ await p.locator('input[accept*=".lamina"]').setInputFiles({
 await click("新しい資料で開く");
 await p.locator(".sheet .errorBar").first().waitFor();
 assert.equal(await p.locator(".sheet .errorBar").count(), 5);
+await p.locator(".sheet .chart").dblclick();
+await label("横軸最小値").fill("10");
+await label("横軸最大値").fill("20");
+await click("適用");
+await p.keyboard.press("Escape");
+await click("発表前チェック");
+await p.getByText("グラフに表示できる値がありません").waitFor();
 assert.deepEqual(errors, []);
 await b.close();
 console.log(

@@ -70,7 +70,8 @@ function inspect(deck: Deck) {
       if (t.kind === "chart" && mode(t) !== "pie") {
         if (!t.xAxis?.title?.trim() || !t.yAxis?.title?.trim())
           add("グラフの軸タイトルが未入力です");
-        if (!node?.querySelector(".chart"))
+        const dataSelector = mode(t) === "scatter" ? ".chart circle" : ".chart";
+        if (!node?.querySelector(dataSelector))
           add("グラフに表示できる値がありません");
       }
     });
