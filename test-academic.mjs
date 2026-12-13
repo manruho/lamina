@@ -270,6 +270,15 @@ await editor.press("Tab");
 assert.equal(await editor.inputValue(), "    x = 1\n    y = 2");
 await editor.press("Shift+Tab");
 assert.equal(await editor.inputValue(), "x = 1\ny = 2");
+await editor.fill("    a\n    b");
+await editor.evaluate((field) => field.setSelectionRange(4, 8));
+await editor.press("Shift+Tab");
+assert.equal(
+  await editor.evaluate((field) =>
+    field.value.slice(field.selectionStart, field.selectionEnd),
+  ),
+  "a\n",
+);
 await editor.fill("def energy(m, c):");
 await editor.press("End");
 await editor.press("Enter");

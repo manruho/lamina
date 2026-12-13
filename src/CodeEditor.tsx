@@ -88,10 +88,10 @@ export function codeKey(ev: KeyboardEvent<HTMLTextAreaElement>, spaces = 2) {
   const delta = adjusted[0].length - original[0].length;
   if (replace(from, from + block.length, text)) {
     const nextStart = Math.max(from, start + delta);
-    field.setSelectionRange(
-      nextStart,
-      start === end ? nextStart : end + text.length - block.length,
-    );
+    // An endpoint inside removed indentation stays on its own line.
+    const lastLineStart = from + text.lastIndexOf("\n") + 1;
+    const nextEnd = Math.max(lastLineStart, end + text.length - block.length);
+    field.setSelectionRange(nextStart, start === end ? nextStart : nextEnd);
   }
 }
 
