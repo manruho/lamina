@@ -250,17 +250,15 @@ export function markdownSlides(source: string, width: number) {
       for (let start = 0; start < value.length;) {
         let end = Math.min(start + capacity, value.length);
         if (end < value.length) {
-          // Keep TeX delimiters and surrogate pairs intact at a page boundary.
+          const space = value.lastIndexOf(" ", end - 1);
+          if (space > start + capacity * 0.75) end = space + 1;
+          // The preferred word break can itself be inside an inline formula.
           const math = formulas.find(
             (m) => m.index < end && m.index + m[0].length > end,
           );
           if (math)
             end = math.index > start ? math.index : math.index + math[0].length;
-          else {
-            const space = value.lastIndexOf(" ", end - 1);
-            if (space > start + capacity * 0.75) end = space + 1;
-            if (/[\uD800-\uDBFF]/.test(value[end - 1])) end--;
-          }
+          else if (/[\uD800-\uDBFF]/.test(value[end - 1])) end--;
         }
         const h = Math.min(
           612,

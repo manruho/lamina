@@ -333,6 +333,14 @@ assert.ok(
     nodes.every((t) => t.offsetTop + t.scrollHeight <= 720),
   ),
 );
+// The last space before the 520-character page boundary is inside the formula.
+await upload.setInputFiles({
+  name: "inline.md",
+  mimeType: "text/markdown",
+  buffer: Buffer.from("あ".repeat(450) + "$x + y$" + "い".repeat(150)),
+});
+await sheet.getByText(/あああ/).first().waitFor();
+assert.equal(await parts.locator(".mathInText .katex").count(), 1);
 assert.deepEqual(errors, []);
 await browser.close();
 console.log(
