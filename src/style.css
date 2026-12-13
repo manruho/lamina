@@ -47,8 +47,7 @@ footer,
 .brand,
 h3,
 .num,
-.color,
-.controls {
+.color {
   display: flex;
   align-items: center;
 }
@@ -604,22 +603,6 @@ footer input[type="range"]::-moz-range-thumb {
   place-items: center;
   overflow: hidden;
   user-select: none;
-}
-.controls {
-  position: absolute;
-  bottom: 12px;
-  background: #151b2dd9;
-  color: white;
-  padding: 3px 8px;
-  border-radius: var(--panel-radius);
-  opacity: 0;
-}
-.controls:hover,
-.controls:focus-within {
-  opacity: 1;
-}
-.controls button:hover {
-  background: #434b61;
 }
 .fade {
   animation: fade 0.45s;

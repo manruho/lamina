@@ -1,7 +1,7 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 const b = await chromium.launch();
-const p = await b.newPage();
+const p = await b.newPage({ hasTouch: true });
 p.setDefaultTimeout(12000);
 const errors = [];
 p.on("pageerror", (e) => {
@@ -27,6 +27,59 @@ await consolePage.waitForSelector(".speakerNotes");
 assert.match(await consolePage.locator(".speakerNotes").innerText(), /振幅/);
 assert.doesNotMatch(await p.locator(".present").innerText(), /振幅/);
 assert.doesNotMatch(await p.locator(".present").innerText(), /波の干渉と/);
+const controls = p.locator(".present .controls");
+const previous = controls.getByTitle("前のスライド");
+const next = controls.getByTitle("次のスライド");
+const laser = controls.getByTitle("レーザーポインター (L)");
+assert.ok(await previous.isDisabled());
+await laser.click();
+const screen = p.locator(".present > .screen");
+const dot = screen.locator(".redDot");
+const slide = await screen.boundingBox();
+const x = Math.round(slide.x + slide.width * 0.6);
+const y = Math.round(slide.y + slide.height * 0.45);
+await p.mouse.click(x, y);
+await dot.waitFor();
+const spot = await dot.boundingBox();
+assert.ok(Math.abs(spot.x + spot.width / 2 - x) < 1);
+assert.ok(Math.abs(spot.y + spot.height / 2 - y) < 1);
+await laser.hover();
+await dot.waitFor({ state: "hidden" });
+await p.touchscreen.tap(x, y);
+await dot.waitFor({ state: "hidden" });
+assert.equal(await screen.locator(".ink path").count(), 0);
+assert.match(await controls.innerText(), /1 \/ .*段階 0/s);
+const preview = await consolePage
+  .locator(".deskGrid .screen")
+  .first()
+  .boundingBox();
+await consolePage.mouse.move(
+  preview.x + preview.width / 4,
+  preview.y + preview.height / 2,
+);
+await dot.waitFor();
+const projected = await dot.boundingBox();
+assert.ok(
+  Math.abs(projected.x + projected.width / 2 - slide.x - slide.width / 4) < 3,
+);
+assert.ok(
+  Math.abs(projected.y + projected.height / 2 - slide.y - slide.height / 2) < 3,
+);
+await consolePage.keyboard.press("l");
+await dot.waitFor({ state: "detached" });
+await controls.getByTitle("その他の操作").click();
+await controls.getByTitle("暗転 (B)").waitFor();
+await p.keyboard.press("Escape");
+await next.click();
+await screen.getByText("本日の内容").waitFor();
+await previous.click();
+await screen.getByText(/波の干渉と/).waitFor();
+await laser.click();
+await p.mouse.move(x, y);
+await dot.waitFor();
+await p.screenshot({ path: "/tmp/lamina-laser.png", animations: "disabled" });
+await laser.click();
+await p.keyboard.press("Home");
 await consolePage.keyboard.press("ArrowRight");
 await p.locator(".present .zoom").waitFor();
 await p.locator(".present [data-link]").click();
@@ -34,7 +87,7 @@ await p.locator(".present .zoom").waitFor({ state: "detached" });
 assert.doesNotMatch(await p.locator(".present").innerText(), /波の干渉と/);
 await consolePage.keyboard.press("ArrowRight");
 await p.locator(".present .zoom").waitFor();
-await consolePage.screenshot({ path: "/tmp/desk.png" });
+await consolePage.screenshot({ path: "/tmp/desk.png", animations: "disabled" });
 await p.keyboard.press("p");
 await p.mouse.move(380, 300);
 await p.mouse.down();
@@ -48,13 +101,27 @@ await p.waitForSelector(".blackout");
 await consolePage.keyboard.press("b");
 await consolePage.getByTitle("進む").click();
 await p.waitForSelector('.present :text("本日の内容")');
-await p.keyboard.press("g");
-await p.locator(".overview button").nth(3).click();
+await controls.getByTitle("スライド一覧 (G)").click();
+await p.screenshot({
+  path: "/tmp/lamina-overview.png",
+  animations: "disabled",
+});
+await p.locator(".overview > button").nth(3).click();
 await p.waitForSelector(".present .katex");
 await p.keyboard.press("Escape");
+await p.waitForSelector(".present", { state: "detached" });
+await p.setViewportSize({ width: 320, height: 640 });
+await p.keyboard.press("F5");
+await controls.waitFor();
+const bar = await controls.boundingBox();
+assert.ok(bar.x >= 0 && bar.x + bar.width >= 304 && bar.x + bar.width <= 320);
+assert.ok(bar.y + bar.height >= 624 && bar.y + bar.height <= 640);
+await next.tap();
+await screen.getByText("本日の内容").waitFor();
+await controls.getByTitle("スライドショーの終了").tap();
 await p.waitForSelector(".present", { state: "detached" });
 assert.deepEqual(errors, []);
 await b.close();
 console.log(
-  "Presenter notes, reveals, pen, blackout, overview and navigation passed",
+  "Presenter notes, reveals, laser, pen, blackout, overview and navigation passed",
 );

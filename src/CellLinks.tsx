@@ -206,7 +206,7 @@ export function CellDialog({
       ) : (
         <p>先に表かグラフを挿入してください。</p>
       )}
-      <div className="labActions">
+      <div className="dialogActions">
         {target?.cellLink && (
           <button onClick={() => save({ ...target, cellLink: undefined })}>
             現在の値で固定

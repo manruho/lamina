@@ -9,7 +9,8 @@ import {
   Sun,
   Save,
   Maximize,
-  MousePointer2,
+  Ellipsis,
+  Laser,
   PenLine,
   ChevronLeft,
   ChevronRight,
@@ -19,15 +20,15 @@ import {
   MonitorOff,
   X,
   Timer,
-  Dot,
   Eraser,
   Grid2X2,
+  Search,
+  ZoomIn,
 } from "lucide-react";
 import { type Deck, type Slide } from "./model";
 import { Motion, timing } from "./motion";
 import { classic, keyframes, transitionKey } from "./effects";
 import { clock } from "./Talks";
-import { ZoomIn } from "lucide-react";
 import { Render } from "./Visual";
 import "./presenter.css";
 
@@ -205,6 +206,18 @@ export function Presenter({
   const [supplement, onlyExtra] = useState(false);
   const [search, query] = useState("");
   const [magnify, zoom] = useState(false);
+  const [more, showMore] = useState(false);
+  const moreButton = useRef<HTMLButtonElement>(null);
+  function toggleTool(mode: "pen" | "laser") {
+    showMore(false);
+    blank(false);
+    zoom(false);
+    setTool(tool === mode ? "pointer" : mode);
+  }
+  function toggleZoom() {
+    setTool("pointer");
+    zoom(!magnify);
+  }
   const [origin, focus] = useState("50% 50%");
   const previous = useRef<{ index: number; step: number } | null>(null);
   const resume = useRef({ index: 0, step: 0 });
@@ -212,11 +225,41 @@ export function Presenter({
   const mainCount = firstExtra < 0 ? slides.length : firstExtra;
   const endIndex = s.appendix ? slides.length : mainCount;
   function browse(extra = false) {
+    showMore(false);
+    blank(false);
     query("");
     onlyExtra(extra);
     grid(true);
   }
   const laser = useRef<HTMLDivElement>(null);
+  const deskLaser = useRef<HTMLDivElement>(null);
+  function aim(ev: PointerEvent<Element>) {
+    const rect = ev.currentTarget.getBoundingClientRect();
+    const x = (ev.clientX - rect.left) / rect.width;
+    const y = (ev.clientY - rect.top) / rect.height;
+    for (const dot of [laser.current, deskLaser.current]) {
+      if (!dot) continue;
+      dot.hidden = x < 0 || x > 1 || y < 0 || y > 1;
+      dot.style.left = x * 100 + "%";
+      dot.style.top = y * 100 + "%";
+    }
+  }
+  function hideLaser() {
+    if (laser.current) laser.current.hidden = true;
+    if (deskLaser.current) deskLaser.current.hidden = true;
+  }
+  const laserEvents =
+    tool === "laser"
+      ? {
+          onPointerMove: aim,
+          onPointerDown: aim,
+          onPointerLeave: hideLaser,
+          onPointerCancel: hideLaser,
+          onPointerUp: (ev: PointerEvent<Element>) => {
+            if (ev.pointerType !== "mouse") hideLaser();
+          },
+        }
+      : undefined;
   const [still, freeze] = useState(false);
   const count = (i: number) => (slides[i] ? timing(slides[i]).steps : 0);
   const max = count(n);
@@ -237,6 +280,7 @@ export function Presenter({
   }
   function jump(i: number, last = false, savedStep?: number) {
     if (i < 0 || i >= slides.length) return;
+    showMore(false);
     if (i !== n) previous.current = { index: n, step };
     if (!s.appendix && slides[i].appendix) resume.current = { index: n, step };
     zoom(false);
@@ -254,11 +298,11 @@ export function Presenter({
     if (target > n) capture();
     jump(target);
   }
-  function next() {
+  function next(skipSteps = false) {
     if (black) return blank(false);
     if (rehearse && step === max && n === endIndex - 1) return capture(true);
     capture();
-    if (step < max) {
+    if (step < max && !skipSteps) {
       freeze(false);
       reveal(step + 1);
     } else if (n + 1 < endIndex) jump(n + 1);
@@ -267,9 +311,9 @@ export function Presenter({
       jump(0);
     } else if (delay) pause(true);
   }
-  function prev() {
+  function prev(skipSteps = false) {
     if (black) return blank(false);
-    if (step > 0) {
+    if (step > 0 && !skipSteps) {
       began.current = performance.now();
       freeze(true);
       reveal(step - 1);
@@ -286,6 +330,12 @@ export function Presenter({
   useEffect(() => {
     function key(ev: KeyboardEvent) {
       const k = ev.key.toLowerCase();
+      if (more && k === "escape") {
+        showMore(false);
+        moreButton.current?.focus();
+        ev.preventDefault();
+        return;
+      }
       if (
         (ev.target as Element)?.closest?.(".deskTools") &&
         (k === " " || k === "enter")
@@ -341,15 +391,16 @@ export function Presenter({
       else if (k === "z" && (ev.metaKey || ev.ctrlKey))
         draw({ ...strokes, [s.id]: lines.slice(0, -1) });
       else if (k === "g") browse();
-      else if (k === "z") zoom(!magnify);
+      else if (k === "z") toggleZoom();
       else if (k === "q" && firstExtra >= 0)
         s.appendix
           ? jump(resume.current.index, true, resume.current.step)
           : browse(true);
-      else if (k === "p") setTool(tool === "pen" ? "pointer" : "pen");
-      else if (k === "l") setTool(tool === "laser" ? "pointer" : "laser");
+      else if (k === "p") toggleTool("pen");
+      else if (k === "l") toggleTool("laser");
       else if (k === "e") draw({ ...strokes, [s.id]: [] });
       else return;
+      showMore(false);
       ev.preventDefault();
     }
     window.addEventListener("keydown", key);
@@ -360,14 +411,10 @@ export function Presenter({
     };
   });
   function point(ev: PointerEvent<SVGSVGElement>, start: boolean) {
+    if (more || tool !== "pen" || !ev.buttons) return;
     const r = ev.currentTarget.getBoundingClientRect();
     const x = ((ev.clientX - r.x) * width) / r.width,
       y = ((ev.clientY - r.y) * 720) / r.height;
-    if (tool === "laser" && laser.current) {
-      laser.current.style.left = (x / width) * 100 + "%";
-      laser.current.style.top = (y / 720) * 100 + "%";
-    }
-    if (tool !== "pen" || !ev.buttons) return;
     if (start) ev.currentTarget.setPointerCapture(ev.pointerId);
     const pair = Math.round(x) + " " + Math.round(y);
     draw((prev) => ({
@@ -375,62 +422,78 @@ export function Presenter({
       [s.id]: drawStroke(prev[s.id] ?? [], pair, color, weight, start),
     }));
   }
-  const nav = (
+  const pageNumber = s.appendix
+    ? "補足 " + (n - mainCount + 1)
+    : n + 1 + " / " + mainCount;
+  const laserButton = (
+    <button
+      title="レーザーポインター (L)"
+      aria-pressed={tool === "laser"}
+      onClick={() => toggleTool("laser")}
+    >
+      <Laser />
+      <span>レーザー</span>
+    </button>
+  );
+  const screenButtons = (
     <>
-      <button title="戻る" onClick={prev}>
-        <ChevronLeft />
-      </button>
-      {s.appendix ? "補足 " + (n - mainCount + 1) : n + 1 + " / " + mainCount}
-      {max > 0 && (
-        <small>
-          {step} / {max}
-        </small>
-      )}
-      <button title="進む" onClick={next}>
-        <ChevronRight />
-      </button>
       <button
         title="暗転 (B)"
-        className={black ? "active" : ""}
+        aria-pressed={black && !white}
         onClick={() => {
           light(false);
           blank(!black || white);
         }}
       >
         <MonitorOff />
+        <span>暗転</span>
+        <kbd>B</kbd>
       </button>
       <button
         title="白い画面 (W)"
+        aria-pressed={black && white}
         onClick={() => {
           light(true);
           blank(!black || !white);
         }}
       >
         <Sun />
-      </button>
-      {rehearse ? (
-        <button title="記録を保存して終了" onClick={finish}>
-          <Save />
-          記録を保存
-        </button>
-      ) : delay ? (
-        <button
-          title={paused ? "自動送りを再開 (S)" : "自動送りを一時停止 (S)"}
-          onClick={() => pause(!paused)}
-        >
-          {paused ? <Play /> : <Pause />}
-        </button>
-      ) : null}
-      <button title="終了" onClick={stop}>
-        <X />
+        <span>白い画面</span>
+        <kbd>W</kbd>
       </button>
     </>
   );
+  const timingButton = rehearse ? (
+    <button title="記録を保存して終了" onClick={finish}>
+      <Save />
+      <span>記録を保存</span>
+    </button>
+  ) : delay ? (
+    <button
+      title={paused ? "自動送りを再開 (S)" : "自動送りを一時停止 (S)"}
+      onClick={() => pause(!paused)}
+    >
+      {paused ? <Play /> : <Pause />}
+    </button>
+  ) : null;
+  const exitButton = (
+    <button className="endShow" title="スライドショーの終了" onClick={stop}>
+      <X />
+      <span>終了</span>
+    </button>
+  );
+  // Timing rehearsal records each reveal, so its arrows also visit every step.
+  const canAdvance =
+    black ||
+    rehearse ||
+    n + 1 < endIndex ||
+    (deck.loop && !s.appendix && !practice);
   return (
     <>
       <div
         className="present"
         onClick={(ev) => {
+          if (more) return showMore(false);
           if (magnify) return zoom(false);
           const link = (ev.target as Element).closest<HTMLElement>(
             "[data-link]",
@@ -448,7 +511,7 @@ export function Presenter({
               window.open(link, "_blank", "noopener,noreferrer");
             return;
           }
-          if (tool !== "pen" || black) next();
+          if (tool === "pointer" || black) next();
         }}
       >
         <div
@@ -488,8 +551,10 @@ export function Presenter({
           <svg
             className={"ink " + tool}
             viewBox={"0 0 " + width + " 720"}
-            onPointerDown={(ev) => point(ev, true)}
-            onPointerMove={(ev) => point(ev, false)}
+            {...(laserEvents ?? {
+              onPointerDown: (ev) => point(ev, true),
+              onPointerMove: (ev) => point(ev, false),
+            })}
           >
             {lines.map(({ path, color, weight }, i) => (
               <path
@@ -504,16 +569,24 @@ export function Presenter({
               />
             ))}
           </svg>
-          {tool === "laser" && <div className="redDot" ref={laser} />}
+          {tool === "laser" && <div className="redDot" ref={laser} hidden />}
         </div>
         {overview && (
           <div className="overview" onClick={(ev) => ev.stopPropagation()}>
             <div className="overviewSearch">
-              <input
-                placeholder={supplement ? "補足資料を検索" : "スライドを検索"}
-                value={search}
-                onChange={(ev) => query(ev.target.value)}
-              />
+              <Grid2X2 />
+              {supplement ? "補足資料" : "スライド一覧"}
+              <label>
+                <Search />
+                <input
+                  placeholder={supplement ? "補足資料を検索" : "スライドを検索"}
+                  value={search}
+                  onChange={(ev) => query(ev.target.value)}
+                />
+              </label>
+              <button title="閉じる" onClick={() => grid(false)}>
+                <X />
+              </button>
             </div>
             {slides.map(
               (v, i) =>
@@ -541,7 +614,6 @@ export function Presenter({
                   </button>
                 ),
             )}
-            <button onClick={() => grid(false)}>閉じる</button>
           </div>
         )}
         {black && (
@@ -552,132 +624,224 @@ export function Presenter({
         )}
         {digits && <output className="jumpNumber">{digits}</output>}
         {rehearse && (
-          <div className="recordClock">
+          <div className="recordClock" hidden={overview || black}>
             <Clock minutes={deck.minutes} page={s} />
           </div>
         )}
-        <div className="controls" onClick={(ev) => ev.stopPropagation()}>
-          <button
-            title="全画面"
-            onClick={() =>
-              document.documentElement.requestFullscreen?.().catch(() => {})
-            }
-          >
-            <Maximize />
-          </button>
-          {(["pointer", "pen", "laser"] as Tool[]).map((mode, i) => (
-            <button
-              key={mode}
-              className={mode === tool ? "active" : ""}
-              title={["ポインター", "ペン (P)", "レーザー (L)"][i]}
-              onClick={() => setTool(mode)}
-            >
-              {[<MousePointer2 />, <PenLine />, <Dot />][i]}
-            </button>
-          ))}
-          {tool === "pen" && (
-            <>
-              <input
-                type="color"
-                title="ペンの色"
-                value={color}
-                onChange={(ev) => paint(ev.target.value)}
-              />
-              <select
-                title="ペンの太さ"
-                value={weight}
-                onChange={(ev) => size(Number(ev.target.value))}
-              >
-                <option value={2}>細</option>
-                <option value={5}>中</option>
-                <option value={9}>太</option>
-                <option value={22}>蛍光ペン</option>
-              </select>
-              <button
-                title="ひと筆戻す"
-                disabled={!lines.length}
-                onClick={() => draw({ ...strokes, [s.id]: lines.slice(0, -1) })}
-              >
-                <Undo2 />
-              </button>
-            </>
-          )}
-          <button
-            title="消去 (E)"
-            onClick={() => draw({ ...strokes, [s.id]: [] })}
-          >
-            <Eraser />
-          </button>
-          {lines.length > 0 && !sourceIds.has(s.id) && (
-            <small>参考文献の書き込みは発表中のみ表示</small>
-          )}
-          {canSave && (
-            <button title="書き込みをスライドに保存" onClick={saveStrokes}>
-              <Save />
-            </button>
-          )}
-          <button
-            title="拡大 (Z)"
-            className={magnify ? "active" : ""}
-            onClick={() => {
-              setTool("pointer");
-              zoom(!magnify);
+        {!overview && (
+          <div
+            className="controls"
+            role="group"
+            aria-label="スライドショーの操作"
+            onClick={(ev) => {
+              ev.stopPropagation();
+              if (!moreButton.current?.contains(ev.target as Node))
+                showMore(false);
             }}
           >
-            <ZoomIn />
-          </button>
-          {firstExtra >= 0 && (
+            {more && (
+              <div className="showMenu" role="group" aria-label="その他の操作">
+                <button autoFocus onClick={() => browse()}>
+                  <Grid2X2 />
+                  スライド一覧<kbd>G</kbd>
+                </button>
+                <button
+                  title="直前に表示したスライド (Alt + ←)"
+                  onClick={goBack}
+                  disabled={!previous.current}
+                >
+                  <CornerUpLeft />
+                  直前のスライドに戻る<kbd>Alt + ←</kbd>
+                </button>
+                {firstExtra >= 0 && (
+                  <button
+                    title="補足資料 (Q)"
+                    onClick={() =>
+                      s.appendix
+                        ? jump(resume.current.index, true, resume.current.step)
+                        : browse(true)
+                    }
+                  >
+                    <Grid2X2 />
+                    {s.appendix ? "本編へ戻る" : "補足資料"}
+                    <kbd>Q</kbd>
+                  </button>
+                )}
+                <hr />
+                <button
+                  title="拡大 (Z)"
+                  aria-pressed={magnify}
+                  onClick={toggleZoom}
+                >
+                  <ZoomIn />
+                  拡大<kbd>Z</kbd>
+                </button>
+                {screenButtons}
+                {!document.fullscreenElement && document.fullscreenEnabled && (
+                  <button
+                    onClick={() =>
+                      document.documentElement
+                        .requestFullscreen()
+                        .catch(() => {})
+                    }
+                  >
+                    <Maximize />
+                    全画面
+                  </button>
+                )}
+              </div>
+            )}
+            {!more && (tool === "pen" || canSave) && (
+              <div className="penTools">
+                {tool === "pen" && (
+                  <>
+                    <input
+                      type="color"
+                      title="ペンの色"
+                      value={color}
+                      onChange={(ev) => paint(ev.target.value)}
+                    />
+                    <select
+                      title="ペンの太さ"
+                      value={weight}
+                      onChange={(ev) => size(Number(ev.target.value))}
+                    >
+                      <option value={2}>細</option>
+                      <option value={5}>中</option>
+                      <option value={9}>太</option>
+                      <option value={22}>蛍光ペン</option>
+                    </select>
+                    <button
+                      title="ひと筆戻す"
+                      disabled={!lines.length}
+                      onClick={() =>
+                        draw({ ...strokes, [s.id]: lines.slice(0, -1) })
+                      }
+                    >
+                      <Undo2 />
+                    </button>
+                    <button
+                      title="消去 (E)"
+                      disabled={!lines.length}
+                      onClick={() => draw({ ...strokes, [s.id]: [] })}
+                    >
+                      <Eraser />
+                    </button>
+                  </>
+                )}
+                {lines.length > 0 && !sourceIds.has(s.id) && (
+                  <small>参考文献の書き込みは発表中のみ表示</small>
+                )}
+                {canSave && (
+                  <button
+                    title="書き込みをスライドに保存"
+                    onClick={saveStrokes}
+                  >
+                    <Save />
+                  </button>
+                )}
+              </div>
+            )}
             <button
-              title="補足資料 (Q)"
-              onClick={() =>
-                s.appendix
-                  ? jump(resume.current.index, true, resume.current.step)
-                  : browse(true)
-              }
+              title="前のスライド"
+              disabled={!black && n === 0 && !(rehearse && step > 0)}
+              onClick={() => prev(!rehearse)}
             >
-              {s.appendix ? "本編へ" : "補足"}
+              <ChevronLeft />
             </button>
-          )}
-          <button
-            title="直前に表示したスライド (Alt + ←)"
-            onClick={goBack}
-            disabled={!previous.current}
-          >
-            <CornerUpLeft />
-          </button>
-          <button
-            title="一覧 (G)"
-            onClick={() => (overview ? grid(false) : browse())}
-          >
-            <Grid2X2 />
-          </button>
-          <i />
-          {nav}
-        </div>
+            <button
+              className="pageCount"
+              title="スライド一覧 (G)"
+              onClick={() => browse()}
+            >
+              {pageNumber}
+              {max > 0 && (
+                <small>
+                  段階 {step} / {max}
+                </small>
+              )}
+            </button>
+            <button
+              title="次のスライド"
+              disabled={!canAdvance}
+              onClick={() => next(!rehearse)}
+            >
+              <ChevronRight />
+            </button>
+            <i />
+            {laserButton}
+            <button
+              title="ペン (P)"
+              aria-pressed={tool === "pen"}
+              onClick={() => toggleTool("pen")}
+            >
+              <PenLine />
+            </button>
+            {timingButton}
+            <button
+              ref={moreButton}
+              title="その他の操作"
+              aria-expanded={more}
+              onClick={() => showMore(!more)}
+            >
+              <Ellipsis />
+            </button>
+            <i />
+            {exitButton}
+          </div>
+        )}
       </div>
       {desk &&
         !desk.closed &&
         createPortal(
           <div className="desk">
-            <div className="row">
+            <div className="row deskHeader">
               <Clock minutes={deck.minutes} page={s} />
-              <div className="row">{nav}</div>
+              <div className="row deskNav">
+                <button title="戻る" onClick={() => prev()}>
+                  <ChevronLeft />
+                </button>
+                {pageNumber}
+                {max > 0 && (
+                  <small>
+                    段階 {step} / {max}
+                  </small>
+                )}
+                <button title="進む" onClick={() => next()}>
+                  <ChevronRight />
+                </button>
+                {laserButton}
+                {screenButtons}
+                {timingButton}
+                {exitButton}
+              </div>
             </div>
             <div className="deskGrid">
               <div>
-                <div className="screen" style={{ aspectRatio: width + "/720" }}>
+                <div
+                  className={tool === "laser" ? "screen laser" : "screen"}
+                  style={{ aspectRatio: width + "/720" }}
+                  {...laserEvents}
+                >
                   <Paper width={width} s={s} step={step} still={still} />
+                  {tool === "laser" && (
+                    <div className="redDot" ref={deskLaser} hidden />
+                  )}
                 </div>
               </div>
               <div>
-                <h3>次のスライド</h3>
-                {n + 1 !== mainCount && slides[n + 1] && (
-                  <div
-                    className="screen"
-                    style={{ aspectRatio: width + "/720" }}
-                  >
-                    <Paper width={width} s={slides[n + 1]} />
-                  </div>
+                {n + 1 < endIndex ? (
+                  <>
+                    <h3>次のスライド</h3>
+                    <div
+                      className="screen"
+                      style={{ aspectRatio: width + "/720" }}
+                    >
+                      <Paper width={width} s={slides[n + 1]} />
+                    </div>
+                  </>
+                ) : (
+                  <h3>最後のスライドです</h3>
                 )}
               </div>
             </div>

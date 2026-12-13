@@ -260,7 +260,7 @@ export function Derivation({
       <small>
         発表中はクリックで次の式へ進みます。編集・印刷では式全体を表示します。
       </small>
-      <div className="labActions">
+      <div className="dialogActions">
         {target?.derivation && (
           <button onClick={() => save({ ...target, derivation: undefined })}>
             通常の数式に戻す

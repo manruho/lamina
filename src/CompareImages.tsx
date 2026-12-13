@@ -246,7 +246,7 @@ export function CompareImages({
           )}
         </div>
       </div>
-      <div className="labActions">
+      <div className="dialogActions">
         <small>ラベルは挿入後も編集できます</small>
         <button
           className="primary"
