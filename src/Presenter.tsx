@@ -428,7 +428,6 @@ export function Presenter({
             } else if (link.startsWith("#")) {
               const to = slides.findIndex((v) => "#" + v.id === link);
               if (to >= 0) jump(to);
-              else next();
             } else if (/^https?:\/\//i.test(link))
               window.open(link, "_blank", "noopener,noreferrer");
             return;

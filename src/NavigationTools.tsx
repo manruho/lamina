@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { Dialog, type DeckToolProps } from "./DeckTools";
-import { item, slide, slideHeading, uid, blue, type Item } from "./model";
+import {
+  item,
+  slide,
+  slideHeading,
+  uid,
+  blue,
+  type Item,
+  type Slide,
+} from "./model";
+import { mainSlide } from "./Talks";
 import { actions, jumpPrefix, type Jump } from "./navigation";
 import { placeInSpace } from "./geometry";
 import { raster } from "./raster";
@@ -83,8 +92,10 @@ export function ThumbnailIndex({ deck, n, close, save }: DeckToolProps) {
       active.current = false;
     };
   }, []);
+  const available = (s: Slide) =>
+    s.appendix ? !s.skip : mainSlide(s, deck.minutes);
   const targets = deck.slides.flatMap((s, i) =>
-    !s.skip && ids.includes(s.id) ? [i] : [],
+    available(s) && ids.includes(s.id) ? [i] : [],
   );
   async function generate() {
     wait(true);
@@ -213,7 +224,7 @@ export function ThumbnailIndex({ deck, n, close, save }: DeckToolProps) {
           onClick={() =>
             pick(
               deck.slides
-                .filter((s) => !s.skip && s.section)
+                .filter((s) => available(s) && s.section)
                 .slice(0, 9)
                 .map((s) => s.id),
             )
@@ -234,7 +245,9 @@ export function ThumbnailIndex({ deck, n, close, save }: DeckToolProps) {
               type="checkbox"
               checked={ids.includes(s.id)}
               disabled={
-                busy || s.skip || (ids.length >= 9 && !ids.includes(s.id))
+                busy ||
+                !available(s) ||
+                (ids.length >= 9 && !ids.includes(s.id))
               }
               onChange={(e) =>
                 pick(
@@ -246,7 +259,11 @@ export function ThumbnailIndex({ deck, n, close, save }: DeckToolProps) {
             />
             <span>
               {i + 1}. {slideHeading(s)}
-              {s.skip ? "（非表示）" : ""}
+              {s.skip
+                ? "（非表示）"
+                : !available(s)
+                  ? "（発表プラン対象外）"
+                  : ""}
             </span>
           </label>
         ))}

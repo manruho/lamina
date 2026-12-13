@@ -101,6 +101,21 @@ assert(
   original.slides[1].items.some((t) => t.value.startsWith("data:image/png")),
 );
 await tab("スライドショー");
+await click("発表プラン");
+await click("5分版");
+await p.getByLabel("5枚目 5分").uncheck();
+await click("発表に適用");
+await tab("挿入");
+await click("サムネイル目次");
+assert(await dialog.getByRole("checkbox").nth(4).isDisabled());
+await dismiss();
+await p.locator(".thumb").nth(1).click();
+await click("発表");
+await p.locator(".present [data-link] img").nth(1).click();
+await p.locator(".present").getByText("目次", { exact: true }).waitFor();
+await dismiss();
+await p.locator(".present").waitFor({ state: "hidden" });
+await tab("スライドショー");
 await click("自動送りを記録");
 await p.locator('.present img[alt="顕微鏡"]').click();
 await p.locator(".present").getByText("目次", { exact: true }).waitFor();
