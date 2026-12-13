@@ -117,6 +117,9 @@ export function formulaSource(t: Item) {
               chartType: t.chartType,
             }
           : {}),
+        language: t.language,
+        highlights: t.highlights,
+        theorem: t.theorem,
         value,
         size,
         color,
@@ -188,7 +191,10 @@ export function restoreSource(el: Item, alt: string, scale: number) {
     align,
     lineHeight,
     opacity,
-    inlineTex: true,
+    inlineTex: !info.language,
+    language: info.language,
+    highlights: info.highlights,
+    theorem: info.theorem,
   });
   if (Array.isArray(info.runs))
     el.runs = info.runs.map(

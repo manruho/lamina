@@ -1,0 +1,262 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+const browser = await chromium.launch();
+const p = await browser.newPage({
+  viewport: { width: 1440, height: 900 },
+  serviceWorkers: "block",
+});
+p.setDefaultTimeout(7000);
+const errors = [];
+p.on("pageerror", (e) => {
+  errors.push(e);
+  console.log(e);
+});
+const click = (name) =>
+  p.getByRole("button", { name, exact: true }).first().click();
+const tab = (name) => p.getByRole("tab", { name, exact: true }).click();
+const escape = () => p.keyboard.press("Escape");
+const sheet = p.locator(".sheet");
+const dialog = p.locator(".researchDialog");
+const upload = p.locator('input[accept*=".lamina"]');
+async function exportAs(name) {
+  await click("書き出し");
+  const file = p.waitForEvent("download");
+  await click(name);
+  return (await file).path();
+}
+await p.goto(process.argv[2] || "http://localhost:4173/");
+await click("ファイル");
+await click("新規作成");
+await p.getByLabel("用紙サイズ").selectOption("A0");
+await tab("研究");
+await click("共有マクロ");
+await p.getByLabel("マクロ定義").fill("\\newcommand{\\field}[1]{\\mathbb{#1}}");
+await click("全スライドに適用");
+await click("数式");
+const tex = p.getByLabel("LaTeX", { exact: true });
+await tex.fill("x \\in \\field{R}");
+await tex.evaluate((el) => el.setSelectionRange(0, 1));
+await p.getByTitle("ステップ 1 で強調").click();
+assert.equal(await tex.inputValue(), "\\stepA{x} \\in \\field{R}");
+await sheet.locator('.equation .katex [style*="royalblue"]').first().waitFor();
+assert.equal(await p.locator(".texWarning").count(), 0);
+await click("自動採番");
+assert.match(await sheet.textContent(), /式 \(1\)/);
+await p
+  .locator('input[accept="image/*"]')
+  .setInputFiles({
+    name: "plot.svg",
+    mimeType: "image/svg+xml",
+    buffer: Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="120"><path d="M0 100L300 15" stroke="blue"/></svg>',
+    ),
+  });
+await sheet.locator("img").waitFor();
+await p.evaluate(() => document.fonts.ready);
+const pdf = await p.pdf({
+  preferCSSPageSize: true,
+  printBackground: true,
+  path: "/tmp/academic.pdf",
+});
+const raw = pdf.toString("latin1");
+assert.match(raw, /KaTeX/);
+assert.ok(!raw.includes("/Subtype /Image"));
+assert.equal((raw.match(/\/Type \/Page\b/g) || []).length, 1);
+assert.match(raw, /\/MediaBox \[0 0 337\d[^ ]* 238\d/);
+await p.keyboard.press("F5");
+const marked = p.locator('.present .katex [style*="royalblue"]');
+await p.locator(".present .katex").waitFor();
+assert.equal(await marked.count(), 0);
+await p.keyboard.press("ArrowRight");
+await marked.first().waitFor();
+await escape();
+await tab("研究");
+await click("Markdown");
+await dialog
+  .locator("textarea")
+  .fill("# Results\n- **Domain** $\\field{C}$\n---\n# Backup");
+await click("現在のページの後に追加");
+await sheet.locator(".mathInText .katex").waitFor();
+await click("定理・証明");
+await dialog
+  .locator("textarea")
+  .fill("For any $x \\in \\field{R}$, we have $x^2 \\geq 0$.");
+await dialog.getByRole("button", { name: "挿入" }).click();
+assert.match(await sheet.textContent(), /定理 1/);
+await click("相互参照");
+await dialog.getByText("式 (1)", { exact: true }).click();
+assert.match(await sheet.textContent(), /式 \(1\)/);
+await escape();
+await p.screenshot({ path: "/tmp/academic.png" });
+await click("発表プラン");
+await click("5分版");
+await dialog.getByLabel("1枚目 5分").uncheck();
+await dialog.getByLabel("3枚目 補足").check();
+await dialog.getByLabel("2枚目 目標秒数").fill("90");
+await click("発表に適用");
+await p.keyboard.press("F5");
+await p.locator(".present .theorem").waitFor();
+await p.keyboard.press("z");
+await p.locator('.present .screen > div[style*="scale(2)"]').waitFor();
+await p.keyboard.press("z");
+await p.keyboard.press("q");
+await p.getByPlaceholder("補足資料を検索").fill("back");
+await p.locator(".overview button").filter({ hasText: "Backup" }).click();
+await p.keyboard.press("q");
+await p.locator(".present .theorem").waitFor();
+await escape();
+await tab("スライドショー");
+await click("リハーサル");
+await p.locator(".present .theorem").waitFor();
+await escape();
+await dialog.getByText("00:00").first().waitFor();
+await escape();
+await tab("研究");
+await click("文献・引用");
+await p.route("https://api.datacite.org/**", (route) =>
+  route.fulfill({
+    json: {
+      data: {
+        attributes: {
+          titles: [{ title: "Sample preprint" }],
+          creators: [{ name: "Doe" }],
+          publicationYear: 2017,
+          doi: "10.48550/arxiv.1706.03762",
+        },
+      },
+    },
+  }),
+);
+await dialog.getByPlaceholder(/arXiv/).fill("https://arxiv.org/abs/1706.03762");
+await click("オンライン検索");
+await click("確認して追加");
+await click("文献を追加");
+await click("番号引用");
+assert.match(await sheet.textContent(), /\[1\]/);
+assert.match(
+  await p.locator(".print .paper").last().textContent(),
+  /参考文献.*Sample preprint/,
+);
+const json = await exportAs("JSON（Git 用）");
+const data = JSON.parse(await readFile(json, "utf8"));
+assert.equal(data.slides.length, 3);
+assert.equal(data.minutes, 5);
+assert.equal(data.slides[1].seconds, 90);
+assert.ok(data.slides[1].practice >= 0);
+const html = await exportAs("HTML スライド");
+const viewer = await browser.newPage();
+await viewer.context().setOffline(true);
+await viewer.setContent(await readFile(html, "utf8"));
+assert.equal(await viewer.locator(".frame").count(), 4);
+await viewer.close();
+await upload.setInputFiles({
+  name: "roundtrip.lamina.json",
+  mimeType: "application/json",
+  buffer: Buffer.from(JSON.stringify(data)),
+});
+await sheet.locator(".equation .katex").waitFor();
+await tab("研究");
+await click("コード");
+await sheet.locator(".highlightLine .hljs-keyword").waitFor();
+await click("グラフ");
+await click("データを編集");
+const input = p.locator(".dataDialog input[type=file]");
+await input.setInputFiles({
+  name: "plot.json",
+  mimeType: "application/json",
+  buffer: Buffer.from('[{"x":"a","y":42},{"x":"b","y":21}]'),
+});
+await p.locator(".dataDialog").getByTitle("ヒートマップ").click();
+await p.locator(".dataPreview .heatmap").getByText("42").waitFor();
+await input.setInputFiles({
+  name: "table.tex",
+  mimeType: "text/plain",
+  buffer: Buffer.from(
+    "\\begin{tabular}{cc} x & y \\\\ a & 12 \\\\ b & 24 \\\\ \\end{tabular}",
+  ),
+});
+await p.locator(".dataPreview .heatmap").getByText("24").waitFor();
+await p.evaluate(() => {
+  window.csv = "x,y\na,81";
+  window.showOpenFilePicker = async () => [
+    {
+      name: "experiment.csv",
+      getFile: async () => new File([window.csv], "experiment.csv"),
+    },
+  ];
+});
+await click("元データを連携");
+await p.locator(".dataPreview .heatmap").getByText("81").waitFor();
+await click("適用");
+await sheet.locator(".heatmap").dblclick();
+await p.evaluate(() => (window.csv = "x,y\na,95"));
+await click("experiment.csv から更新");
+await p.locator(".dataPreview .heatmap").getByText("95").waitFor();
+await click("適用");
+await sheet.locator(".heatmap").getByText("95").waitFor();
+await click("ファイル");
+await click("新規作成");
+await tab("研究");
+await click("コードから作図");
+await dialog.getByAltText("作図プレビュー").waitFor();
+await click("SVG を挿入");
+await sheet.locator("img").dblclick();
+await click("量子回路");
+await dialog.getByAltText("作図プレビュー").waitFor();
+await click("図を更新");
+await sheet.locator("img").evaluate((img) => img.decode());
+await escape();
+await click("化学式");
+await sheet.locator(".equation .katex").waitFor();
+await escape();
+await p.screenshot({ path: "/tmp/figure.png" });
+await click("文献・引用");
+await click("BibTeX 読み込み");
+await dialog
+  .locator("textarea")
+  .fill('[{"title":"Quantum optics","author":[{"family":"Doe"}]}]');
+await click("取り込む");
+await dialog.getByRole("status").waitFor();
+await click("番号引用");
+const archive = await exportAs("Lamina ファイル");
+await upload.setInputFiles({
+  name: "graph.lamina",
+  mimeType: "application/zip",
+  buffer: await readFile(archive),
+});
+await tab("研究");
+await sheet.locator("img").dblclick();
+assert.match(await p.getByLabel("作図ソース").inputValue(), /quantikz/);
+await escape();
+// Reordering slides should change the numbers and the bibliography together.
+await click("Markdown");
+await dialog.locator("textarea").fill("# Second paper");
+await click("現在のページの後に追加");
+await click("文献・引用");
+await p.route("https://api.crossref.org/**", (route) =>
+  route.fulfill({
+    json: { message: { title: ["Another paper"], DOI: "10.1234/a" } },
+  }),
+);
+await dialog.getByPlaceholder(/arXiv/).fill("https://doi.org/10.1234/a");
+await click("オンライン検索");
+await click("確認して追加");
+await click("文献を追加");
+await click("番号引用");
+assert.match(await sheet.textContent(), /\[2\]/);
+await p.getByTitle("スライド一覧", { exact: true }).click();
+await p.getByTitle("前に移動", { exact: true }).click();
+assert.match(
+  await p.locator(".sortPage").first().textContent(),
+  /Second paper.*\[1\]/,
+);
+assert.match(
+  await p.locator(".print .paper").last().textContent(),
+  /Another paper.*Quantum optics/,
+);
+assert.deepEqual(errors, []);
+await browser.close();
+console.log(
+  "Shared LaTeX, staged highlighting, vector poster, blocks, talks, references, offline sharing and data import passed",
+);

@@ -1,5 +1,6 @@
 import { type Item, type Slide } from "./model";
 import { Visual, style } from "./Visual";
+import { StageContext, lastMark } from "./Formula";
 export const effects = {
   fade: "フェード",
   slide: "スライド",
@@ -32,11 +33,18 @@ export function timing(s: Slide) {
     latest = Math.max(latest, base + end);
     return { t, index, click, start, duration, preview: base + start };
   });
+  const byId = new Map(cues.map((c) => [c.t.id, c]));
   return {
     cues,
-    steps: click,
+    steps: s.items.reduce(
+      (max, t) =>
+        t.kind === "math" && !t.hidden && !t.exit
+          ? Math.max(max, (byId.get(t.id)?.click ?? 0) + lastMark(t.value))
+          : max,
+      click,
+    ),
     length: latest,
-    byId: new Map(cues.map((c) => [c.t.id, c])),
+    byId,
   };
 }
 export function Motion({
@@ -83,7 +91,11 @@ export function Motion({
               : {}),
           }}
         >
-          <Visual e={t} />
+          <StageContext
+            value={step === undefined ? undefined : step - (c?.click ?? 0)}
+          >
+            <Visual e={t} />
+          </StageContext>
         </div>
       );
     });

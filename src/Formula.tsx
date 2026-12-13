@@ -1,15 +1,38 @@
 import katex from "katex";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import "katex/contrib/mhchem";
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { AlertTriangle, Check } from "lucide-react";
 import { segments } from "./runs";
 import type { Item } from "./model";
 import "katex/dist/katex.min.css";
 import "./formula.css";
 
-export function typeset(value: string, display = true, strict = false) {
+export const MacroContext = createContext("");
+export const StageContext = createContext<number | undefined>(undefined);
+const marks = ["\\stepA", "\\stepB", "\\stepC", "\\stepD", "\\stepE"];
+export function lastMark(value: string) {
+  return marks.reduce(
+    (last, mark, i) => (value.includes(mark + "{") ? i + 1 : last),
+    0,
+  );
+}
+export function typeset(
+  value: string,
+  display = true,
+  strict = false,
+  preamble = "",
+  step?: number,
+) {
   try {
     return {
-      __html: katex.renderToString(value, {
+      __html: katex.renderToString(preamble ? preamble + "\n" + value : value, {
         displayMode: display,
         output: "html",
         throwOnError: strict,
@@ -17,6 +40,14 @@ export function typeset(value: string, display = true, strict = false) {
         maxSize: 20,
         maxExpand: 500,
         macros: {
+          ...Object.fromEntries(
+            marks.map((name, i) => [
+              name,
+              step === undefined || step === i + 1
+                ? "\\textcolor{royalblue}{#1}"
+                : "{#1}",
+            ]),
+          ),
           "\\ket": "\\left|#1\\right\\rangle",
           "\\bra": "\\left\\langle#1\\right|",
           "\\braket": "\\left\\langle#1\\,\\middle|\\,#2\\right\\rangle",
@@ -34,12 +65,12 @@ export function typeset(value: string, display = true, strict = false) {
 const inlinePattern = () =>
   /(?<!\\)\$(?!\s)([^$\n]+?)(?<![\\\s])\$(?!\d)|\\\((.+?)\\\)/g;
 export const containsMath = (s: string) => inlinePattern().test(s);
-export function formulaError(t: Item) {
+export function formulaError(t: Item, preamble = "") {
   try {
-    if (t.kind === "math") typeset(t.value, true, true);
+    if (t.kind === "math") typeset(t.value, true, true, preamble);
     else if (t.inlineTex !== false)
       for (const match of t.value.matchAll(inlinePattern()))
-        typeset(match[1] ?? match[2], false, true);
+        typeset(match[1] ?? match[2], false, true, preamble);
     return false;
   } catch {
     return true;
@@ -47,6 +78,7 @@ export function formulaError(t: Item) {
 }
 export function TextLayer({ t }: { t: Item }) {
   const chunks = segments(t);
+  const preamble = useContext(MacroContext);
   function render(a: number, b: number) {
     return chunks
       .filter((r) => r.start < b && r.end > a)
@@ -76,7 +108,7 @@ export function TextLayer({ t }: { t: Item }) {
       <span
         key={"eq" + i}
         className="mathInText"
-        dangerouslySetInnerHTML={typeset(m[1] ?? m[2], false)}
+        dangerouslySetInnerHTML={typeset(m[1] ?? m[2], false, false, preamble)}
       />,
     );
     start = i + m[0].length;
@@ -160,6 +192,7 @@ const groups = [
         "シュレーディンガー方程式",
         "i\\hbar\\frac{\\partial}{\\partial t}\\ket{\\psi}=\\hat{H}\\ket{\\psi}",
       ],
+      ["化学反応式", "\\ce{2H2 + O2 -> 2H2O}"],
       ["平均", "\\bar{x}=\\frac{1}{n}\\sum_{i=1}^n x_i"],
       ["連立方程式", "\\begin{cases}x+y=1 \\\\ x-y=0\\end{cases}"],
     ],
@@ -179,6 +212,7 @@ export function FormulaEditor({
   value: string;
   set: (v: string) => void;
 }) {
+  const preamble = useContext(MacroContext);
   const ref = useRef<HTMLTextAreaElement>(null);
   const selection = useRef<[number, number] | null>(null);
   // Commit the placeholder selection before a subsequent edit can start.
@@ -191,12 +225,12 @@ export function FormulaEditor({
   const [tab, switchTo] = useState(0);
   const error = useMemo(() => {
     try {
-      typeset(value, true, true);
+      typeset(value, true, true, preamble);
       return "";
     } catch (err) {
       return String((err as Error).message).replace(/^KaTeX parse error: /, "");
     }
-  }, [value]);
+  }, [value, preamble]);
   function insert(code: string) {
     const el = ref.current!;
     const fresh = value === "E = mc^2" && el.selectionStart === el.selectionEnd;
@@ -232,6 +266,23 @@ export function FormulaEditor({
           {error}
         </small>
       )}
+      <div
+        className="stepMarks"
+        title="式の一部を選択して、発表時に強調するクリック番号を指定"
+      >
+        段階強調
+        {marks.map((name, i) => (
+          <button
+            key={name}
+            className={value.includes(name + "{") ? "active" : ""}
+            title={"ステップ " + (i + 1) + " で強調"}
+            onMouseDown={(ev) => ev.preventDefault()}
+            onClick={() => insert(name + "{§x§}")}
+          >
+            {i + 1}
+          </button>
+        ))}
+      </div>
       <div className="mathTabs">
         {groups.map((g, i) => (
           <button
