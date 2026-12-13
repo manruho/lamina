@@ -73,10 +73,15 @@ export function timing(s: Slide) {
   const cues = list.map((t, index) => {
     let derivationStart = 0;
     const parts = track(t).map((fx, i) => {
-      if (t.derivation && fx.exit && (!fx.trigger || fx.trigger === "click")) {
-        // Reserve the clicks needed to show every row before a manual exit.
+      if (
+        t.derivation &&
+        fx.exit &&
+        (i > 0 || !fx.trigger || fx.trigger === "click")
+      ) {
+        // A chained exit follows the final row. Schedule any rows still to
+        // come so an automatic exit also waits for the last reveal to finish.
         const lastRow = derivationStart + derivationRows(t.value).length - 1;
-        click = Math.max(click, lastRow);
+        while (click < lastRow) schedule({ trigger: "click" });
       }
       const first = schedule(fx);
       if (i === 0 && enters(fx)) derivationStart = first.click;
