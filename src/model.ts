@@ -41,7 +41,25 @@ export type Reference = {
   journal: string;
   doi: string;
 };
+export type Region = { x: number; y: number; w: number; h: number };
+export type PaperSource = {
+  name: string;
+  page: number;
+  figure: string;
+  region: Region;
+  snapshot: string;
+};
+export type CellLink = {
+  source: string;
+  row: number;
+  column: number;
+  before: string;
+  after: string;
+};
 export interface Item extends TextExtras, MotionEffect {
+  derivation?: string[];
+  cellLink?: CellLink;
+  paperSource?: PaperSource;
   tableHeader?: string;
   banded?: boolean;
   firstColumn?: boolean;
@@ -131,6 +149,7 @@ export type Footer = {
 };
 export type Slide = {
   section?: string;
+  questions?: { question: string; answer: string; appendix?: string }[];
   comments?: CommentThread[];
   advanceSeconds?: number;
   timings?: number[];

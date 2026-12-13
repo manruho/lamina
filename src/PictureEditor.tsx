@@ -66,6 +66,8 @@ export function PictureEditor({
         patch({
           value: img.src,
           diagramSource: undefined,
+          paperSource: undefined,
+          ...(original.paperSource ? { alt: file.name } : {}),
           panX: 50,
           panY: 50,
           imageZoom: 1,

@@ -1,4 +1,6 @@
 import { EditorDialog } from "./EditorDialog";
+import { DoiCheck } from "./DoiCheck";
+import { cellReader } from "./CellLinks";
 import { useEffect, useState } from "react";
 import { CheckCircle2, ChevronRight, ListChecks } from "lucide-react";
 import { mode } from "./Data";
@@ -20,6 +22,7 @@ type Issue = {
 
 function inspect(deck: Deck) {
   const issues: Issue[] = [];
+  const readCell = cellReader(deck);
   const pages = document.querySelectorAll<HTMLElement>(".print > .paper");
   const visible = new Set(
     deck.slides.filter((s) => !s.skip).map((s) => "#" + s.id),
@@ -47,6 +50,8 @@ function inspect(deck: Deck) {
           ?.items.some((v) => v.id === t.id)
       )
         return;
+      if (t.cellLink && readCell(t.cellLink) !== t.value)
+        add("数値の連携先がないか、表示値が一致しません");
       if (t.kind === "image" && !t.alt?.trim())
         add("画像の代替テキストがありません");
       const rect = rotated(t);
@@ -157,9 +162,11 @@ export function Preflight({
         </strong>
       </div>
       <div className="researchList">
+        <DoiCheck deck={deck} go={(page) => go({ page, message: "" })} />
         {!issues?.length && results && (
           <div className="researchEmpty">
-            <CheckCircle2 /> チェック項目に問題は見つかりませんでした。
+            <CheckCircle2 />{" "}
+            スライドのチェック項目に問題は見つかりませんでした。
           </div>
         )}
         {issues?.map((issue, i) => {

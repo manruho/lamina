@@ -91,7 +91,7 @@
 .deckTools :is(.deckList,.deckSample) span {
   flex: 1;
 }
-.deckTools span {
+.deckTools span:not(.katex-display, .katex-display *) {
   min-width: 0;
   white-space: nowrap;
   text-overflow: ellipsis;

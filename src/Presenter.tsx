@@ -1,3 +1,4 @@
+import { DeskTools } from "./DeskTools";
 import { destination, jumpAction } from "./navigation";
 import { useState, useEffect, useRef, type PointerEvent } from "react";
 import { drawStroke, type Stroke } from "./Ink";
@@ -35,11 +36,19 @@ export function openConsole() {
   if (!desk) return null;
   desk.document.title = "Lamina • 発表者ツール";
   desk.document.documentElement.lang = "ja";
-  document.querySelectorAll("style,link[rel=stylesheet]").forEach((tag) => {
-    const copy = tag.cloneNode(true) as HTMLLinkElement;
-    if (copy.tagName === "LINK") copy.href = (tag as HTMLLinkElement).href;
-    desk.document.head.appendChild(copy);
-  });
+  // about:blank popups can miss stylesheet requests during their initial navigation.
+  for (const sheet of document.styleSheets) {
+    if (sheet.href && new URL(sheet.href).origin !== location.origin) continue;
+    const style = desk.document.createElement("style");
+    const base = sheet.href || document.baseURI;
+    style.textContent = Array.from(sheet.cssRules, (rule) => rule.cssText)
+      .join("\n")
+      .replace(
+        /url\("([^"]+)"\)/g,
+        (_, url) => 'url("' + new URL(url, base).href + '")',
+      );
+    desk.document.head.appendChild(style);
+  }
   desk.document.body.style.margin = "0";
   return desk;
 }
@@ -277,6 +286,11 @@ export function Presenter({
   useEffect(() => {
     function key(ev: KeyboardEvent) {
       const k = ev.key.toLowerCase();
+      if (
+        (ev.target as Element)?.closest?.(".deskTools") &&
+        (k === " " || k === "enter")
+      )
+        return;
       if (overview) {
         if (
           k === "escape" ||
@@ -667,6 +681,15 @@ export function Presenter({
                 )}
               </div>
             </div>
+            <DeskTools
+              key={s.id}
+              page={s}
+              slides={slides}
+              jump={jump}
+              resume={() =>
+                jump(resume.current.index, true, resume.current.step)
+              }
+            />
             <div className="speakerNotes">{s.notes}</div>
           </div>,
           desk.document.body,

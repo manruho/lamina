@@ -518,12 +518,14 @@ export function SwitchType({
   );
 }
 export function DataEditor({
+  changes,
   initial,
   sources,
   apply,
   close,
 }: {
   initial: Item;
+  changes: (t: Item) => React.ReactNode;
   sources: Map<string, FileSystemFileHandle>;
   apply: (a: Item) => void;
   close: () => void;
@@ -744,6 +746,7 @@ export function DataEditor({
           行列入れ替え
         </button>
       </div>
+      {changes(e)}
       <div className="dataBody" inert={busy}>
         <div className="cells">
           <table>

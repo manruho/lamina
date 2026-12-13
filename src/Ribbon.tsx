@@ -754,11 +754,26 @@ export function Ribbon({
           </>
         ) : active === "研究" ? (
           <>
-            <Group name="組版">{large("tex math macros chem")}</Group>
+            <Group name="図版">{pair("paperFigure compareImages")}</Group>
+            <Group name="組版">
+              {large("tex math")}
+              {pair("derivation macros")}
+              {large("chem")}
+            </Group>
             <Group name="ブロック">{large("theorem code markdown")}</Group>
-            <Group name="参照">{large("number xref references")}</Group>
-            <Group name="データ">{large("table chart figure simulation")}</Group>
-            <Group name="発表">{large("check talks")}</Group>
+            <Group name="参照">
+              {pair("number xref")}
+              {large("references")}
+            </Group>
+            <Group name="データ">
+              {pair("table chart")}
+              {large("figure simulation")}
+              {pair("cellLink notebook")}
+            </Group>
+            <Group name="発表">
+              {large("check")}
+              {pair("talks questions")}
+            </Group>
           </>
         ) : active === "挿入" ? (
           <>
