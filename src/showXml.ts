@@ -1,3 +1,4 @@
+import { transitionKey, transitions } from "./effects";
 import { jumpAction } from "./navigation";
 import { strFromU8, strToU8, type Unzipped } from "fflate";
 import type { Deck, Slide, Item } from "./model";
@@ -13,36 +14,70 @@ function store(doc: Document) {
   return strToU8(new XMLSerializer().serializeToString(doc));
 }
 
+// Prefer native PowerPoint transitions. Use the closest portable equivalent
+// for CSS effects such as blur and fold.
+const pptTransitions: Record<
+  keyof typeof transitions,
+  [string, Record<string, string>?]
+> = {
+  fade: ["fade"],
+  slide: ["push", { dir: "l" }],
+  zoom: ["zoom"],
+  wipe: ["wipe", { dir: "r" }],
+  rise: ["push", { dir: "u" }],
+  drop: ["push", { dir: "d" }],
+  twirl: ["wheel"],
+  iris: ["circle"],
+  turn: ["split"],
+  wipeLeft: ["wipe", { dir: "l" }],
+  wipeUp: ["wipe", { dir: "u" }],
+  wipeDown: ["wipe", { dir: "d" }],
+  splitH: ["split", { orient: "vert", dir: "out" }],
+  splitV: ["split", { orient: "horz", dir: "out" }],
+  box: ["zoom", { dir: "out" }],
+  diamond: ["diamond"],
+  cross: ["plus"],
+  blinds: ["blinds", { dir: "horz" }],
+  wedge: ["wedge"],
+  wheel: ["wheel", { spokes: "4" }],
+  fold: ["split"],
+  focusIn: ["fade"],
+};
+export function readTransition(node: Element | null) {
+  if (!node) return "なし";
+  // Box uses Zoom Out as an export approximation only.
+  if (node.localName === "zoom") return transitions.zoom;
+  const matches = (
+    Object.keys(pptTransitions) as (keyof typeof transitions)[]
+  ).filter((key) => {
+    const [name, attrs] = pptTransitions[key];
+    return (
+      node.localName === name &&
+      Object.entries(attrs ?? {}).every(
+        ([attr, value]) => node.getAttribute(attr) === value,
+      )
+    );
+  });
+  // A directional variant is more specific than the generic wheel/split.
+  const key = matches.find((key) => pptTransitions[key][1]) ?? matches[0];
+  if (key) return transitions[key];
+  return node.localName === "wipe" ? transitions.wipe : transitions.slide;
+}
+
 export function writeShow(xml: Document, s: Slide) {
   const root = xml.documentElement;
   if (s.skip) root.setAttribute("show", "0");
   const seconds = s.timings?.reduce((a, b) => a + b, 0) || s.advanceSeconds;
-  const effect = new Map([
-    ["フェード", "fade"],
-    ["ワイプ", "wipe"],
-    ["ズーム", "zoom"],
-    ["スライド", "push"],
-    ["浮き上がる", "push"],
-    ["落下", "push"],
-    ["円形", "circle"],
-    ["回転", "wheel"],
-    ["反転", "split"],
-  ]).get(s.transition);
+  const effect = transitionKey(s.transition);
   if (!seconds && !effect) return;
   const transition = xml.createElementNS(pres, "p:transition");
   if (seconds)
     transition.setAttribute("advTm", String(Math.round(seconds * 1000)));
   if (effect) {
-    const animation = xml.createElementNS(pres, "p:" + effect);
-    if (effect === "push")
-      animation.setAttribute(
-        "dir",
-        s.transition === "落下"
-          ? "d"
-          : s.transition === "浮き上がる"
-            ? "u"
-            : "l",
-      );
+    const [name, attrs] = pptTransitions[effect];
+    const animation = xml.createElementNS(pres, "p:" + name);
+    for (const [key, value] of Object.entries(attrs ?? {}))
+      animation.setAttribute(key, value);
     transition.append(animation);
   }
   const duration = s.transitionDuration ?? 0.45;

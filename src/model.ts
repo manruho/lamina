@@ -1,4 +1,5 @@
 import type { Preset } from "./shapes";
+import type { MotionEffect } from "./effects";
 type TextExtras = {
   strike?: boolean;
   script?: "super" | "sub" | "normal";
@@ -40,7 +41,7 @@ export type Reference = {
   journal: string;
   doi: string;
 };
-export type Item = TextExtras & {
+export interface Item extends TextExtras, MotionEffect {
   tableHeader?: string;
   banded?: boolean;
   firstColumn?: boolean;
@@ -109,22 +110,10 @@ export type Item = TextExtras & {
   flipX?: boolean;
   flipY?: boolean;
   crop?: "contain" | "cover" | "fill";
-  animation?:
-    | "fade"
-    | "slide"
-    | "zoom"
-    | "wipe"
-    | "rise"
-    | "drop"
-    | "twirl"
-    | "iris"
-    | "turn";
+  followUps?: MotionEffect[];
+  pathDistance?: number;
   cue?: number;
-  trigger?: "click" | "with" | "after";
-  delay?: number;
-  duration?: number;
-  exit?: boolean;
-};
+}
 export type CommentThread = {
   id: string;
   resolved: boolean;
