@@ -68,7 +68,22 @@ export function writeLinks(
   const rels = parse(archive[path]);
   items.forEach((t, i) => {
     const node = nodes[i + 1];
-    if (!node || !t.link || t.kind === "audio" || t.kind === "video") return;
+    if (!node) return;
+    if (t.kind === "audio") {
+      // PptxGenJS emits videoFile for both players, even with an audio relationship.
+      const video = node.parentElement?.getElementsByTagNameNS(
+        draw,
+        "videoFile",
+      )[0];
+      const id = video?.getAttributeNS(rel, "link");
+      if (video && id) {
+        const audio = node.ownerDocument.createElementNS(draw, "a:audioFile");
+        audio.setAttributeNS(rel, "r:link", id);
+        video.replaceWith(audio);
+      }
+      return;
+    }
+    if (!t.link || t.kind === "video") return;
     const internal = t.link.startsWith("#");
     const dest = deck.slides.findIndex((s) => "#" + s.id === t.link);
     if (internal ? dest < 0 : !/^https?:\/\//i.test(t.link)) return;

@@ -128,6 +128,7 @@ await dismiss();
 const ppt = await exportFile("PowerPoint（編集可能）");
 const archive = unzipSync(ppt);
 assert.match(strFromU8(archive["ppt/slides/slide2.xml"]), /hlinkClick/);
+assert.match(strFromU8(archive["ppt/slides/slide3.xml"]), /a:audioFile/);
 await p.locator('input[accept=".pptx"]').setInputFiles({
   name: "test.pptx",
   mimeType:
