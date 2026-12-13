@@ -63,7 +63,7 @@ export function typeset(
   }
 }
 const displayPattern = /\$\$((?:[^$\\]|\\[\s\S])+)\$\$|\\\[([\s\S]+?)\\\]/;
-const inline = /(?<!\\)\$(?!\s)([^$\n]+?)(?<![\\\s])\$(?!\d)|\\\((.+?)\\\)/;
+const inline = /(?<!\\)\$(?!\s)([^$\n]+?)(?<![\\\s])\$(?!\d)|\\\(([\s\S]+?)\\\)/;
 const environment =
   /\\begin\{((?:align|equation|gather)\*?|aligned|gathered|split|cases|[pbBvV]?matrix)\}[\s\S]*?\\end\{\1\}/;
 export const inlinePattern = () =>
