@@ -11,7 +11,7 @@
   overscroll-behavior: contain;
   scroll-padding-block: 54px 12px;
 }
-.editorDialog > :not(.researchList, .dataBody) {
+.editorDialog > :not(.researchList, .dataBody, .fxGrid) {
   flex-shrink: 0;
 }
 .saveDialog p {
