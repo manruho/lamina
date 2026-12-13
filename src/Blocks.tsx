@@ -244,14 +244,9 @@ function* markdownRows(section: string) {
     let opening = -1;
     for (let i = 0; i < tokens.length; i++) {
       if (!/^\*{2,3}$/.test(tokens[i])) continue;
-      const before = tokens[i - 1]?.at(-1) ?? " ";
-      const after = tokens[i + 1]?.[0] ?? " ";
-      const beforePunct = /[\p{P}\p{S}]/u.test(before);
-      const afterPunct = /[\p{P}\p{S}]/u.test(after);
-      const canClose =
-        !/\s/.test(before) && (!beforePunct || afterPunct || /\s/.test(after));
-      const canOpen =
-        !/\s/.test(after) && (!afterPunct || beforePunct || /\s/.test(before));
+      // TeX delimiters and punctuation can touch Japanese text on either side.
+      const canClose = /\S$/u.test(tokens[i - 1] ?? "");
+      const canOpen = /^\S/u.test(tokens[i + 1] ?? "");
       if (opening >= 0 && canClose) {
         paired.add(opening);
         paired.add(i);

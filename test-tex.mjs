@@ -184,6 +184,21 @@ const last = await sheet
     els.slice(-2).map((el) => ({ y: el.offsetTop, h: el.offsetHeight })),
   );
 assert.equal(last[1].y - last[0].y - last[0].h, 12);
+await click("Markdown");
+await p
+  .locator(".researchDialog textarea")
+  .fill("**推定値は $x$**です\n\u{1F4CC}**【重要】**");
+await click("現在のページの後に追加");
+await sheet.locator(".mathInText .katex").waitFor();
+assert.doesNotMatch(await sheet.textContent(), /\*\*/);
+for (const label of ["推定値は", "【重要】"]) {
+  assert.equal(
+    await sheet
+      .getByText(label, { exact: true })
+      .evaluate((el) => getComputedStyle(el).fontWeight),
+    "700",
+  );
+}
 assert.deepEqual(errors, []);
 await browser.close();
 console.log(
