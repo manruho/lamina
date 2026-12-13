@@ -481,16 +481,17 @@ export function Presenter({
       <span>終了</span>
     </button>
   );
+  const hasLinks = s.items.some((item) => item.link && !item.hidden);
   // Timing rehearsal records each reveal, so its arrows also visit every step.
   const canAdvance =
     black ||
-    rehearse ||
+    !!rehearse ||
     n + 1 < endIndex ||
     (deck.loop && !s.appendix && !practice);
   return (
     <>
       <div
-        className="present"
+        className={hasLinks ? "present linkedSlide" : "present"}
         onClick={(ev) => {
           if (more) return showMore(false);
           if (magnify) return zoom(false);
@@ -513,62 +514,64 @@ export function Presenter({
           if (tool === "pointer" || black) next();
         }}
       >
-        <div
-          className="screen"
-          onPointerMove={(ev) => {
-            if (!magnify) return;
-            const rect = ev.currentTarget.getBoundingClientRect();
-            focus(
-              ((ev.clientX - rect.x) / rect.width) * 100 +
-                "% " +
-                ((ev.clientY - rect.y) / rect.height) * 100 +
-                "%",
-            );
-          }}
-          style={{
-            width: "min(100vw, " + width / 7.2 + "vh)",
-            aspectRatio: width + "/720",
-          }}
-        >
+        <div className="slideViewport">
           <div
+            className="screen"
+            onPointerMove={(ev) => {
+              if (!magnify) return;
+              const rect = ev.currentTarget.getBoundingClientRect();
+              focus(
+                ((ev.clientX - rect.x) / rect.width) * 100 +
+                  "% " +
+                  ((ev.clientY - rect.y) / rect.height) * 100 +
+                  "%",
+              );
+            }}
             style={{
-              width: "100%",
-              height: "100%",
-              transform: magnify ? "scale(2)" : "none",
-              transformOrigin: origin,
+              width: "min(100cqw, " + width / 7.2 + "cqh)",
+              aspectRatio: width + "/720",
             }}
           >
-            <Paper
-              key={cycle}
-              live
-              s={s}
-              width={width}
-              step={step}
-              still={still}
-            />
-          </div>
-          <svg
-            className={"ink " + tool}
-            viewBox={"0 0 " + width + " 720"}
-            {...(laserEvents ?? {
-              onPointerDown: (ev) => point(ev, true),
-              onPointerMove: (ev) => point(ev, false),
-            })}
-          >
-            {lines.map(({ path, color, weight }, i) => (
-              <path
-                d={path}
-                key={i}
-                fill="none"
-                stroke={color}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={weight}
-                opacity={weight > 10 ? 0.45 : 1}
+            <div
+              style={{
+                width: "100%",
+                height: "100%",
+                transform: magnify ? "scale(2)" : "none",
+                transformOrigin: origin,
+              }}
+            >
+              <Paper
+                key={cycle}
+                live
+                s={s}
+                width={width}
+                step={step}
+                still={still}
               />
-            ))}
-          </svg>
-          {tool === "laser" && <div className="redDot" ref={laser} hidden />}
+            </div>
+            <svg
+              className={"ink " + tool}
+              viewBox={"0 0 " + width + " 720"}
+              {...(laserEvents ?? {
+                onPointerDown: (ev) => point(ev, true),
+                onPointerMove: (ev) => point(ev, false),
+              })}
+            >
+              {lines.map(({ path, color, weight }, i) => (
+                <path
+                  d={path}
+                  key={i}
+                  fill="none"
+                  stroke={color}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={weight}
+                  opacity={weight > 10 ? 0.45 : 1}
+                />
+              ))}
+            </svg>
+            {tool === "laser" && <div className="redDot" ref={laser} hidden />}
+          </div>
         </div>
         {overview && (
           <div className="overview" onClick={(ev) => ev.stopPropagation()}>
@@ -690,54 +693,42 @@ export function Presenter({
                 )}
               </div>
             )}
-            {!more && (tool === "pen" || canSave) && (
+            {!more && tool === "pen" && (
               <div className="penTools">
-                {tool === "pen" && (
-                  <>
-                    <input
-                      type="color"
-                      title="ペンの色"
-                      value={color}
-                      onChange={(ev) => paint(ev.target.value)}
-                    />
-                    <select
-                      title="ペンの太さ"
-                      value={weight}
-                      onChange={(ev) => size(Number(ev.target.value))}
-                    >
-                      <option value={2}>細</option>
-                      <option value={5}>中</option>
-                      <option value={9}>太</option>
-                      <option value={22}>蛍光ペン</option>
-                    </select>
-                    <button
-                      title="ひと筆戻す"
-                      disabled={!lines.length}
-                      onClick={() =>
-                        draw({ ...strokes, [s.id]: lines.slice(0, -1) })
-                      }
-                    >
-                      <Undo2 />
-                    </button>
-                    <button
-                      title="消去 (E)"
-                      disabled={!lines.length}
-                      onClick={() => draw({ ...strokes, [s.id]: [] })}
-                    >
-                      <Eraser />
-                    </button>
-                  </>
-                )}
+                <input
+                  type="color"
+                  title="ペンの色"
+                  value={color}
+                  onChange={(ev) => paint(ev.target.value)}
+                />
+                <select
+                  title="ペンの太さ"
+                  value={weight}
+                  onChange={(ev) => size(Number(ev.target.value))}
+                >
+                  <option value={2}>細</option>
+                  <option value={5}>中</option>
+                  <option value={9}>太</option>
+                  <option value={22}>蛍光ペン</option>
+                </select>
+                <button
+                  title="ひと筆戻す"
+                  disabled={!lines.length}
+                  onClick={() =>
+                    draw({ ...strokes, [s.id]: lines.slice(0, -1) })
+                  }
+                >
+                  <Undo2 />
+                </button>
+                <button
+                  title="消去 (E)"
+                  disabled={!lines.length}
+                  onClick={() => draw({ ...strokes, [s.id]: [] })}
+                >
+                  <Eraser />
+                </button>
                 {lines.length > 0 && !sourceIds.has(s.id) && (
                   <small>参考文献の書き込みは発表中のみ表示</small>
-                )}
-                {canSave && (
-                  <button
-                    title="書き込みをスライドに保存"
-                    onClick={saveStrokes}
-                  >
-                    <Save />
-                  </button>
                 )}
               </div>
             )}
@@ -776,6 +767,11 @@ export function Presenter({
             >
               <PenLine />
             </button>
+            {canSave && (
+              <button title="書き込みをスライドに保存" onClick={saveStrokes}>
+                <Save />
+              </button>
+            )}
             {timingButton}
             <button
               ref={moreButton}

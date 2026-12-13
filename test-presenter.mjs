@@ -33,9 +33,14 @@ const next = controls.getByTitle("次のスライド");
 const laser = controls.getByTitle("レーザーポインター (L)");
 assert.ok(await previous.isDisabled());
 await laser.click();
-const screen = p.locator(".present > .screen");
+const screen = p.locator(".slideViewport .screen");
 const dot = screen.locator(".redDot");
 const slide = await screen.boundingBox();
+assert.ok(
+  slide.y + slide.height <= (await controls.boundingBox()).y + 1,
+  "slides with links stay clear of the toolbar",
+);
+assert.ok(Math.abs(slide.width / slide.height - 16 / 9) < 0.01);
 const x = Math.round(slide.x + slide.width * 0.6);
 const y = Math.round(slide.y + slide.height * 0.45);
 await p.mouse.click(x, y);

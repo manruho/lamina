@@ -12,6 +12,23 @@
 .recordClock button {
   display: none;
 }
+.present {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.slideViewport {
+  place-self: stretch;
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+/* Keep even bottom-edge links clickable throughout an animated slide. */
+.linkedSlide .controls {
+  position: relative;
+  justify-self: end;
+  inset: auto;
+  margin: 0 max(8px, env(safe-area-inset-right))
+    max(8px, env(safe-area-inset-bottom)) 0;
+}
 .controls,
 .penTools,
 .showMenu {
