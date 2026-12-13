@@ -238,19 +238,36 @@ function* markdownRows(section: string) {
     const heading = /^#{1,3} /.test(tokens[0] ?? "");
     if (tokens.length)
       tokens[0] = tokens[0].replace(/^#{1,3} /, "").replace(/^[-*] /, "• ");
-    // A third star can be a footnote immediately next to a bold delimiter.
-    // Keep longer masking runs (e.g. PIN: ****) literal.
-    const emphasis = /^\*{2,3}$/;
-    let marks = tokens.filter((token) => emphasis.test(token)).length;
+    // Pair markers before emitting rows. A delimiter must touch its content:
+    // "*** p < 0.001" is literal, while the last star in "**value***" is a note.
+    const paired = new Set<number>();
+    let opening = -1;
+    for (let i = 0; i < tokens.length; i++) {
+      if (!/^\*{2,3}$/.test(tokens[i])) continue;
+      const before = tokens[i - 1]?.at(-1) ?? " ";
+      const after = tokens[i + 1]?.[0] ?? " ";
+      const beforePunct = /[\p{P}\p{S}]/u.test(before);
+      const afterPunct = /[\p{P}\p{S}]/u.test(after);
+      const canClose =
+        !/\s/.test(before) && (!beforePunct || afterPunct || /\s/.test(after));
+      const canOpen =
+        !/\s/.test(after) && (!afterPunct || beforePunct || /\s/.test(before));
+      if (opening >= 0 && canClose) {
+        paired.add(opening);
+        paired.add(i);
+        opening = -1;
+      } else if (canOpen) {
+        opening = i;
+      }
+    }
     let bold = false;
     let value = "";
     let spans: [number, number][] = [];
     let hasFormula = false;
-    for (const token of tokens) {
-      if (emphasis.test(token) && (bold || marks >= 2)) {
+    for (const [i, token] of tokens.entries()) {
+      if (paired.has(i)) {
         value += token.slice(2);
         bold = !bold;
-        marks--;
         continue;
       }
       const formula =

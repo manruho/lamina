@@ -147,7 +147,7 @@ await click("Markdown");
 await p
   .locator(".researchDialog textarea")
   .fill(
-    "# 前$$x$$後\n**始め$$y$$終わり**\n---\n\\(\\begin{aligned}\na\\\\b\\\\c\\\\d\\\\e\\\\f\n\\end{aligned}\\)\n$$z$$   \n次の行 PIN: **** **測定値***(推定)",
+    "# 前$$x$$後\n**始め$$y$$終わり**\n---\n\\(\\begin{aligned}\na\\\\b\\\\c\\\\d\\\\e\\\\f\n\\end{aligned}\\)\n$$z$$   \n次の行 *** p < 0.001、 **補正済み** PIN: **** **測定値***(推定)",
   );
 await click("現在のページの後に追加");
 assert.equal(await formula.count(), 2);
@@ -164,6 +164,13 @@ await sheet.locator(".mathInText .mtable").waitFor();
 assert.equal(await formula.count(), 1);
 const inlineRow = sheet.locator(".element").first();
 assert.ok(await inlineRow.evaluate((el) => el.scrollHeight <= el.offsetHeight));
+assert.match(await sheet.textContent(), /\*{3} p < 0\.001、 補正済み/);
+assert.equal(
+  await sheet
+    .getByText("補正済み", { exact: true })
+    .evaluate((el) => getComputedStyle(el).fontWeight),
+  "700",
+);
 assert.match(await sheet.textContent(), /PIN: \*{4} 測定値\*\(推定\)/);
 assert.equal(
   await sheet
