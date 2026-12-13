@@ -113,6 +113,8 @@
 .simLive .simPanel {
   position: absolute;
   inset: auto 0 0;
+  max-height: 100%;
+  overflow: auto;
   background: #f6f8fbf5;
   font-size: clamp(12px, 2.5cqw, 18px);
   opacity: 0;
@@ -135,8 +137,6 @@
 @container (width < 380px) {
   .simLive .simPanel {
     padding: 0;
-    max-height: 100%;
-    overflow: auto;
   }
   .simLive .simTransport,
   .simLive .simSliders {
