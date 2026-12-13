@@ -58,6 +58,18 @@ await menu("スライドの削除");
 await click("発表");
 await p.locator(".toast").filter({ hasText: "発表できる" }).waitFor();
 assert.equal(await p.locator(".present").count(), 0);
+await click("ファイル");
+await click("新規作成");
+await p.getByRole("tab", { name: "デザイン", exact: true }).click();
+await p.getByLabel("スライドの背景", { exact: true }).fill("#00ff00");
+await p.getByRole("tab", { name: "ホーム", exact: true }).click();
+await click("テキスト");
+await p.locator(".sheet textarea").fill("明るい背景");
+await p.keyboard.press("Escape");
+assert.equal(
+  await el("明るい背景").evaluate((node) => node.style.color),
+  "rgb(16, 33, 66)",
+);
 await b.close();
 console.log(
   "Numbered lists, cut and paste, external clipboard, multi-selection and hidden pages passed",

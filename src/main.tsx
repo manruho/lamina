@@ -7,7 +7,6 @@ import {
   connect,
   edge,
   diagram,
-  contrastingText,
   textColor,
 } from "./diagram";
 import { ReplaceFonts, BulkSlides } from "./BulkTools";
@@ -84,7 +83,7 @@ import { Import } from "lucide-react";
 import { Presenter, openConsole } from "./Presenter";
 import { MonitorPlay } from "lucide-react";
 import { Gallery } from "./Gallery";
-import { palettes, themed, themeNames } from "./themes";
+import { contrastingText, palettes, themed, themeNames } from "./themes";
 import { PanelsTopLeft } from "lucide-react";
 import { editablePptx, exportImage } from "./files";
 import { DataEditor, SwitchType, sample } from "./Data";

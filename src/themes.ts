@@ -19,6 +19,20 @@ const themes = {
 export const palettes = Object.values(themes);
 export const themeNames = Object.keys(themes);
 
+// Compare the WCAG contrast ratios for the palette ink and white.
+export function contrastingText(background: string, dark: string) {
+  function luminance(hex: string) {
+    const [r, g, b] = [1, 3, 5].map((i) => {
+      const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+  const bg = luminance(background) + 0.05;
+  const fg = luminance(dark) + 0.05;
+  return bg / fg > 1.05 / bg ? dark : "#ffffff";
+}
+
 export function themed(s: Slide, colors: string[], previous = palettes[0]) {
   const swap = (c: string) => colors[previous.indexOf(c)] ?? c;
   return {
