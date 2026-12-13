@@ -119,6 +119,27 @@ const example = String.raw`\begin{aligned}
 2x &= 6 \\
 x &= 3
 \end{aligned}`;
+function alignNotes(
+  rows: string[],
+  notes: string[],
+  next: string[],
+  isExample: boolean,
+) {
+  // Match unchanged expressions first, consuming repeated rows in order.
+  const used = new Set<number>();
+  const matches = next.map((line) => {
+    const index = rows.findIndex((prev, i) => !used.has(i) && prev === line);
+    if (index >= 0) used.add(index);
+    return index;
+  });
+  return matches.map((index, i) => {
+    if (index >= 0) return notes[index] ?? "";
+    // Keep the note when editing the expression itself in place.
+    if (!isExample && !used.has(i) && rows.length === next.length)
+      return notes[i] ?? "";
+    return "";
+  });
+}
 export function Derivation({
   target,
   width,
@@ -132,10 +153,13 @@ export function Derivation({
 }) {
   const macros = useContext(MacroContext);
   const [source, set] = useState(target?.value ?? example);
-  const [notes, annotate] = useState<string[]>(
-    target?.derivation ??
+  const [annotated, annotate] = useState(() => ({
+    rows: derivationRows(source),
+    notes:
+      target?.derivation ??
       (target ? [] : ["", "両辺から 4 を引く", "両辺を 2 で割る"]),
-  );
+    isExample: !target,
+  }));
   const [index, go] = useState(0);
   const rows = derivationRows(source);
   const current = Math.min(index, Math.max(0, rows.length - 1));
@@ -153,6 +177,9 @@ export function Derivation({
   } catch (e) {
     error = String(e);
   }
+  const notes = error
+    ? []
+    : alignNotes(annotated.rows, annotated.notes, rows, annotated.isExample);
   function submit() {
     const measured = equationItem(
       value,
@@ -183,7 +210,8 @@ export function Derivation({
         rows={6}
         value={source}
         onChange={(ev) => {
-          if (!target && source === example) annotate([]);
+          // Anchor to the last valid input while a TeX command is incomplete.
+          if (!error) annotate({ rows, notes, isExample: annotated.isExample });
           go(0);
           set(ev.target.value);
         }}
@@ -218,7 +246,7 @@ export function Derivation({
               onChange={(ev) => {
                 const copy = [...notes];
                 copy[current] = ev.target.value;
-                annotate(copy);
+                annotate({ rows, notes: copy, isExample: false });
               }}
             />
           </label>
