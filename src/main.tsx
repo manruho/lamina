@@ -864,6 +864,35 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
   function placeObjects(...items: Item[]) {
     add(...placeInSpace(items, s.items, W));
   }
+  function addWithInk(obj: Item) {
+    // Sample the fill behind the start of the first line, or the centered equation.
+    const equation = obj.kind === "math";
+    const textStart = {
+      left: obj.size / 2,
+      center: obj.w / 2,
+      right: obj.w - obj.size / 2,
+    };
+    const point = {
+      x: obj.x + (equation ? obj.w / 2 : textStart[obj.align]),
+      y:
+        obj.y +
+        (equation ? obj.h / 2 : (obj.size * (obj.lineHeight ?? 1.4)) / 2),
+    };
+    const layers = master ? s.items : compose(d, n).items;
+    const panel = [...layers]
+      .reverse()
+      .find(
+        (t) =>
+          !t.noFill &&
+          (t.fillOpacity ?? 1) * (t.opacity ?? 1) >= 0.5 &&
+          hit(t, point),
+      );
+    const color = contrastingText(
+      panel?.color ?? s.bg,
+      palettes[d.palette ?? 0][1],
+    );
+    add({ ...obj, color: equation ? color : (textStyle.color ?? color) });
+  }
   function insert(k: Kind, value = "", preset?: Preset) {
     const [w, h] =
       k === "text"
@@ -883,14 +912,14 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       h,
       value,
       k === "table" ? 26 : 40,
-      k === "math"
-        ? defaultInk
-        : palettes[d.palette ?? 0][k === "table" ? 1 : 0],
+      palettes[d.palette ?? 0][k === "table" ? 1 : 0],
     );
     if (k === "text") Object.assign(obj, copyStyle(nextText));
     if (isNode(obj)) Object.assign(obj, { align: "center", size: 32 });
     if (preset) obj.preset = preset;
-    placeObjects(obj);
+    if (k === "text" || k === "math")
+      addWithInk(placeInSpace([obj], s.items, W)[0]);
+    else placeObjects(obj);
     if (["table", "chart", "math"].includes(k)) panel(true);
     if (k === "text") {
       edit(obj.id);
@@ -1347,18 +1376,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
               (text.split("\n").length + Math.floor(text.length / 37)) * 46,
             ),
           );
-          add(
-            item(
-              "text",
-              W * 0.1,
-              360 - h / 2,
-              W * 0.8,
-              h,
-              text,
-              30,
-              nextText.color,
-            ),
-          );
+          addWithInk(item("text", W * 0.1, 360 - h / 2, W * 0.8, h, text, 30));
         } else return;
       }
       ev.preventDefault();
