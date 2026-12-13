@@ -58,6 +58,15 @@ try {
     ),
     255,
   );
+  await code.fill(
+    'const x = slider("x", 0, 10, 10, 4); if (x !== 8) throw Error("step"); background("#fff");',
+  );
+  await click("実行");
+  await running();
+  assert.equal(
+    await dialog.getByRole("slider", { name: "x" }).inputValue(),
+    "8",
+  );
   await code.fill("while (true) {}");
   assert.ok(await insert.isDisabled());
   await click("実行");

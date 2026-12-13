@@ -16,7 +16,12 @@ const prelude = `
         const {t, dt, pointer, values} = JSON.parse(input);
         const commands = [], sliders = [];
         function slider(label, min, max, initial, step = 1) {
-          const value = Math.min(max, Math.max(min, values[sliders.length] ?? initial));
+          // Snap to the range input's step grid, including a non-aligned maximum.
+          const raw = values[sliders.length] ?? initial;
+          const units = x => Number(((x - min) / step).toPrecision(15));
+          const last = Math.floor(units(max));
+          const index = Math.max(0, Math.min(last, Math.round(units(raw))));
+          const value = Number((min + step * index).toPrecision(15));
           sliders.push({ label, min, max, step, value });
           return value;
         }
