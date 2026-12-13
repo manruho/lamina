@@ -1,7 +1,7 @@
 // Preserve KaTeX's relative units and nested layout. Flattening computed styles
 // changes the advance widths and vertical positions of mathematical operators.
 let embedded: Promise<string> | undefined;
-async function css() {
+export async function css() {
   const rules = Array.from(document.styleSheets).flatMap((sheet) =>
     Array.from(sheet.cssRules),
   );

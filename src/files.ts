@@ -28,6 +28,25 @@ export function valid(d: Deck) {
   function check(e: Item) {
     return (
       typeof e.id === "string" &&
+      (e.diagramSource === undefined ||
+        (e.kind === "image" &&
+          typeof e.diagramSource === "string" &&
+          e.diagramSource.length <= 12000)) &&
+      (e.language === undefined ||
+        (e.kind === "text" &&
+          ["python", "cpp", "javascript", "rust", "julia"].includes(
+            e.language,
+          ))) &&
+      (e.highlights === undefined || typeof e.highlights === "string") &&
+      (e.theorem === undefined || typeof e.theorem === "boolean") &&
+      (e.numberAs === undefined ||
+        ["式", "図", "表", "定理", "定義", "補題", "証明"].includes(
+          e.numberAs,
+        )) &&
+      (e.xref === undefined ||
+        (e.kind === "text" && typeof e.xref === "string")) &&
+      (e.numbered === undefined ||
+        (typeof e.numbered === "boolean" && !!e.citation)) &&
       (e.citation === undefined ||
         (e.kind === "text" && reference(e.citation))) &&
       (e.link === undefined ||
@@ -75,7 +94,9 @@ export function valid(d: Deck) {
       (e.regression === undefined || typeof e.regression === "boolean") &&
       (e.errorBars === undefined || typeof e.errorBars === "boolean") &&
       (e.chartType === undefined ||
-        ["bar", "line", "area", "scatter", "pie"].includes(e.chartType)) &&
+        ["bar", "line", "area", "scatter", "pie", "heatmap"].includes(
+          e.chartType,
+        )) &&
       [e.stroke, e.lineHeight, e.opacity, e.radius].every(
         (v) => v === undefined || Number.isFinite(v),
       ) &&
@@ -127,11 +148,16 @@ export function valid(d: Deck) {
   }
   return (
     d?.version === 1 &&
+    (d.minutes === undefined || [5, 15, 30].includes(d.minutes)) &&
+    (d.macros === undefined ||
+      (typeof d.macros === "string" && d.macros.length <= 8000)) &&
     (d.references === undefined ||
       (Array.isArray(d.references) && d.references.every(reference))) &&
     (d.palette === undefined ||
       (Number.isInteger(d.palette) && d.palette >= 0 && d.palette < 6)) &&
-    [1280, 960].includes(d.width) &&
+    (d.paper === undefined
+      ? [1280, 960].includes(d.width)
+      : ["A0", "A1", "A4"].includes(d.paper) && d.width === 1018) &&
     typeof d.title === "string" &&
     Array.isArray(d.slides) &&
     d.slides.length > 0 &&
@@ -143,6 +169,13 @@ export function valid(d: Deck) {
     [...d.slides, ...(d.masters ?? [])].every(
       (s) =>
         typeof s.id === "string" &&
+        (s.appendix === undefined || typeof s.appendix === "boolean") &&
+        (s.exclude === undefined ||
+          (Array.isArray(s.exclude) &&
+            s.exclude.every((m) => [5, 15, 30].includes(m)))) &&
+        [s.seconds, s.practice].every(
+          (v) => v === undefined || (Number.isFinite(v) && v >= 0),
+        ) &&
         (s.skip === undefined || typeof s.skip === "boolean") &&
         (s.masterId === undefined ||
           d.masters?.some((m) => m.id === s.masterId) === true) &&
@@ -174,7 +207,10 @@ export function download(blob: Blob, name: string) {
 export async function powerPoint(d: Deck) {
   const { default: Pptx } = await import("pptxgenjs");
   const ppt = new Pptx();
-  ppt.layout = d.width === 1280 ? "LAYOUT_WIDE" : "LAYOUT_4x3";
+  if (d.paper) {
+    ppt.defineLayout({ name: "Poster", width: d.width / 96, height: 7.5 });
+    ppt.layout = "Poster";
+  } else ppt.layout = d.width === 1280 ? "LAYOUT_WIDE" : "LAYOUT_4x3";
   await document.fonts.ready;
   const nodes = document.querySelectorAll<HTMLElement>(".print .paper");
   for (const [i, node] of Array.from(nodes).entries()) {
@@ -197,7 +233,10 @@ export async function editablePptx(deck: Deck) {
     [import("pptxgenjs"), import("./Data")],
   );
   const ppt = new Pptx();
-  ppt.layout = d.width === 1280 ? "LAYOUT_WIDE" : "LAYOUT_4x3";
+  if (d.paper) {
+    ppt.defineLayout({ name: "Poster", width: d.width / 96, height: 7.5 });
+    ppt.layout = "Poster";
+  } else ppt.layout = d.width === 1280 ? "LAYOUT_WIDE" : "LAYOUT_4x3";
   ppt.title = d.title;
   await document.fonts.ready;
   const nodes = document.querySelectorAll<HTMLElement>(".print .paper");
@@ -214,6 +253,8 @@ export async function editablePptx(deck: Deck) {
       const fontFace = officeFont(t.font);
       if (
         t.kind === "text" &&
+        !t.language &&
+        !t.theorem &&
         (t.inlineTex === false || !containsMath(t.value))
       ) {
         p.addText(t.value, {
@@ -340,6 +381,7 @@ export async function editablePptx(deck: Deck) {
             values: labels.map((x) => (x?.trim() ? Number(x) : NaN)),
           });
         if (
+          kind !== "heatmap" &&
           !t.errorBars &&
           !(kind === "scatter" && (t.regression || t.xAxis?.log)) &&
           !(kind !== "pie" && t.yAxis?.log) &&
@@ -395,7 +437,15 @@ export async function editablePptx(deck: Deck) {
           t.kind === "chart" ||
           t.kind === "math" ||
           t.kind === "text"
-            ? formulaSource(t)
+            ? formulaSource(
+                t,
+                t.kind === "math" ||
+                  (t.kind !== "chart" &&
+                    t.inlineTex !== false &&
+                    containsMath(t.value))
+                  ? d.macros
+                  : undefined,
+              )
             : t.kind,
       });
     }

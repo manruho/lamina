@@ -153,23 +153,34 @@ function fitText(t: Item, limit: number) {
     node.remove();
   }
 }
-export function footnote(ref: Reference, page: Slide, width: number) {
+export function footnote(
+  ref: Reference,
+  page: Slide,
+  width: number,
+  numbered = false,
+) {
   const rgb = page.bg.match(/[\da-f]{2}/gi)!.map((x) => parseInt(x, 16));
   const dark = rgb[0] * 0.299 + rgb[1] * 0.587 + rgb[2] * 0.114 < 145;
   const t = item(
     "text",
     64,
     0,
-    width - 128,
+    numbered ? 90 : width - 128,
     32,
-    citationText(ref),
+    numbered ? "[1]" : citationText(ref),
     20,
     dark ? "#ffffff" : "#455877",
   );
   fitText(t, 160);
   const obstacles = page.items.filter((o) => !isBackdrop(o, width));
   t.y = citationPosition(t, obstacles, 696);
-  return { ...t, inlineTex: false, link: link(ref), citation: ref };
+  return {
+    ...t,
+    inlineTex: false,
+    link: link(ref),
+    citation: ref,
+    numbered: numbered || undefined,
+  };
 }
 
 // Choose the free vertical gap nearest to the citation's previous bottom edge.
@@ -208,6 +219,7 @@ export function bibliography(
   refs: Reference[],
   width: number,
   colors: string[],
+  numbered = false,
 ) {
   const pages: Slide[] = [];
   let y = 720;
@@ -221,7 +233,17 @@ export function bibliography(
     ]
       .filter(Boolean)
       .join("  ·  ");
-    const entry = item("text", 130, 0, width - 204, 0, value, 25, colors[1]);
+    const left = numbered ? 166 : 130;
+    const entry = item(
+      "text",
+      left,
+      0,
+      width - left - 74,
+      0,
+      value,
+      25,
+      colors[1],
+    );
     entry.inlineTex = false;
     entry.link = link(ref);
     fitText(entry, 490);
@@ -249,9 +271,9 @@ export function bibliography(
       "text",
       74,
       y,
-      54,
+      numbered ? 90 : 54,
       40,
-      String(i + 1),
+      numbered ? "[" + (i + 1) + "]" : String(i + 1),
       24,
       colors[0],
       true,

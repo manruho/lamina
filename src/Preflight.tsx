@@ -40,6 +40,7 @@ function inspect(deck: Deck) {
           masterId: index < common.length ? s.masterId : undefined,
         });
       const rect = rotated(t);
+      if (t.xref && !t.link) add("相互参照の対象が見つかりません");
       const text = hasText(t) && !!t.value.trim();
       if (t.link?.startsWith("#") && !visible.has(t.link))
         add("リンク先が非表示または削除されています");
@@ -57,7 +58,8 @@ function inspect(deck: Deck) {
             : segments(t).reduce((v, r) => Math.min(v, r.size), Infinity);
         if (size < 32)
           add("文字サイズが " + Number(size.toFixed(1)) + " px です", size);
-        if (formulaError(t)) add("数式の LaTeX を確認してください");
+        if (formulaError(t, deck.macros))
+          add("数式の LaTeX を確認してください");
       }
       const node = pages[page]?.children[index];
       if (
@@ -68,7 +70,10 @@ function inspect(deck: Deck) {
       )
         add("内容が枠に収まりません");
       if (t.kind === "chart" && mode(t) !== "pie") {
-        if (!t.xAxis?.title?.trim() || !t.yAxis?.title?.trim())
+        if (
+          mode(t) !== "heatmap" &&
+          (!t.xAxis?.title?.trim() || !t.yAxis?.title?.trim())
+        )
           add("グラフの軸タイトルが未入力です");
         const dataSelector = mode(t) === "scatter" ? ".chart circle" : ".chart";
         if (!node?.querySelector(dataSelector))

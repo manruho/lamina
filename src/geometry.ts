@@ -42,15 +42,18 @@ export function expand(items: Item[], ids: string[]) {
     )
     .map((t) => t.id);
 }
-export function cloneSet(items: Item[]) {
+export function cloneSet(items: Item[], targets?: Map<string, string>) {
   const groups = new Map<string, string>();
-  const ids = new Map(items.map((t) => [t.id, uid()]));
+  const ids = new Map(items.map((t) => [t.id, targets?.get(t.id) ?? uid()]));
   return items.map((t) => {
     if (t.group && !groups.has(t.group)) groups.set(t.group, uid());
     return {
       ...t,
       group: t.group ? groups.get(t.group) : undefined,
       id: ids.get(t.id)!,
+      xref: t.xref
+        ? (ids.get(t.xref) ?? targets?.get(t.xref) ?? t.xref)
+        : undefined,
       from: t.from && t.to && ids.has(t.to) ? ids.get(t.from) : undefined,
       to: t.to && t.from && ids.has(t.from) ? ids.get(t.to) : undefined,
     };

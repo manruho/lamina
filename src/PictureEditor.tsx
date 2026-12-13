@@ -64,6 +64,7 @@ export function PictureEditor({
         await img.decode();
         patch({
           value: img.src,
+          diagramSource: undefined,
           panX: 50,
           panY: 50,
           imageZoom: 1,

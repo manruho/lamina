@@ -168,3 +168,13 @@
 .libraryDialog > .libraryActions button {
   font-size: 13px;
 }
+.differences {
+  max-height: 32%;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  line-height: 1.8;
+}
+.differences summary {
+  cursor: pointer;
+  font-weight: 600;
+}

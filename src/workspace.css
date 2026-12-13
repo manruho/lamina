@@ -272,3 +272,85 @@
     overflow: hidden;
   }
 }
+.stepMarks {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+}
+.stepMarks button {
+  padding: 4px 7px;
+  font-variant-numeric: tabular-nums;
+  background: #f3f6fa;
+}
+.stepMarks button.active {
+  background: #e4edff;
+  color: #1d50bf;
+}
+.macroPreview {
+  overflow: auto;
+  font-size: 21px;
+  min-height: 72px;
+}
+.office .rTop {
+  border-color: transparent;
+}
+.office .rBand {
+  background: white;
+}
+.office .stage {
+  background: #f1f3f7;
+}
+.office .sheet {
+  box-shadow:
+    0 1px 3px #13254112,
+    0 10px 34px #1325410b;
+}
+.office .thumb.current {
+  background: transparent;
+}
+.office .rTabs button {
+  font-size: 13px;
+}
+.office .rTabs button[aria-selected="true"] {
+  font-weight: 600;
+}
+.office .shortcuts {
+  height: 58px;
+  padding-block: 4px;
+}
+.office .shortcuts .rBig,
+.office .shortcuts .quickInsert > button,
+.office .shortcuts .quickInsert > .dropdown > button {
+  height: 47px;
+  gap: 3px;
+  font-size: 11px;
+}
+.office .shortcuts svg.lucide {
+  width: 19px;
+  height: 19px;
+  stroke-width: 1.8;
+}
+.office .shortcuts .rGroup {
+  height: 35px;
+}
+.office .shortcuts .quickInsert .menu {
+  top: 141px;
+}
+@media (min-width: 1420px) {
+  .office .shortcuts .rBig,
+  .office .shortcuts .quickInsert > button,
+  .office .shortcuts .quickInsert > .dropdown > button {
+    flex-direction: row;
+    gap: 7px;
+    font-size: 12px;
+    height: 36px;
+  }
+  .office .shortcuts .rGroup {
+    padding-inline: 10px;
+  }
+  .office .shortcuts {
+    height: 50px;
+  }
+}

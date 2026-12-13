@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import type { Deck, Reference, Item } from "./model";
+import { lookup } from "./lookup";
 import { compose } from "./masters";
 import {
   bibliography,
@@ -59,6 +60,22 @@ export function References({
   const [busy, setBusy] = useState(false);
   const dialog = useRef<HTMLElement>(null);
   const [query, search] = useState("");
+  const [results, setResults] = useState<Reference[]>([]);
+  async function find() {
+    setBusy(true);
+    warn("");
+    notify("");
+    setResults([]);
+    try {
+      const matches = await lookup(query.trim());
+      setResults(matches);
+      if (!matches.length) warn("一致する文献がありません。");
+    } catch {
+      warn("書誌情報を取得できません。入力とネットワークを確認してください。");
+    } finally {
+      setBusy(false);
+    }
+  }
   const [report, notify] = useState("");
   const [error, warn] = useState("");
   const [usedOnly, filter] = useState(true);
@@ -79,6 +96,7 @@ export function References({
     notify("");
     edit(ref);
     setDraft(ref ?? empty);
+    setResults([]);
     search("");
   }
   function addReference() {
@@ -130,15 +148,16 @@ export function References({
       );
     } catch {
       warn(
-        "タイトルを含む BibTeX を読み込めませんでした。入力形式を確認してください。",
+        "タイトルを含む BibTeX または CSL JSON を選択してください。入力形式を確認してください。",
       );
     } finally {
       setBusy(false);
     }
   }
-  function place(ref?: Reference) {
+  function place(ref?: Reference, numbered = false) {
     try {
-      if (ref) insert(footnote(ref, compose(deck, index), deck.width));
+      if (ref)
+        insert(footnote(ref, compose(deck, index), deck.width, numbered));
       else {
         const pages = bibliography(selected, deck.width, colors);
         save(
@@ -175,23 +194,57 @@ export function References({
                 <Search />
                 <input
                   autoFocus
-                  placeholder="著者・タイトル・DOIを検索"
+                  placeholder="タイトル・DOI・arXiv ID"
+                  disabled={busy}
                   value={query}
-                  onChange={(ev) => search(ev.target.value)}
+                  onChange={(ev) => {
+                    setResults([]);
+                    search(ev.target.value);
+                  }}
                 />
               </label>
-              <button onClick={() => change("bib")}>
+              <button
+                disabled={busy || !query.trim()}
+                title="入力した検索語を Crossref または DataCite に送信"
+                onClick={find}
+              >
+                {busy ? "検索中…" : "オンライン検索"}
+              </button>
+              <button disabled={busy} onClick={() => change("bib")}>
                 <FileUp />
                 BibTeX 読み込み
               </button>
-              <button className="primary" onClick={() => change("manual")}>
+              <button
+                className="primary"
+                disabled={busy}
+                onClick={() => change("manual")}
+              >
                 <Plus />
                 手入力
               </button>
             </div>
             {report && <div role="status">{report}</div>}
             <div className="researchList">
-              {!matches.length && (
+              {results.map((ref, i) => (
+                <div key={i} className="refRow">
+                  <div className="refInfo">
+                    <strong>{ref.title}</strong>
+                    <div>
+                      {ref.authors} · {ref.year}
+                    </div>
+                    <small>{ref.doi}</small>
+                  </div>
+                  <button
+                    onClick={() => {
+                      change("manual");
+                      setDraft(ref);
+                    }}
+                  >
+                    確認して追加
+                  </button>
+                </div>
+              ))}
+              {!results.length && !matches.length && (
                 <div className="researchEmpty">
                   {refs.length
                     ? "一致する文献がありません。"
@@ -235,6 +288,12 @@ export function References({
                     >
                       <Trash2 />
                     </button>
+                    <button
+                      title="引用順に採番し、発表・出力時に文献一覧を自動生成"
+                      onClick={() => place(ref, true)}
+                    >
+                      番号引用
+                    </button>
                     <button className="active" onClick={() => place(ref)}>
                       <Quote />
                       引用
@@ -264,8 +323,8 @@ export function References({
               </button>
             </div>
             <small>
-              引用はスライド {index + 1}{" "}
-              に挿入します。参考文献ページは作成時の内容で固定されます。
+              番号引用は発表・PDF・PPTX
+              の末尾に引用順の一覧を自動生成します。手動で追加した一覧は固定です。
             </small>
           </>
         ) : (
@@ -278,11 +337,11 @@ export function References({
             {mode === "bib" ? (
               <>
                 <label>
-                  ファイルを選択
+                  ファイルを選択（BibTeX・Zotero の CSL JSON）
                   <input
                     type="file"
                     disabled={busy}
-                    accept=".bib,.bibtex,.txt"
+                    accept=".bib,.bibtex,.txt,.json"
                     onChange={async (ev) => {
                       const file = ev.target.files?.[0];
                       if (!file) return;

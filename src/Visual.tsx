@@ -1,6 +1,8 @@
+import { CodeBlock } from "./Blocks";
 import { isNode, textColor } from "./diagram";
 import { shapes } from "./shapes";
-import { TextLayer, typeset } from "./Formula";
+import { useContext } from "react";
+import { MacroContext, StageContext, TextLayer, typeset } from "./Formula";
 import { Chart, DataTable, rowsOf } from "./Data";
 
 import { memo, type ReactNode } from "react";
@@ -117,8 +119,15 @@ export const Visual = memo(function Visual({
 });
 function Body({ e }: { e: Item }) {
   const { value: v, kind: k, color: c } = e;
+  const macros = useContext(MacroContext),
+    step = useContext(StageContext);
   if (k === "math")
-    return <div className="equation" dangerouslySetInnerHTML={typeset(v)} />;
+    return (
+      <div
+        className="equation"
+        dangerouslySetInnerHTML={typeset(v, true, false, macros, step)}
+      />
+    );
   const decoration = {
     borderRadius: e.radius,
     boxShadow: e.shadow ? "0 12px 30px #14244133" : undefined,
@@ -163,6 +172,13 @@ function Body({ e }: { e: Item }) {
           height="100%"
           src={k === "wave" ? (v === "interference" ? seminarArt : art) : v}
         />
+      </div>
+    );
+  if (k === "text" && e.language) return <CodeBlock t={e} />;
+  if (k === "text" && e.theorem)
+    return (
+      <div className="theorem">
+        <TextLayer t={e} />
       </div>
     );
   if (k === "text") return <TextLayer t={e} />;

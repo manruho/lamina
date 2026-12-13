@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { type Deck, uid, blank } from "./model";
+import { MacroContext } from "./Formula";
 import { Render } from "./Visual";
 import { download, pack } from "./files";
 import {
@@ -34,6 +35,49 @@ const stamp = (v: number) =>
         minute: "2-digit",
       })
     : "";
+function changes(before: Deck, after: Deck) {
+  const original = new Map(before.slides.map((v, i) => [v.id, { v, i }]));
+  const lines: string[] = [];
+  if (before.macros !== after.macros) lines.push("共有マクロ変更");
+  if (before.paper !== after.paper || before.width !== after.width)
+    lines.push("用紙サイズ変更");
+  if (before.minutes !== after.minutes) lines.push("発表時間変更");
+  after.slides.forEach((s, i) => {
+    const prev = original.get(s.id);
+    original.delete(s.id);
+    const prefix = i + 1 + "枚目　";
+    if (!prev) {
+      lines.push(prefix + "追加");
+      return;
+    }
+    if (prev.i !== i) lines.push(prefix + (prev.i + 1) + "枚目から移動");
+    if (
+      s.appendix !== prev.v.appendix ||
+      s.seconds !== prev.v.seconds ||
+      s.skip !== prev.v.skip ||
+      JSON.stringify(s.exclude) !== JSON.stringify(prev.v.exclude)
+    )
+      lines.push(prefix + "発表プラン変更");
+    if (s.notes !== prev.v.notes) lines.push(prefix + "ノート変更");
+    const items = new Map(prev.v.items.map((t) => [t.id, t]));
+    for (const t of s.items) {
+      const old = items.get(t.id);
+      items.delete(t.id);
+      if (!old) lines.push(prefix + t.kind + " 追加");
+      else if (t.kind !== "image" && t.value !== old.value)
+        lines.push(
+          prefix + old.value.slice(0, 70) + " → " + t.value.slice(0, 70),
+        );
+      else if (JSON.stringify(t) !== JSON.stringify(old))
+        lines.push(prefix + t.kind + " 変更");
+    }
+    if (items.size) lines.push(prefix + items.size + " 要素を削除");
+    if (s.bg !== prev.v.bg || s.masterId !== prev.v.masterId)
+      lines.push(prefix + "背景・マスター変更");
+  });
+  for (const { i } of original.values()) lines.push(i + 1 + "枚目　削除");
+  return lines;
+}
 function Cover({ d, page = 0 }: { d: Deck; page?: number }) {
   const s = compose(d, page);
   return (
@@ -48,7 +92,9 @@ function Cover({ d, page = 0 }: { d: Deck; page?: number }) {
           transform: "scale(calc(100cqw / " + d.width + "px))",
         }}
       >
-        <Render s={s} />
+        <MacroContext value={d.macros ?? ""}>
+          <Render s={s} />
+        </MacroContext>
       </div>
     </div>
   );
@@ -252,6 +298,14 @@ export function Library({ current, versions, close, open, insert }: Props) {
               </div>
               {snap ? (
                 <div className="versionPreview">
+                  <details className="differences">
+                    <summary>
+                      現在の資料との差分（ページ・要素・ノート）
+                    </summary>
+                    {changes(snap.deck, current).map((line, i) => (
+                      <div key={i}>{line}</div>
+                    ))}
+                  </details>
                   <div className="versionPaper">
                     <Cover d={snap.deck} page={page} />
                   </div>

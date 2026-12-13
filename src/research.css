@@ -129,3 +129,102 @@
     flex: 1 1 100%;
   }
 }
+.theorem,
+.codeBlock {
+  padding: 0.65em 0.9em;
+  background: #f0f5fd;
+  border-left: 0.17em solid #3369c9;
+  border-radius: 0.2em;
+  min-height: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.researchDialog .theorem {
+  min-height: 60px;
+  overflow: auto;
+}
+.codeBlock {
+  background: #f5f7fa;
+  border: 1px solid #dbe2ec;
+  tab-size: 4;
+  line-height: 1.48;
+}
+.lineNo {
+  display: inline-block;
+  color: #8994a7;
+  min-width: 2em;
+  user-select: none;
+}
+.highlightLine {
+  background: #fceabe;
+}
+.hljs-keyword,
+.hljs-built_in {
+  color: #7539ae;
+}
+.hljs-string,
+.hljs-comment {
+  color: #047352;
+}
+.hljs-title,
+.hljs-number,
+.hljs-literal {
+  color: #225bd4;
+}
+.researchDialog .refInfo {
+  white-space: normal;
+  text-align: left;
+  min-width: 0;
+}
+.researchDialog .refRow {
+  flex-wrap: wrap;
+}
+.planRow {
+  display: grid;
+  grid-template-columns: minmax(148px, 1fr) repeat(4, 44px) 76px 62px;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 6px;
+  min-width: 510px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  border-bottom: 1px solid var(--edge);
+}
+.planRow:first-child {
+  position: sticky;
+  top: 0;
+  background: #f6f8fc;
+  z-index: 1;
+}
+.planRow > :first-child {
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.planRow.inactive {
+  color: #8896ac;
+}
+.planRow input {
+  justify-self: center;
+  accent-color: #275bed;
+  max-width: 100%;
+}
+.sourceBar {
+  margin-block: 0 10px;
+}
+.sourceBar button {
+  max-width: 100%;
+  overflow: hidden;
+}
+@media (min-width: 1420px) {
+  .office .shortcuts .quickInsert {
+    gap: 1px;
+  }
+  .office .shortcuts .rGroup {
+    padding-inline: 6px;
+  }
+  .office .shortcutViews {
+    padding-inline: 4px;
+  }
+}

@@ -176,6 +176,7 @@ export function Ribbon({
   const tabs = [
     "ホーム",
     "挿入",
+    "研究",
     "デザイン",
     "画面切り替え",
     "アニメーション",
@@ -665,6 +666,14 @@ export function Ribbon({
             <Group name="挿入">{children}</Group>
             <div className="rOptional">{views}</div>
           </>
+        ) : active === "研究" ? (
+          <>
+            <Group name="組版">{large("math macros chem")}</Group>
+            <Group name="ブロック">{large("theorem code markdown")}</Group>
+            <Group name="参照">{large("number xref")}</Group>
+            <Group name="データ">{large("table chart figure")}</Group>
+            <Group name="発表">{large("references check talks")}</Group>
+          </>
         ) : active === "挿入" ? (
           <>
             <Group name="ページ">{large("newSlide templates")}</Group>
@@ -791,7 +800,7 @@ export function Ribbon({
               {large("start play desk")}
             </Group>
             <Group name="発表の準備">
-              {large("notes skip sorter timeline")}
+              {large("talks practice notes skip sorter timeline")}
             </Group>
           </>
         ) : active === "表示" ? (

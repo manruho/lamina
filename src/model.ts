@@ -34,6 +34,13 @@ export type Reference = {
 };
 export type Item = {
   citation?: Reference;
+  numbered?: boolean;
+  numberAs?: string;
+  xref?: string;
+  theorem?: boolean;
+  diagramSource?: string;
+  language?: string;
+  highlights?: string;
   from?: string;
   to?: string;
   dashed?: boolean;
@@ -79,7 +86,7 @@ export type Item = {
   radius?: number;
   stroke?: number;
   borderColor?: string;
-  chartType?: "bar" | "line" | "area" | "pie" | "scatter";
+  chartType?: "bar" | "line" | "area" | "pie" | "scatter" | "heatmap";
   shadow?: boolean;
   flipX?: boolean;
   flipY?: boolean;
@@ -92,6 +99,10 @@ export type Item = {
   exit?: boolean;
 };
 export type Slide = {
+  exclude?: number[];
+  appendix?: boolean;
+  seconds?: number;
+  practice?: number;
   skip?: boolean;
   masterId?: string;
   origin?: string;
@@ -103,6 +114,9 @@ export type Slide = {
   transition: string;
 };
 export type Deck = {
+  minutes?: number;
+  paper?: "A0" | "A1" | "A4";
+  macros?: string;
   references?: Reference[];
   masters?: Slide[];
   defaultMaster?: string;
