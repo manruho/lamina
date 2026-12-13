@@ -90,8 +90,7 @@ function slidersFor(data: Slider[]) {
 
 // The drawing format is untrusted, including commands returned by imported decks.
 function render(commands: unknown[]) {
-  if (!Array.isArray(commands) || !commands.length)
-    throw Error("描画命令を追加してください");
+  if (!Array.isArray(commands)) throw Error("描画命令を確認してください");
   if (commands.length > 5000) throw Error("1コマの描画は5000命令までです");
   ctx.reset();
   ctx.lineJoin = ctx.lineCap = "round";

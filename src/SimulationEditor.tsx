@@ -155,7 +155,7 @@ export function SimulationEditor({
           <small>編集画面・書き出しには現在のコマを使用</small>
           <button
             className="primary"
-            disabled={!ready || source !== scene.source}
+            disabled={!ready || !source.trim() || source !== scene.source}
             onClick={save}
           >
             {target ? "更新" : "挿入"}

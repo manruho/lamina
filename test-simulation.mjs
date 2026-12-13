@@ -49,6 +49,15 @@ try {
     await running();
   }
   const source = await code.inputValue();
+  await code.fill("if (t > 0) background('#fff');");
+  await click("実行");
+  await running();
+  assert.equal(
+    await canvas.evaluate(
+      (c) => c.getContext("2d").getImageData(0, 0, 1, 1).data[3],
+    ),
+    255,
+  );
   await code.fill("while (true) {}");
   assert.ok(await insert.isDisabled());
   await click("実行");
