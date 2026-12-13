@@ -1,9 +1,10 @@
+import { FontOptions } from "./FontOptions";
 import { useState, useRef, useEffect } from "react";
 import { Dialog, type DeckToolProps } from "./DeckTools";
 import { hasText } from "./diagram";
 import { fonts } from "./formatting";
 import { slide, item, layout, type Slide, type Item } from "./model";
-import { themed, palettes } from "./Gallery";
+import { themed, palettes } from "./themes";
 
 export function ReplaceFonts({ deck, save, close }: DeckToolProps) {
   const targets = [...deck.slides, ...(deck.masters ?? [])]
@@ -33,11 +34,7 @@ export function ReplaceFonts({ deck, save, close }: DeckToolProps) {
         置換後
         <select value={font} onChange={(ev) => to(ev.target.value)}>
           <option value="">フォントを選択</option>
-          {Object.entries(fonts).map(([k, v]) => (
-            <option value={k} key={k}>
-              {v}
-            </option>
-          ))}
+          <FontOptions />
         </select>
       </label>
       <p style={{ fontFamily: font, fontSize: 26 }}>研究発表　Aa 123</p>

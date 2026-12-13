@@ -1,3 +1,4 @@
+import { FontOptions } from "./FontOptions";
 import { hasText, isNode, textColor } from "./diagram";
 import {
   AlignVerticalJustifyStart,
@@ -19,8 +20,7 @@ import {
   layout,
 } from "./model";
 import { type Preset, shapes } from "./shapes";
-import { palettes, themed } from "./Gallery";
-import { fonts } from "./formatting";
+import { palettes, themed, themeNames } from "./themes";
 import { effects } from "./motion";
 import {
   Strikethrough,
@@ -259,11 +259,7 @@ export function Ribbon({
             value={f.font}
             onChange={(ev) => change({ font: ev.target.value })}
           >
-            {Object.entries(fonts).map(([key, v]) => (
-              <option style={{ fontFamily: key }} key={key} value={key}>
-                {v}
-              </option>
-            ))}
+            <FontOptions />
           </select>
           <input
             className="rSize"
@@ -811,23 +807,25 @@ export function Ribbon({
           <>
             <Group name="テーマ">
               {large("templates master")}
-              {palettes.map((colors, i) => (
-                <button
-                  key={i}
-                  title={"配色 " + (i + 1)}
-                  className={
-                    "rTheme " + (i === (d.palette ?? 0) ? "picked" : "")
-                  }
-                  style={{
-                    background: colors[2],
-                    color: colors[1],
-                    borderBottomColor: colors[0],
-                  }}
-                  onClick={() => theme(i)}
-                >
-                  Aa
-                </button>
-              ))}
+              <div className="rThemes">
+                {palettes.map((colors, i) => (
+                  <button
+                    key={i}
+                    title={"配色 " + themeNames[i]}
+                    className={
+                      "rTheme " + (i === (d.palette ?? 0) ? "picked" : "")
+                    }
+                    style={{
+                      background: colors[2],
+                      color: colors[1],
+                      borderBottomColor: colors[0],
+                    }}
+                    onClick={() => theme(i)}
+                  >
+                    Aa
+                  </button>
+                ))}
+              </div>
             </Group>
             {layouts}
             <Group name="背景">

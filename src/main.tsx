@@ -1,3 +1,4 @@
+import { FontOptions } from "./FontOptions";
 import {
   route,
   hit,
@@ -30,7 +31,7 @@ import { LinkBox } from "./LinkBox";
 import * as I from "lucide-react";
 import { Ribbon } from "./Ribbon";
 import { Commands, type Command } from "./Commands";
-import { copyStyle, fonts, paragraph } from "./formatting";
+import { copyStyle, paragraph } from "./formatting";
 import { effects } from "./motion";
 import { Timeline, EffectSelect } from "./Timeline";
 import { appendMotion, setEffect, timing } from "./motion";
@@ -77,6 +78,7 @@ import { TexEntry } from "./TexEntry";
 import {
   MacroContext,
   FormulaEditor,
+  inlinePattern,
   standaloneTex,
   equationItem,
 } from "./Formula";
@@ -87,7 +89,8 @@ import { patchItem, format, segments } from "./runs";
 import { Import } from "lucide-react";
 import { Presenter, openConsole } from "./Presenter";
 import { MonitorPlay } from "lucide-react";
-import { Gallery, palettes, themed } from "./Gallery";
+import { Gallery } from "./Gallery";
+import { contrastingText, palettes, themed, themeNames } from "./themes";
 import { PanelsTopLeft } from "lucide-react";
 import { editablePptx, exportImage } from "./files";
 import { DataEditor, SwitchType, sample } from "./Data";
@@ -194,14 +197,6 @@ import "./simulation.css";
 
 type Snap = { d: Deck; n: number };
 type Link = { handle: FileSystemFileHandle; stamp: number };
-const themeNames = [
-  "ブルー",
-  "ティール",
-  "オレンジ",
-  "バイオレット",
-  "スレート",
-  "ローズ",
-];
 const pickerOptions: FilePickerOptions = {
   types: [
     { description: "Lamina", accept: { "application/zip": [".lamina"] } },
@@ -324,7 +319,14 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
   const [ruler, rulers] = useState(false),
     [centers, center] = useState(false),
     [rail, film] = useState(true);
-  const [nextText, defaults] = useState(() => item("text", 0, 0, 0, 0, "", 40));
+  const [baseText] = useState(() => item("text", 0, 0, 0, 0, "", 40));
+  const [textStyle, defaults] = useState<Partial<Item>>({});
+  const defaultInk = contrastingText(page.bg, palettes[d.palette ?? 0][1]);
+  const nextText = {
+    ...baseText,
+    ...textStyle,
+    color: textStyle.color ?? defaultInk,
+  };
   const [painter, paint] = useState<Item>();
   const [context, anchorAt] = useState({ x: 0, y: 0 });
   const clip = useRef<{ items?: Item[]; deck?: Deck; text?: string }>({});
@@ -353,7 +355,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     : nextText;
   function styleNow(a: Partial<Item>) {
     if (!e) {
-      defaults({ ...nextText, ...a });
+      defaults({ ...textStyle, ...a });
       return;
     }
     if (
@@ -409,7 +411,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
   }
   function theme(index: number) {
     applyPalette(index);
-    defaults({ ...nextText, color: palettes[index][1] });
+    defaults({ ...textStyle, color: undefined });
   }
   const type = "application/x-lamina-selection";
   function withConnections(items: Item[], selection: string[]) {
@@ -891,8 +893,30 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
   function pasteEquation(text: string) {
     const value = standaloneTex(text);
     if (!value) return false;
-    placeObjects(equationItem(value, W, d.macros, palettes[d.palette ?? 0][1]));
+    add(placeWithInk(equationItem(value, W, d.macros)));
     return true;
+  }
+  function placeWithInk(source: Item) {
+    return withInk(placeInSpace([source], s.items, W)[0]);
+  }
+  function withInk(obj: Item) {
+    // Sample the fill behind the start of the first line, or the centered equation.
+    const equation = obj.kind === "math";
+    const textStart = {
+      left: obj.size / 2,
+      center: obj.w / 2,
+      right: obj.w - obj.size / 2,
+    };
+    const point = {
+      x: obj.x + (equation ? obj.w / 2 : textStart[obj.align]),
+      y:
+        obj.y +
+        (equation ? obj.h / 2 : (obj.size * (obj.lineHeight ?? 1.4)) / 2),
+    };
+    const layers = master ? s.items : compose(d, n).items;
+    const fills = layers.filter((t) => !t.noFill && hit(t, point));
+    const color = contrastingText(page.bg, palettes[d.palette ?? 0][1], fills);
+    return { ...obj, color: equation ? color : (textStyle.color ?? color) };
   }
   function insert(k: Kind, value = "", preset?: Preset) {
     const [w, h] =
@@ -913,12 +937,13 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       h,
       value,
       k === "table" ? 26 : 40,
-      palettes[d.palette ?? 0][["text", "math", "table"].includes(k) ? 1 : 0],
+      palettes[d.palette ?? 0][k === "table" ? 1 : 0],
     );
     if (k === "text") Object.assign(obj, copyStyle(nextText));
     if (isNode(obj)) Object.assign(obj, { align: "center", size: 32 });
     if (preset) obj.preset = preset;
-    placeObjects(obj);
+    if (k === "text" || k === "math") add(placeWithInk(obj));
+    else placeObjects(obj);
     if (["table", "chart", "math"].includes(k)) panel(true);
     if (k === "text") {
       edit(obj.id);
@@ -932,7 +957,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     setMaster("");
     paint(undefined);
     setTab("ホーム");
-    defaults(item("text", 0, 0, 0, 0, "", 40));
+    defaults({});
     writer.current = new Writer(existing);
     session.current++;
     dataSources.current.clear();
@@ -1376,9 +1401,9 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
               (text.split("\n").length + Math.floor(text.length / 37)) * 46,
             ),
           );
-          placeObjects(
-            item("text", W * 0.1, 360 - h / 2, W * 0.8, h, text, 30),
-          );
+          const obj = item("text", W * 0.1, 360 - h / 2, W * 0.8, h, text, 30);
+          // Make room for mixed TeX content while keeping plain annotations centered.
+          add(inlinePattern().test(text) ? placeWithInk(obj) : withInk(obj));
         } else return;
       }
       ev.preventDefault();
@@ -3442,11 +3467,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                             value={e.font}
                             onChange={(a) => modify({ font: a.target.value })}
                           >
-                            {Object.entries(fonts).map(([v, label]) => (
-                              <option key={v} value={v}>
-                                {label}
-                              </option>
-                            ))}
+                            <FontOptions />
                           </select>
                         )}
                         {num("size", "文字サイズ")}
@@ -4028,9 +4049,8 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
           initial={
             modal === "editTex" ? e!.value : modal === "texCommand" ? "\\" : ""
           }
-          items={s.items}
+          place={placeWithInk}
           width={W}
-          color={palettes[d.palette ?? 0][1]}
           close={() => show("")}
           save={(draft) => {
             if (modal === "editTex") modify(draft);

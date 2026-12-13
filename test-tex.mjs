@@ -199,6 +199,26 @@ for (const label of ["推定値は", "【重要】"]) {
     "700",
   );
 }
+await click("ファイル");
+await click("新規作成");
+await tab("デザイン");
+await p.getByLabel("スライドの背景", { exact: true }).fill("#000000");
+await tab("研究");
+await key("Alt+Equal");
+await field.fill("x^2");
+const ink = (node) => getComputedStyle(node).color;
+assert.equal(
+  await sheet.locator(".texDraft").evaluate(ink),
+  "rgb(255, 255, 255)",
+);
+await key("Control+Enter");
+await paste("$$y^2$$");
+assert.deepEqual(
+  await formula.evaluateAll((nodes) =>
+    nodes.map((node) => getComputedStyle(node).color),
+  ),
+  ["rgb(255, 255, 255)", "rgb(255, 255, 255)"],
+);
 assert.deepEqual(errors, []);
 await browser.close();
 console.log(

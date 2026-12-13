@@ -8,7 +8,6 @@ import {
   standaloneTex,
   typeset,
 } from "./Formula";
-import { placeInSpace } from "./geometry";
 import type { Item } from "./model";
 import { style, Visual } from "./Visual";
 
@@ -28,8 +27,7 @@ export function TexEntry({
   initial,
   paper,
   width,
-  items,
-  color,
+  place,
   close,
   save,
 }: {
@@ -37,8 +35,7 @@ export function TexEntry({
   initial: string;
   paper: HTMLElement;
   width: number;
-  items: Item[];
-  color: string;
+  place: (obj: Item) => Item;
   close: () => void;
   save: (draft: Item) => void;
 }) {
@@ -83,7 +80,13 @@ export function TexEntry({
       preview(undefined);
       return;
     }
-    const measured = equationItem(value, width, macros, color, target?.size);
+    const measured = equationItem(
+      value,
+      width,
+      macros,
+      target?.color,
+      target?.size,
+    );
     let next: Item;
     if (target) {
       const w = Math.max(measured.w, target.w);
@@ -104,7 +107,7 @@ export function TexEntry({
             : Math.max(0, Math.min(720 - h, target.y - (h - target.h) / 2)),
       };
     } else {
-      next = placeInSpace([measured], items, width)[0];
+      next = place(measured);
     }
     preview(next);
     const rect = paper.getBoundingClientRect();
@@ -112,7 +115,7 @@ export function TexEntry({
       rect.top + ((next.y + next.h / 2) * rect.height) / 720 >
         innerHeight * 0.6,
     );
-  }, [value, error, target, width, items, macros, color, paper]);
+  }, [value, error, target, width, macros, place, paper]);
 
   function complete(field: HTMLTextAreaElement) {
     const { selectionStart: start, selectionEnd: end, value } = field;

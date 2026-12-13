@@ -1,0 +1,18 @@
+@font-face {
+  font-family: "Zen Kaku Gothic New";
+  font-display: swap;
+  src: url("@fontsource/zen-kaku-gothic-new/files/zen-kaku-gothic-new-japanese-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Shippori Mincho";
+  font-display: swap;
+  src: url("@fontsource/shippori-mincho/files/shippori-mincho-japanese-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Zen Maru Gothic";
+  font-display: swap;
+  src: url("@fontsource/zen-maru-gothic/files/zen-maru-gothic-japanese-400-normal.woff2")
+    format("woff2");
+}
