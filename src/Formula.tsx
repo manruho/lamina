@@ -76,7 +76,7 @@ export const inlinePattern = () =>
 // Consume whole formulas before interpreting line breaks and Markdown marks.
 export function* markdownLines(section: string) {
   const tokens = new RegExp(
-    environment.source + "|" + inlinePattern().source + "|\\r?\\n|\\*\\*",
+    environment.source + "|" + inlinePattern().source + "|\\r?\\n|\\*{2,}",
     "g",
   );
   let line: string[] = [];

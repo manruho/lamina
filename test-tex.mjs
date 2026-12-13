@@ -147,7 +147,7 @@ await click("Markdown");
 await p
   .locator(".researchDialog textarea")
   .fill(
-    "# 前$$x$$後\n**始め$$y$$終わり**\n---\n\\(\\begin{aligned}\na&=b\\\\\n&=c\n\\end{aligned}\\)\n$$z$$   \n次の行",
+    "# 前$$x$$後\n**始め$$y$$終わり**\n---\n\\(\\begin{aligned}\na&=b\\\\\n&=c\n\\end{aligned}\\)\n$$z$$   \n次の行 PIN: ****",
   );
 await click("現在のページの後に追加");
 assert.equal(await formula.count(), 2);
@@ -162,6 +162,7 @@ for (const label of ["前", "後", "始め", "終わり"]) {
 await key("PageDown");
 await sheet.locator(".mathInText .mtable").waitFor();
 assert.equal(await formula.count(), 1);
+assert.match(await sheet.textContent(), /PIN: \*{4}/);
 const last = await sheet
   .locator(".element")
   .evaluateAll((els) =>
