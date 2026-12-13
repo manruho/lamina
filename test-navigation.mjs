@@ -100,6 +100,14 @@ assert(copy.slides[1].items.some((t) => t.value.startsWith("data:image/webp")));
 assert(
   original.slides[1].items.some((t) => t.value.startsWith("data:image/png")),
 );
+await tab("スライドショー");
+await click("自動送りを記録");
+await p.locator('.present img[alt="顕微鏡"]').click();
+await p.locator(".present").getByText("目次", { exact: true }).waitFor();
+await p.locator(".present").getByTitle("記録を保存して終了").click();
+await p.locator(".present").waitFor({ state: "hidden" });
+const recorded = project(await exportFile("Lamina ファイル"));
+assert(recorded.slides[0].timings[0] >= 0.1);
 await p.locator('input[accept=".pptx"]').setInputFiles({
   name: "actions.pptx",
   mimeType:
