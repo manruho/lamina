@@ -13,10 +13,10 @@ export function derivationRows(source: string) {
   let depth = 0,
     row = "";
   for (const match of body.matchAll(
-    /\\(?:begin|end)\{[^}]*\}|\\[\s\S]|[\s\S]/g,
+    /\\(?:begin|end)\{[^}]*\}|\\\\(?:\[[^\]]*\])?|\\[\s\S]|[\s\S]/g,
   )) {
     const token = match[0];
-    if (!depth && token === "\\\\") {
+    if (!depth && token.startsWith("\\\\")) {
       if (row.trim()) rows.push(row.trim());
       row = "";
       continue;
