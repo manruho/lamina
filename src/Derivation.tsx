@@ -119,11 +119,11 @@ const example = String.raw`\begin{aligned}
 2x &= 6 \\
 x &= 3
 \end{aligned}`;
+const exampleNotes = ["", "両辺から 4 を引く", "両辺を 2 で割る"];
 function alignNotes(
   rows: string[],
-  notes: string[],
+  notes: (string | undefined)[],
   next: string[],
-  isExample: boolean,
 ) {
   // Match unchanged expressions first, consuming repeated rows in order.
   const used = new Set<number>();
@@ -133,11 +133,9 @@ function alignNotes(
     return index;
   });
   return matches.map((index, i) => {
-    if (index >= 0) return notes[index] ?? "";
+    if (index >= 0) return notes[index];
     // Keep the note when editing the expression itself in place.
-    if (!isExample && !used.has(i) && rows.length === next.length)
-      return notes[i] ?? "";
-    return "";
+    if (!used.has(i) && rows.length === next.length) return notes[i];
   });
 }
 export function Derivation({
@@ -157,10 +155,7 @@ export function Derivation({
   // edit can temporarily remove an entire row, including its separator.
   const [annotated, annotate] = useState(() => ({
     rows: derivationRows(source),
-    notes:
-      target?.derivation ??
-      (target ? [] : ["", "両辺から 4 を引く", "両辺を 2 で割る"]),
-    isExample: !target,
+    notes: [...(target?.derivation ?? [])] as (string | undefined)[],
   }));
   const [index, go] = useState(0);
   const rows = derivationRows(source);
@@ -179,9 +174,11 @@ export function Derivation({
   } catch (e) {
     error = String(e);
   }
-  const notes = error
+  const customNotes = error
     ? []
-    : alignNotes(annotated.rows, annotated.notes, rows, annotated.isExample);
+    : alignNotes(annotated.rows, annotated.notes, rows);
+  const defaults = !target && source === example ? exampleNotes : [];
+  const notes = customNotes.map((note, i) => note ?? defaults[i] ?? "");
   function submit() {
     const measured = equationItem(
       value,
@@ -201,7 +198,7 @@ export function Derivation({
       size: measured.size,
       x: Math.max(0, Math.min(width - w, original.x + (original.w - w) / 2)),
       y: Math.max(0, Math.min(720 - h, original.y + (original.h - h) / 2)),
-      derivation: rows.map((_, i) => notes[i] ?? ""),
+      derivation: notes,
     });
   }
   return (
@@ -244,9 +241,9 @@ export function Derivation({
               maxLength={60}
               value={notes[current] ?? ""}
               onChange={(ev) => {
-                const copy = [...notes];
+                const copy = [...customNotes];
                 copy[current] = ev.target.value;
-                annotate({ rows, notes: copy, isExample: false });
+                annotate({ rows, notes: copy });
               }}
             />
           </label>
