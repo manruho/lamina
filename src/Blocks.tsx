@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { createRoot } from "react-dom/client";
+import { flushSync } from "react-dom";
 import { X } from "lucide-react";
 import hljs from "highlight.js/lib/core";
 import python from "highlight.js/lib/languages/python";
@@ -16,7 +18,14 @@ import {
   type Item,
 } from "./model";
 import { numberedTargets } from "./numbering";
-import { inlinePattern, TextLayer } from "./Formula";
+import {
+  MacroContext,
+  markdownLines,
+  equationItem,
+  inlinePattern,
+  standaloneTex,
+  TextLayer,
+} from "./Formula";
 import { format } from "./runs";
 
 const languages = { python, cpp, javascript, rust, julia };
@@ -191,7 +200,7 @@ export function Blocks({
             />
             {markdown ? (
               <small>
-                # 見出し・箇条書き・**太字**・インライン数式に対応。---
+                # 見出し・箇条書き・**太字**・$行内式$・$$独立数式$$ に対応。---
                 の行でページを分けます。
               </small>
             ) : (
@@ -203,7 +212,8 @@ export function Blocks({
               className="primary"
               disabled={!value.trim()}
               onClick={() => {
-                if (markdown) pages(markdownSlides(value, deck.width));
+                if (markdown)
+                  pages(markdownSlides(value, deck.width, deck.macros));
                 else {
                   const group = theorem.id;
                   add(
@@ -221,28 +231,115 @@ export function Blocks({
     </div>
   );
 }
-export function markdownSlides(source: string, width: number) {
+// A display equation gets its own measured row. Heading and emphasis belong
+// to the logical Markdown line and can continue on either side of that row.
+function* markdownRows(section: string) {
+  for (const tokens of markdownLines(section)) {
+    const heading = /^#{1,3} /.test(tokens[0] ?? "");
+    if (tokens.length)
+      tokens[0] = tokens[0].replace(/^#{1,3} /, "").replace(/^[-*] /, "• ");
+    // Pair markers before emitting rows. A delimiter must touch its content:
+    // "*** p < 0.001" is literal, while the last star in "**value***" is a note.
+    const paired = new Set<number>();
+    let opening = -1;
+    for (let i = 0; i < tokens.length; i++) {
+      if (!/^\*{2,3}$/.test(tokens[i])) continue;
+      // TeX delimiters and punctuation can touch Japanese text on either side.
+      const canClose = /\S$/u.test(tokens[i - 1] ?? "");
+      const canOpen = /^\S/u.test(tokens[i + 1] ?? "");
+      if (opening >= 0 && canClose) {
+        paired.add(opening);
+        paired.add(i);
+        opening = -1;
+      } else if (canOpen) {
+        opening = i;
+      }
+    }
+    let bold = false;
+    let value = "";
+    let spans: [number, number][] = [];
+    let hasFormula = false;
+    for (const [i, token] of tokens.entries()) {
+      if (paired.has(i)) {
+        value += token.slice(2);
+        bold = !bold;
+        continue;
+      }
+      const formula =
+        /^(?:\$\$|\\\[|\\begin\{)/.test(token) && standaloneTex(token);
+      if (formula) {
+        if (value.trim()) yield { value, heading, spans };
+        yield { formula, heading, bold };
+        value = "";
+        spans = [];
+        hasFormula = true;
+      } else {
+        if (bold) spans.push([value.length, value.length + token.length]);
+        value += token;
+      }
+    }
+    if (value.trim() || !hasFormula) yield { value, heading, spans };
+  }
+}
+
+// The source length cannot predict line height for matrices or aligned rows.
+function measureInlineText(t: Item, macros: string) {
+  const probe = document.createElement("div");
+  probe.className = "element";
+  Object.assign(probe.style, {
+    position: "fixed",
+    visibility: "hidden",
+    width: t.w + "px",
+    fontFamily: t.font,
+    fontSize: t.size + "px",
+    fontWeight: t.bold ? "700" : "400",
+  });
+  document.body.append(probe);
+  const root = createRoot(probe);
+  try {
+    flushSync(() =>
+      root.render(
+        <MacroContext value={macros}>
+          <TextLayer t={t} />
+        </MacroContext>,
+      ),
+    );
+    t.h = Math.max(t.h, probe.scrollHeight);
+  } finally {
+    root.unmount();
+    probe.remove();
+  }
+}
+
+export function markdownSlides(source: string, width: number, macros = "") {
   const pages: Slide[] = [];
   for (const section of source.split(/^---[ \t]*\r?$/m)) {
     let y = 720;
-    for (const line of section.trim().split("\n")) {
-      if (!line.trim()) {
+    for (const row of markdownRows(section.trim())) {
+      const { heading } = row;
+      if (row.formula !== undefined) {
+        const equation = equationItem(
+          row.formula,
+          width,
+          macros,
+          undefined,
+          heading ? 44 : 32,
+        );
+        equation.bold = heading || row.bold;
+        if (y + equation.h > 674) {
+          pages.push(slide());
+          y = 62;
+        }
+        pages.at(-1)!.items.push({ ...equation, y });
+        y += equation.h + 12;
+        continue;
+      }
+      const { value, spans } = row;
+      if (!value.trim()) {
         y += 12;
         continue;
       }
-      const heading = /^#{1,3} /.test(line);
       const size = heading ? 44 : 28;
-      const text = line.replace(/^#{1,3} /, "").replace(/^[-*] /, "• ");
-      const spans: [number, number][] = [];
-      let value = "",
-        from = 0;
-      for (const m of text.matchAll(/\*\*(.+?)\*\*/g)) {
-        value += text.slice(from, m.index);
-        spans.push([value.length, value.length + m[1].length]);
-        value += m[1];
-        from = m.index + m[0].length;
-      }
-      value += text.slice(from);
       const lineHeight = Math.ceil(size * 1.55);
       const columns = Math.floor((width - 152) / size);
       const capacity = columns * Math.floor((674 - 62) / lineHeight);
@@ -264,10 +361,6 @@ export function markdownSlides(source: string, width: number) {
           612,
           lineHeight * Math.ceil((end - start) / columns),
         );
-        if (y + h > 674) {
-          pages.push(slide());
-          y = 62;
-        }
         const t = item(
           "text",
           76,
@@ -288,8 +381,15 @@ export function markdownSlides(source: string, width: number) {
               { bold: true },
             );
         }
+        if (formulas.some((m) => m.index >= start && m.index < end))
+          measureInlineText(t, macros);
+        if (y + t.h > 674) {
+          pages.push(slide());
+          y = 62;
+        }
+        t.y = y;
         pages.at(-1)!.items.push(t);
-        y += h + (heading ? 26 : 12);
+        y += t.h + (heading ? 26 : 12);
         start = end;
       }
     }

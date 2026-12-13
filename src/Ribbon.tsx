@@ -754,7 +754,7 @@ export function Ribbon({
           </>
         ) : active === "研究" ? (
           <>
-            <Group name="組版">{large("math macros chem")}</Group>
+            <Group name="組版">{large("tex math macros chem")}</Group>
             <Group name="ブロック">{large("theorem code markdown")}</Group>
             <Group name="参照">{large("number xref")}</Group>
             <Group name="データ">{large("table chart figure simulation")}</Group>
@@ -797,6 +797,7 @@ export function Ribbon({
               {large("text math")} {pair("link stamp")}
             </Group>
             <Group name="数式">
+              {large("tex")}
               {pair("fraction integral")}
               {pair("matrix sum")}
             </Group>
