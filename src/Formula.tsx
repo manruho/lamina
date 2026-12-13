@@ -62,7 +62,7 @@ export function typeset(
     return { __html: '<span style="color:#be2441">⚠</span>' };
   }
 }
-const inlinePattern = () =>
+export const inlinePattern = () =>
   /(?<!\\)\$(?!\s)([^$\n]+?)(?<![\\\s])\$(?!\d)|\\\((.+?)\\\)/g;
 export const containsMath = (s: string) => inlinePattern().test(s);
 export function formulaError(t: Item, preamble = "") {

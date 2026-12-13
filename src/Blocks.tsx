@@ -16,7 +16,7 @@ import {
   type Item,
 } from "./model";
 import { numberedTargets } from "./numbering";
-import { TextLayer } from "./Formula";
+import { inlinePattern, TextLayer } from "./Formula";
 import { format } from "./runs";
 
 const languages = { python, cpp, javascript, rust, julia };
@@ -243,28 +243,57 @@ export function markdownSlides(source: string, width: number) {
         from = m.index + m[0].length;
       }
       value += text.slice(from);
-      const h =
-        Math.ceil(size * 1.55) *
-        Math.max(1, Math.ceil((value.length * size) / (width - 152)));
-      if (y + h > 674) {
-        pages.push(slide());
-        y = 62;
+      const lineHeight = Math.ceil(size * 1.55);
+      const columns = Math.floor((width - 152) / size);
+      const capacity = columns * Math.floor((674 - 62) / lineHeight);
+      const formulas = [...value.matchAll(inlinePattern())];
+      for (let start = 0; start < value.length;) {
+        let end = Math.min(start + capacity, value.length);
+        if (end < value.length) {
+          // Keep TeX delimiters and surrogate pairs intact at a page boundary.
+          const math = formulas.find(
+            (m) => m.index < end && m.index + m[0].length > end,
+          );
+          if (math)
+            end = math.index > start ? math.index : math.index + math[0].length;
+          else {
+            const space = value.lastIndexOf(" ", end - 1);
+            if (space > start + capacity * 0.75) end = space + 1;
+            if (/[\uD800-\uDBFF]/.test(value[end - 1])) end--;
+          }
+        }
+        const h = Math.min(
+          612,
+          lineHeight * Math.ceil((end - start) / columns),
+        );
+        if (y + h > 674) {
+          pages.push(slide());
+          y = 62;
+        }
+        const t = item(
+          "text",
+          76,
+          y,
+          width - 152,
+          h,
+          value.slice(start, end),
+          size,
+          undefined,
+          heading,
+        );
+        for (const [a, b] of spans) {
+          if (a < end && b > start)
+            t.runs = format(
+              t,
+              Math.max(0, a - start),
+              Math.min(b, end) - start,
+              { bold: true },
+            );
+        }
+        pages.at(-1)!.items.push(t);
+        y += h + (heading ? 26 : 12);
+        start = end;
       }
-      const t = item(
-        "text",
-        76,
-        y,
-        width - 152,
-        h,
-        value,
-        size,
-        undefined,
-        heading,
-      );
-      for (const [start, end] of spans)
-        t.runs = format(t, start, end, { bold: true });
-      pages.at(-1)!.items.push(t);
-      y += h + (heading ? 26 : 12);
     }
   }
   return pages;

@@ -303,6 +303,23 @@ await upload.setInputFiles({
 });
 await click("選択したページを挿入");
 await sheet.locator(".equation .mathbb").first().waitFor();
+const paragraph = "実験データ".repeat(250);
+await upload.setInputFiles({
+  name: "long.md",
+  mimeType: "text/markdown",
+  buffer: Buffer.from("**" + paragraph + "**"),
+});
+await sheet
+  .getByText(/実験データ/)
+  .first()
+  .waitFor();
+const parts = p.locator(".print .paper .element");
+assert.equal((await parts.allTextContents()).join(""), paragraph);
+assert.ok(
+  await parts.evaluateAll((nodes) =>
+    nodes.every((t) => t.offsetTop + t.scrollHeight <= 720),
+  ),
+);
 assert.deepEqual(errors, []);
 await browser.close();
 console.log(
