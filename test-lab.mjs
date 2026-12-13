@@ -161,6 +161,21 @@ await step.waitFor();
 assert.equal(await step.locator(".katex").textContent(), "c=3");
 await escape();
 await empty();
+animatedDeck.title = "表示時に終了";
+delete savedSteps.followUps;
+savedSteps.exit = true;
+savedSteps.trigger = "with";
+await open(
+  Buffer.from(
+    zipSync({ "presentation.json": strToU8(JSON.stringify(animatedDeck)) }),
+  ),
+);
+await p.locator('input[value="表示時に終了"]').waitFor();
+await p.keyboard.press("F5");
+await p.locator(".present .leaving").waitFor({ state: "attached" });
+await step.waitFor({ state: "hidden" });
+await escape();
+await empty();
 await research("表");
 await research("数値連携");
 await dialog.getByLabel("数値の前").fill("Rate ");

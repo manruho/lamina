@@ -73,7 +73,10 @@ export function timing(s: Slide) {
   const cues = list.map((t, index) => {
     let derivationStart = 0;
     const parts = track(t).map((fx, i) => {
-      if (t.derivation && fx.exit) {
+      // A standalone automatic exit is timed relative to the slide or
+      // preceding object, independent of the equation's click sequence.
+      const manual = (fx.trigger ?? "click") === "click";
+      if (t.derivation && fx.exit && (manual || i > 0)) {
         // A chained exit follows the final row. Schedule any rows still to
         // come so an automatic exit also waits for the last reveal to finish.
         const lastRow = derivationStart + derivationRows(t.value).length - 1;
