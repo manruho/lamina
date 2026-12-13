@@ -241,7 +241,8 @@ export function Presenter({
     move(i);
   }
   function followLink(target: number) {
-    if (target < 0 || target >= slides.length || target === n) return;
+    if (target < 0 || target >= slides.length) return;
+    if (target === n && step === 0) return;
     if (target > n) capture();
     jump(target);
   }

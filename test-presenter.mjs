@@ -9,6 +9,14 @@ p.on("pageerror", (e) => {
   errors.push(e);
 });
 await p.goto(process.argv[2] || "http://localhost:4173/");
+await p
+  .locator(".stage .element")
+  .filter({ hasText: "重ね合わせの原理" })
+  .click();
+await p.keyboard.press("Control+k");
+await p.getByRole("button", { name: "この資料", exact: true }).click();
+await p.getByLabel("リンク先スライド").selectOption({ index: 1 });
+await p.getByRole("button", { name: "適用", exact: true }).click();
 await p.locator(".stage .element").filter({ hasText: "波の干渉と" }).click();
 await p.getByLabel("アニメーション").selectOption("zoom");
 const win = p.waitForEvent("popup");
@@ -17,6 +25,11 @@ const consolePage = await win;
 await consolePage.waitForSelector(".speakerNotes");
 assert.match(await consolePage.locator(".speakerNotes").innerText(), /振幅/);
 assert.doesNotMatch(await p.locator(".present").innerText(), /振幅/);
+assert.doesNotMatch(await p.locator(".present").innerText(), /波の干渉と/);
+await consolePage.keyboard.press("ArrowRight");
+await p.locator(".present .zoom").waitFor();
+await p.locator(".present [data-link]").click();
+await p.locator(".present .zoom").waitFor({ state: "detached" });
 assert.doesNotMatch(await p.locator(".present").innerText(), /波の干渉と/);
 await consolePage.keyboard.press("ArrowRight");
 await p.locator(".present .zoom").waitFor();
