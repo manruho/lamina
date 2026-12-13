@@ -443,11 +443,20 @@
     --lm-angle: 360deg;
   }
 }
+@keyframes lm-hide {
+  to {
+    visibility: hidden;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .animatedItem,
   .motionParagraph,
   .transitionSheet,
   .fxDemo {
     animation: none !important;
+  }
+  /* Keep an automatic exit on its cue even when movement is disabled. */
+  .animatedItem.leaving {
+    animation: lm-hide 0s var(--exit-at) forwards !important;
   }
 }

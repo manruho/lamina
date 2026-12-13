@@ -155,7 +155,7 @@ function AnimatedItem({
       !p.lines.length && (step === undefined || (!still && p.click === step)),
   );
   const action = jumpAction(t.link);
-  const leaving = playing.some((p) => p.fx.exit);
+  const leaving = playing.find((p) => p.fx.exit);
   const animations = playing.map(({ fx, start, preview }) =>
     animationStyle(fx, step === undefined ? preview : start),
   );
@@ -179,6 +179,11 @@ function AnimatedItem({
         {
           ...style(t),
           "--travel": (t.pathDistance ?? 120) + "px",
+          "--exit-at": leaving
+            ? (step === undefined ? leaving.preview : leaving.start) +
+              leaving.duration +
+              "s"
+            : undefined,
           animation: animations.join(", ") || undefined,
         } as CSSProperties
       }
@@ -186,7 +191,8 @@ function AnimatedItem({
         if (
           leaving &&
           ev.target === ev.currentTarget &&
-          ev.animationName === keyframes(last!.fx.animation!)
+          (ev.animationName === keyframes(leaving.fx.animation!) ||
+            ev.animationName === "lm-hide")
         ) {
           // The entrance and exit may share a name. Hide only after the last effect.
           if (

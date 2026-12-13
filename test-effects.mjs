@@ -173,6 +173,15 @@ try {
     x: 100,
     y: 100,
   }));
+  deck.slides[1].items = [
+    {
+      ...animated[0],
+      id: "autoExit",
+      animation: "fade",
+      duration: 0.8,
+      followUps: [{ animation: "fade", trigger: "after", exit: true }],
+    },
+  ];
   await p.locator('input[accept*=".lamina"]').setInputFiles({
     name: "effects.lamina.json",
     mimeType: "application/json",
@@ -199,6 +208,13 @@ try {
   );
   assert.equal(frames.length, 59);
   assert.deepEqual(frames.filter(Boolean), []);
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  await p.keyboard.press("ArrowRight");
+  await stage.locator(".figureEight").waitFor({ state: "detached" });
+  await p.keyboard.press("ArrowRight");
+  const autoExit = stage.locator(".leaving");
+  await autoExit.waitFor();
+  await autoExit.waitFor({ state: "hidden" });
   assert.deepEqual(errors, []);
   console.log(
     "Effect gallery, chained preview, copying, persistence, playback and PowerPoint transition passed",
