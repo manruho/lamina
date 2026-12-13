@@ -111,10 +111,34 @@ assert.equal(await note.inputValue(), "");
 await click("次の式");
 assert.equal(await note.inputValue(), "middle");
 await click("式変形を挿入");
-const savedSteps = unpack(await save()).slides[0].items.find(
-  (t) => t.derivation,
-);
+const animatedDeck = unpack(await save());
+const savedSteps = animatedDeck.slides[0].items.find((t) => t.derivation);
 assert.deepEqual(savedSteps.derivation, ["", "", "middle", ""]);
+animatedDeck.title = "式変形の開始と終了";
+savedSteps.animation = "fade";
+savedSteps.followUps = [{ animation: "fade", exit: true, trigger: "click" }];
+await empty();
+await open(
+  Buffer.from(
+    zipSync({ "presentation.json": strToU8(JSON.stringify(animatedDeck)) }),
+  ),
+);
+await p.locator('input[value="式変形の開始と終了"]').waitFor();
+await p.keyboard.press("F5");
+await p.locator(".present").waitFor();
+assert.equal(await step.count(), 0);
+for (const formula of ["a=1", "x=0", "y=4", "c=3"]) {
+  await p.keyboard.press("ArrowRight");
+  await step.locator(".katex").waitFor();
+  assert.equal(await step.locator(".katex").textContent(), formula);
+  if (formula === "y=4") await step.getByText("middle").waitFor();
+}
+await p.keyboard.press("ArrowRight");
+await p.locator(".present .leaving").waitFor({ state: "attached" });
+await p.keyboard.press("ArrowLeft");
+await step.waitFor();
+assert.equal(await step.locator(".katex").textContent(), "c=3");
+await escape();
 await empty();
 await research("表");
 await research("数値連携");

@@ -71,8 +71,15 @@ export function timing(s: Slide) {
     return { click, start, duration, preview: base + start };
   }
   const cues = list.map((t, index) => {
+    let derivationStart = 0;
     const parts = track(t).map((fx, i) => {
+      if (t.derivation && fx.exit && (!fx.trigger || fx.trigger === "click")) {
+        // Reserve the clicks needed to show every row before a manual exit.
+        const lastRow = derivationStart + derivationRows(t.value).length - 1;
+        click = Math.max(click, lastRow);
+      }
       const first = schedule(fx);
+      if (i === 0 && enters(fx)) derivationStart = first.click;
       const ranges =
         i === 0 && fx.byParagraph && enters(fx) ? paragraphs(t) : [];
       const lines = ranges.map((range, j) => ({
@@ -87,7 +94,7 @@ export function timing(s: Slide) {
         duration: last.preview + last.duration - first.preview,
       };
     });
-    return { t, index, click: parts[0].click, parts };
+    return { t, index, click: parts[0].click, parts, derivationStart };
   });
   const byId = new Map(cues.map((c) => [c.t.id, c]));
   return {
@@ -98,7 +105,7 @@ export function timing(s: Slide) {
           ? Math.max(
               max,
               t.derivation
-                ? (byId.get(t.id)?.click ?? 0) +
+                ? (byId.get(t.id)?.derivationStart ?? 0) +
                     derivationRows(t.value).length -
                     1
                 : lastMark(t.value),
@@ -219,7 +226,7 @@ function AnimatedItem({
       <StageContext
         value={
           t.derivation && step !== undefined
-            ? Math.max(0, step - (first?.click ?? 0))
+            ? Math.max(0, step - (first && enters(first.fx) ? first.click : 0))
             : step
         }
       >
