@@ -240,6 +240,11 @@ export function Presenter({
     reveal(savedStep ?? (last ? count(i) : 0));
     move(i);
   }
+  function followLink(target: number) {
+    if (target < 0 || target >= slides.length || target === n) return;
+    if (target > n) capture();
+    jump(target);
+  }
   function next() {
     if (black) return blank(false);
     if (rehearse && step === max && n === endIndex - 1) return capture(true);
@@ -421,13 +426,10 @@ export function Presenter({
             if (action === "lastslideviewed") goBack();
             else if (action) {
               const target = destination(action, n, endIndex);
-              if (target < endIndex) {
-                if (action === "nextslide") capture();
-                jump(target);
-              }
+              if (target < endIndex) followLink(target);
             } else if (link.startsWith("#")) {
               const to = slides.findIndex((v) => "#" + v.id === link);
-              if (to >= 0) jump(to);
+              followLink(to);
             } else if (/^https?:\/\//i.test(link))
               window.open(link, "_blank", "noopener,noreferrer");
             return;
