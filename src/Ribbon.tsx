@@ -977,6 +977,7 @@ export function Ribbon({
             <button
               key={direction}
               className={"rScroll " + direction}
+              onMouseDown={(ev) => ev.preventDefault()}
               title={
                 direction === "left"
                   ? "リボンを左にスクロール"
