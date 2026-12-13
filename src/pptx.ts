@@ -593,7 +593,8 @@ export async function readPptx(file: File): Promise<ImportResult> {
           );
           if (alt.startsWith("Lamina:v2:")) {
             try {
-              restoreSource(t, alt, scale * 9525);
+              const macros = restoreSource(t, alt, scale * 9525, deck.macros);
+              if (macros) deck.macros = macros;
               if (t.kind === "chart") {
                 const rows = Papa.parse<string[]>(t.value, {
                   delimiter: ",",

@@ -73,7 +73,7 @@ export function writeParagraphs(doc: Document, body: Element, t: Item) {
     start = end + 1;
   }
 }
-export function formulaSource(t: Item) {
+export function formulaSource(t: Item, macros?: string) {
   const {
     kind,
     value,
@@ -93,6 +93,7 @@ export function formulaSource(t: Item) {
     encodeURIComponent(
       JSON.stringify({
         kind,
+        macros,
         ...(kind === "rect" || kind === "ellipse"
           ? {
               fillOpacity: t.fillOpacity,
@@ -135,11 +136,20 @@ export function formulaSource(t: Item) {
     )
   );
 }
-export function restoreSource(el: Item, alt: string, scale: number) {
+export function restoreSource(
+  el: Item,
+  alt: string,
+  scale: number,
+  macros?: string,
+): string | undefined {
   const info = JSON.parse(decodeURIComponent(alt.slice("Lamina:v2:".length)));
   if (
     !["math", "text", "chart", "ellipse", "rect"].includes(info.kind) ||
-    typeof info.value !== "string"
+    typeof info.value !== "string" ||
+    (info.macros !== undefined &&
+      (typeof info.macros !== "string" ||
+        info.macros.length > 8000 ||
+        (macros && macros !== info.macros)))
   )
     throw Error("source");
   const {
@@ -216,4 +226,5 @@ export function restoreSource(el: Item, alt: string, scale: number) {
         underline,
       }),
     );
+  return info.macros;
 }

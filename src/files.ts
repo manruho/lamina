@@ -437,7 +437,15 @@ export async function editablePptx(deck: Deck) {
           t.kind === "chart" ||
           t.kind === "math" ||
           t.kind === "text"
-            ? formulaSource(t)
+            ? formulaSource(
+                t,
+                t.kind === "math" ||
+                  (t.kind !== "chart" &&
+                    t.inlineTex !== false &&
+                    containsMath(t.value))
+                  ? d.macros
+                  : undefined,
+              )
             : t.kind,
       });
     }

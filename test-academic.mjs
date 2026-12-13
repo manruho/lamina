@@ -43,15 +43,13 @@ await sheet.locator('.equation .katex [style*="royalblue"]').first().waitFor();
 assert.equal(await p.locator(".texWarning").count(), 0);
 await click("自動採番");
 assert.match(await sheet.textContent(), /式 \(1\)/);
-await p
-  .locator('input[accept="image/*"]')
-  .setInputFiles({
-    name: "plot.svg",
-    mimeType: "image/svg+xml",
-    buffer: Buffer.from(
-      '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="120"><path d="M0 100L300 15" stroke="blue"/></svg>',
-    ),
-  });
+await p.locator('input[accept="image/*"]').setInputFiles({
+  name: "plot.svg",
+  mimeType: "image/svg+xml",
+  buffer: Buffer.from(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="120"><path d="M0 100L300 15" stroke="blue"/></svg>',
+  ),
+});
 await sheet.locator("img").waitFor();
 await p.evaluate(() => document.fonts.ready);
 const pdf = await p.pdf({
@@ -64,6 +62,7 @@ assert.match(raw, /KaTeX/);
 assert.ok(!raw.includes("/Subtype /Image"));
 assert.equal((raw.match(/\/Type \/Page\b/g) || []).length, 1);
 assert.match(raw, /\/MediaBox \[0 0 337\d[^ ]* 238\d/);
+const pptx = await exportAs("PowerPoint（編集可能）");
 await p.keyboard.press("F5");
 const marked = p.locator('.present .katex [style*="royalblue"]');
 await p.locator(".present .katex").waitFor();
@@ -255,6 +254,14 @@ assert.match(
   await p.locator(".print .paper").last().textContent(),
   /Another paper.*Quantum optics/,
 );
+await escape();
+await upload.setInputFiles({
+  name: "proof.pptx",
+  mimeType: "application/zip",
+  buffer: await readFile(pptx),
+});
+await click("新しい資料で開く");
+await sheet.locator(".equation .mathbb").first().waitFor();
 assert.deepEqual(errors, []);
 await browser.close();
 console.log(
