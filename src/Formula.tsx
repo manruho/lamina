@@ -1,5 +1,5 @@
 import katex from "katex";
-import { useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Check } from "lucide-react";
 import { segments } from "./runs";
 import type { Item } from "./model";
@@ -180,6 +180,14 @@ export function FormulaEditor({
   set: (v: string) => void;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
+  const selection = useRef<[number, number] | null>(null);
+  // Commit the placeholder selection before a subsequent edit can start.
+  useLayoutEffect(() => {
+    if (!selection.current || !ref.current) return;
+    ref.current.focus();
+    ref.current.setSelectionRange(...selection.current);
+    selection.current = null;
+  });
   const [tab, switchTo] = useState(0);
   const error = useMemo(() => {
     try {
@@ -197,14 +205,9 @@ export function FormulaEditor({
     const [before, sample, after] = code.split("§");
     const content = (fresh ? "" : value.slice(start, end)) || sample || "";
     const replacement = sample ? before + content + after : code;
+    const cursor = start + before.length;
+    selection.current = [cursor, cursor + (sample ? content.length : 0)];
     set(value.slice(0, start) + replacement + value.slice(end));
-    requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(
-        start + before.length,
-        start + before.length + (sample ? content.length : 0),
-      );
-    });
   }
   return (
     <>
