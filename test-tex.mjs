@@ -127,22 +127,47 @@ assert.equal(await sheet.locator(".mathInText").count(), 3);
 await key("PageDown");
 await formula.locator(".mtable").waitFor();
 assert.equal(await formula.count(), 2);
-const rows = await sheet
-  .locator(".element")
-  .evaluateAll((els) =>
-    els.map((el) => ({
-      top: el.offsetTop,
-      bottom: el.offsetTop + el.scrollHeight,
-    })),
-  );
+const rows = await sheet.locator(".element").evaluateAll((els) =>
+  els.map((el) => ({
+    top: el.offsetTop,
+    bottom: el.offsetTop + el.scrollHeight,
+  })),
+);
 assert.equal(rows.length, 5);
 for (let i = 1; i < rows.length; i++)
   assert.ok(rows[i].top >= rows[i - 1].bottom);
 await click("Markdown");
-await p.locator(".researchDialog textarea").fill("例 \\\\begin{equation}x\\end{equation}");
+await p
+  .locator(".researchDialog textarea")
+  .fill("例 \\\\begin{equation}x\\end{equation}");
 await click("現在のページの後に追加");
 assert.equal(await formula.count(), 0);
 assert.match(await sheet.textContent(), /begin\{equation\}/);
+await click("Markdown");
+await p
+  .locator(".researchDialog textarea")
+  .fill(
+    "# 前$$x$$後\n**始め$$y$$終わり**\n---\n\\(\\begin{aligned}\na&=b\\\\\n&=c\n\\end{aligned}\\)\n$$z$$   \n次の行",
+  );
+await click("現在のページの後に追加");
+assert.equal(await formula.count(), 2);
+assert.doesNotMatch(await sheet.textContent(), /\*\*/);
+for (const label of ["前", "後", "始め", "終わり"]) {
+  const part = sheet.getByText(label, { exact: true });
+  assert.equal(
+    await part.evaluate((el) => getComputedStyle(el).fontWeight),
+    "700",
+  );
+}
+await key("PageDown");
+await sheet.locator(".mathInText .mtable").waitFor();
+assert.equal(await formula.count(), 1);
+const last = await sheet
+  .locator(".element")
+  .evaluateAll((els) =>
+    els.slice(-2).map((el) => ({ y: el.offsetTop, h: el.offsetHeight })),
+  );
+assert.equal(last[1].y - last[0].y - last[0].h, 12);
 assert.deepEqual(errors, []);
 await browser.close();
 console.log(

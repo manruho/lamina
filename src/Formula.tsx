@@ -73,25 +73,24 @@ export const inlinePattern = () =>
     "g",
   );
 
-export function* displayBlocks(section: string) {
-  // Split prose around display math, even mid-paragraph, so Markdown can
-  // reserve the measured height of each expression before placing more text.
-  // Match inline expressions too, so matrices nested in them stay inline.
-  const pattern = new RegExp(
-    environment.source + "|" + inlinePattern().source,
+// Consume whole formulas before interpreting line breaks and Markdown marks.
+export function* markdownLines(section: string) {
+  const tokens = new RegExp(
+    environment.source + "|" + inlinePattern().source + "|\\r?\\n|\\*\\*",
     "g",
   );
+  let line: string[] = [];
   let start = 0;
-  for (const match of section.matchAll(pattern)) {
-    if (!/^(?:\$\$|\\\[|\\begin\{)/.test(match[0])) continue;
-    const before = section.slice(start, match.index).replace(/\r?\n$/, "");
-    if (before) yield* before.split("\n");
-    yield match[0];
+  for (const match of section.matchAll(tokens)) {
+    if (match.index > start) line.push(section.slice(start, match.index));
+    if (match[0].endsWith("\n")) {
+      yield line;
+      line = [];
+    } else line.push(match[0]);
     start = match.index + match[0].length;
-    if (section[start] === "\r") start++;
-    if (section[start] === "\n") start++;
   }
-  if (start < section.length) yield* section.slice(start).split("\n");
+  if (start < section.length) line.push(section.slice(start));
+  if (line.length) yield line;
 }
 
 function delimited(match: RegExpMatchArray) {

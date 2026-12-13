@@ -17,7 +17,7 @@ import {
 } from "./model";
 import { numberedTargets } from "./numbering";
 import {
-  displayBlocks,
+  markdownLines,
   equationItem,
   inlinePattern,
   standaloneTex,
@@ -228,15 +228,56 @@ export function Blocks({
     </div>
   );
 }
+// A display equation gets its own measured row. Heading and emphasis belong
+// to the logical Markdown line and can continue on either side of that row.
+function* markdownRows(section: string) {
+  for (const tokens of markdownLines(section)) {
+    const heading = /^#{1,3} /.test(tokens[0] ?? "");
+    if (tokens.length)
+      tokens[0] = tokens[0].replace(/^#{1,3} /, "").replace(/^[-*] /, "• ");
+    let marks = tokens.filter((t) => t === "**").length;
+    let bold = false;
+    let value = "";
+    let spans: [number, number][] = [];
+    let hasFormula = false;
+    for (const token of tokens) {
+      if (token === "**" && (bold || marks >= 2)) {
+        bold = !bold;
+        marks--;
+        continue;
+      }
+      const formula =
+        /^(?:\$\$|\\\[|\\begin\{)/.test(token) && standaloneTex(token);
+      if (formula) {
+        if (value.trim()) yield { value, heading, spans };
+        yield { formula, heading, bold };
+        value = "";
+        spans = [];
+        hasFormula = true;
+      } else {
+        if (bold) spans.push([value.length, value.length + token.length]);
+        value += token;
+      }
+    }
+    if (value.trim() || !hasFormula) yield { value, heading, spans };
+  }
+}
+
 export function markdownSlides(source: string, width: number, macros = "") {
   const pages: Slide[] = [];
   for (const section of source.split(/^---[ \t]*\r?$/m)) {
     let y = 720;
-    for (const line of displayBlocks(section.trim())) {
-      const formula =
-        /^\s*(\$\$|\\\[|\\begin\{)/.test(line) && standaloneTex(line);
-      if (formula) {
-        const equation = equationItem(formula, width, macros, undefined, 32);
+    for (const row of markdownRows(section.trim())) {
+      const { heading } = row;
+      if (row.formula !== undefined) {
+        const equation = equationItem(
+          row.formula,
+          width,
+          macros,
+          undefined,
+          heading ? 44 : 32,
+        );
+        equation.bold = heading || row.bold;
         if (y + equation.h > 674) {
           pages.push(slide());
           y = 62;
@@ -245,23 +286,12 @@ export function markdownSlides(source: string, width: number, macros = "") {
         y += equation.h + 12;
         continue;
       }
-      if (!line.trim()) {
+      const { value, spans } = row;
+      if (!value.trim()) {
         y += 12;
         continue;
       }
-      const heading = /^#{1,3} /.test(line);
       const size = heading ? 44 : 28;
-      const text = line.replace(/^#{1,3} /, "").replace(/^[-*] /, "• ");
-      const spans: [number, number][] = [];
-      let value = "",
-        from = 0;
-      for (const m of text.matchAll(/\*\*(.+?)\*\*/g)) {
-        value += text.slice(from, m.index);
-        spans.push([value.length, value.length + m[1].length]);
-        value += m[1];
-        from = m.index + m[0].length;
-      }
-      value += text.slice(from);
       const lineHeight = Math.ceil(size * 1.55);
       const columns = Math.floor((width - 152) / size);
       const capacity = columns * Math.floor((674 - 62) / lineHeight);
