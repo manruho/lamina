@@ -31,11 +31,14 @@ export function Handouts({
   const pages = source.slides.flatMap((s, i) =>
     i + 1 >= from && i + 1 <= to && (hidden || !s.skip) ? [i] : [],
   );
-  // Select sources before computing reference numbers, including citations on masters.
-  const selected = renumber({
-    ...source,
-    slides: pages.map((i) => source.slides[i]),
-  });
+  // Recompute citation numbers for the selection, keeping the original equation and figure labels.
+  const selected = renumber(
+    {
+      ...source,
+      slides: pages.map((i) => source.slides[i]),
+    },
+    source,
+  );
   const deck = { ...selected, slides: source.slides.slice() };
   pages.forEach((index, i) => {
     deck.slides[index] = selected.slides[i];
