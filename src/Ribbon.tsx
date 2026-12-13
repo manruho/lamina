@@ -221,6 +221,14 @@ export function Ribbon({
     function measure() {
       const left = el.scrollLeft > 1;
       const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+      // Move focus before removing the arrow so Tab stays in the editor UI.
+      const arrow = el.parentElement?.querySelector(".rScroll:focus");
+      if (arrow && !(arrow.classList.contains("left") ? left : right)) {
+        const buttons =
+          el.querySelectorAll<HTMLButtonElement>("button:enabled");
+        const index = arrow.classList.contains("left") ? 0 : buttons.length - 1;
+        buttons[index]?.focus({ preventScroll: true });
+      }
       setEdges((prev) =>
         prev.left === left && prev.right === right ? prev : { left, right },
       );

@@ -22,6 +22,15 @@ await p.locator(".sheet textarea").press("Enter");
 assert.match(await p.locator(".sheet textarea").inputValue(), /2\. \n3\. 後半/);
 await p.keyboard.press("Escape");
 await el("前半").click();
+await p.setViewportSize({ width: 1024, height: 840 });
+const scrollRight = p.getByTitle("リボンを右にスクロール");
+await scrollRight.press("Enter");
+await scrollRight.waitFor({ state: "detached" });
+assert.ok(
+  await p.locator(".rBand :focus").count(),
+  "keyboard focus stays in the ribbon",
+);
+await p.setViewportSize({ width: 1400, height: 840 });
 await click("切り取り");
 assert.equal(await el("前半").count(), 0);
 await p.keyboard.press("Control+v");
