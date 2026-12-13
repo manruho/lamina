@@ -153,7 +153,6 @@ import {
   type Item,
   type Kind,
   blank,
-  example,
   uid,
   layout,
   item,
@@ -162,6 +161,7 @@ import {
   blue,
   ink,
 } from "./model";
+import { example } from "./sample";
 import { style, Visual, Render } from "./Visual";
 import { pack, download, unpack, powerPoint, valid } from "./files";
 import {

@@ -106,7 +106,7 @@ await tab("スライドショー");
 await click("最初から");
 await p.locator(".present .transitionSheet.wipe").waitFor();
 await p.locator(".present [data-link]").click();
-await p.locator(".present .katex").waitFor();
+await p.locator(".present .equation .katex").waitFor();
 await p.keyboard.press("Home");
 await p.keyboard.press("ArrowRight");
 await p

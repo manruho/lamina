@@ -32,11 +32,65 @@ async function save(name) {
   await click(name);
   return (await download).path();
 }
+async function exitPresentation() {
+  // A late fullscreenchange from this show would close the next one.
+  const exited = p.evaluate(() => {
+    if (document.fullscreenElement)
+      return new Promise((done) =>
+        document.addEventListener("fullscreenchange", () => done(), {
+          once: true,
+        }),
+      );
+  });
+  await p.keyboard.press("Escape");
+  await exited;
+  await p.locator(".present").waitFor({ state: "hidden" });
+}
 try {
   await p.goto(process.argv[2] || "http://localhost:4173/");
   await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   await p.context().setOffline(true);
   await p.reload();
+  await click("ファイル");
+  await click("新規作成");
+  await click("ファイル");
+  await click("サンプルを開く");
+  const sample = await save("Lamina ファイル");
+  await click("ファイル");
+  await click("新規作成");
+  await p.locator('input[accept*=".lamina"]').setInputFiles(sample);
+  await p
+    .locator(".sheet")
+    .getByText(/ノイズキャンセリング/)
+    .waitFor();
+  await p.keyboard.press("F5");
+  const stage = p.locator(".present");
+  await stage.getByText(/ノイズキャンセリング/).waitFor();
+  await p.keyboard.press("ArrowRight");
+  await stage.getByText(/01.*シミュレーション/).click();
+  await running();
+  const phase = stage.getByLabel("位相差 (°)");
+  assert.equal(await phase.inputValue(), "90");
+  assert.equal(await stage.getByLabel("振幅比").inputValue(), "1");
+  await canvas.hover();
+  await phase.click();
+  assert.equal(await phase.inputValue(), "180");
+  await stage.getByText(/白い波を消せるか/).click();
+  const emphasis = stage.locator('.equation [style*="royalblue"]');
+  await stage.locator(".equation").waitFor();
+  assert.equal(await emphasis.count(), 0);
+  await p.keyboard.press("ArrowRight");
+  await emphasis.first().waitFor();
+  await p.keyboard.press("ArrowRight");
+  await stage.getByText(/振幅比が 1/).waitFor();
+  await p.keyboard.press("ArrowRight");
+  await stage.locator("table").waitFor();
+  assert.equal(await stage.locator(".errorBar").count(), 7);
+  await p.keyboard.press("ArrowRight");
+  await stage.getByText("式 (1)", { exact: true }).click();
+  await stage.locator(".equation").waitFor();
+  await exitPresentation();
+
   await click("ファイル");
   await click("新規作成");
   await p.getByRole("tab", { name: "研究" }).click();
@@ -133,8 +187,7 @@ try {
   await p.screenshot({ path: "/tmp/sim-live.png" });
   await canvas.click();
   assert.ok(await player.isVisible());
-  await p.keyboard.press("Escape");
-  await player.waitFor({ state: "hidden" });
+  await exitPresentation();
   // Dragging a linked canvas still operates the simulation.
   obj.link = "#destination";
   deck.slides.push({
