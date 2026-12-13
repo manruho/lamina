@@ -178,7 +178,7 @@ export function ShareCopy({ deck, close }: { deck: Deck; close: () => void }) {
         ファイルを別名で保存します。切り抜きの外側や、挿入済みのサムネイルに写っている内容も含みます。
       </p>
       {limit > 0 && <p>JPEG・PNG は容量が減る場合に静止画に変換します。</p>}
-      <div className="row">
+      <div className="dialogActions">
         <span role="status">{progress || message || kept.length + " 枚"}</span>
         <b />
         <button

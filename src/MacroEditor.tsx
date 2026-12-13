@@ -1,9 +1,11 @@
+import { EditorDialog } from "./EditorDialog";
 import { useState } from "react";
-import { Braces, X } from "lucide-react";
+import { Braces } from "lucide-react";
 import { typeset } from "./Formula";
 
 const sample =
   "\\newcommand{\\RR}{\\mathbb{R}}\n\\newcommand{\\inner}[2]{\\left\\langle #1,#2\\right\\rangle}";
+const example = "x \\in \\mathbb{R}^n,\\quad \\langle x,y\\rangle = x^T y";
 export function MacroEditor({
   initial,
   save,
@@ -14,9 +16,7 @@ export function MacroEditor({
   close: () => void;
 }) {
   const [source, set] = useState(initial);
-  const [formula, preview] = useState(
-    "x \\in \\RR,\\quad \\inner{x}{y} = x^T y",
-  );
+  const [formula, preview] = useState(example);
   let error = "";
   try {
     const html = typeset("", true, true, source).__html;
@@ -26,54 +26,66 @@ export function MacroEditor({
     error = (err as Error).message;
   }
   return (
-    <div className="overlay">
-      <section className="researchDialog" role="dialog" aria-label="共有マクロ">
-        <h3>
-          <Braces />
-          共有マクロ
-          <b />
-          <button title="閉じる" onClick={close}>
-            <X />
-          </button>
-        </h3>
-        <label>この資料の本文と独立数式で使う LaTeX 定義</label>
-        <textarea
-          autoFocus
-          spellCheck={false}
-          aria-label="マクロ定義"
-          maxLength={8000}
-          placeholder={sample}
-          value={source}
-          onChange={(ev) => set(ev.target.value)}
-        />
-        {error && (
-          <small role="alert" className="texWarning">
-            {error}
-          </small>
-        )}
-        <input
-          aria-label="数式のプレビュー"
-          value={formula}
-          onChange={(ev) => preview(ev.target.value)}
-        />
-        <div
-          className="macroPreview"
-          dangerouslySetInnerHTML={typeset(formula, true, false, source)}
-        />
-        <div className="researchActions">
-          <button disabled={!!source.trim()} onClick={() => set(sample)}>
-            定義例を挿入
-          </button>
-          <b />
-          <button
-            className="primary"
-            disabled={!!error}
-            onClick={() => save(source.trim())}
-          >
-            全スライドに適用
-          </button>
-        </div>
-      </section>
-    </div>
+    <EditorDialog
+      title="共有マクロ"
+      className="researchDialog"
+      icon={Braces}
+      close={close}
+    >
+      <div className="researchActions">
+        <label htmlFor="macroSource">マクロ定義（LaTeX）</label>
+        <b />
+        <button
+          className="dialogButton"
+          disabled={!!source.trim()}
+          onClick={() => {
+            set(sample);
+            if (formula === example)
+              preview("x \\in \\RR^n,\\quad \\inner{x}{y} = x^T y");
+          }}
+        >
+          定義例を挿入
+        </button>
+      </div>
+      <textarea
+        id="macroSource"
+        autoFocus
+        spellCheck={false}
+        aria-label="マクロ定義"
+        maxLength={8000}
+        placeholder={sample}
+        value={source}
+        onChange={(ev) => set(ev.target.value)}
+      />
+      {error && (
+        <small role="alert" className="texWarning">
+          {error}
+        </small>
+      )}
+      <label htmlFor="macroFormula">プレビュー用の数式</label>
+      <input
+        id="macroFormula"
+        spellCheck={false}
+        aria-label="数式のプレビュー"
+        value={formula}
+        onChange={(ev) => preview(ev.target.value)}
+      />
+      <div
+        className="macroPreview"
+        dangerouslySetInnerHTML={typeset(formula, true, false, source)}
+      />
+      <div className="dialogActions">
+        <small>本文と独立数式で使用できます。</small>
+        <b />
+        <button onClick={close}>キャンセル</button>
+        <button
+          className="primary"
+          disabled={!!error}
+          onClick={() => save(source.trim())}
+        >
+          全スライドに適用
+        </button>
+      </div>
+    </EditorDialog>
   );
 }

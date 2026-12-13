@@ -1,7 +1,7 @@
+import { EditorDialog } from "./EditorDialog";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
-import { X } from "lucide-react";
 import hljs from "highlight.js/lib/core";
 import python from "highlight.js/lib/languages/python";
 import cpp from "highlight.js/lib/languages/cpp";
@@ -121,62 +121,62 @@ export function Blocks({
     numberAs: kind,
   };
   return (
-    <div className="overlay">
-      <section role="dialog" className="researchDialog">
-        <h3>
-          {mode === "xref"
-            ? "相互参照"
-            : markdown
-              ? "Markdown からスライドを追加"
-              : "定理ブロック"}
-          <b />
-          <button title="閉じる" onClick={close}>
-            <X />
-          </button>
-        </h3>
-        {mode === "xref" ? (
-          <div className="researchList">
-            {deck.slides.map((s, i) =>
-              s.skip ? null : (
-                <div key={s.id} className="refRow">
-                  <button
-                    className="refInfo"
-                    onClick={() =>
-                      add({
-                        ...item(
-                          "text",
-                          deck.width / 2 - 160,
-                          330,
-                          320,
-                          56,
-                          slideHeading(s),
-                          25,
-                          blue,
-                        ),
-                        link: "#" + s.id,
-                      })
-                    }
-                  >
-                    {i + 1}　{slideHeading(s).slice(0, 25)}
-                  </button>
-                  {s.items.map((t) =>
-                    targets.has(t.id) ? (
-                      <button
-                        className="active"
-                        key={t.id}
-                        onClick={() => add(label(t, deck.width, false))}
-                      >
-                        {targets.get(t.id)!.label}
-                      </button>
-                    ) : null,
-                  )}
-                </div>
-              ),
-            )}
-          </div>
-        ) : (
-          <>
-            {!markdown && (
+    <EditorDialog
+      title={
+        mode === "xref"
+          ? "相互参照"
+          : markdown
+            ? "Markdown からスライドを追加"
+            : "定理ブロック"
+      }
+      className="researchDialog"
+      close={close}
+    >
+      {mode === "xref" ? (
+        <div className="researchList">
+          {deck.slides.map((s, i) =>
+            s.skip ? null : (
+              <div key={s.id} className="refRow">
+                <button
+                  className="refInfo"
+                  onClick={() =>
+                    add({
+                      ...item(
+                        "text",
+                        deck.width / 2 - 160,
+                        330,
+                        320,
+                        56,
+                        slideHeading(s),
+                        25,
+                        blue,
+                      ),
+                      link: "#" + s.id,
+                    })
+                  }
+                >
+                  {i + 1}　{slideHeading(s).slice(0, 25)}
+                </button>
+                {s.items.map((t) =>
+                  targets.has(t.id) ? (
+                    <button
+                      className="active"
+                      key={t.id}
+                      onClick={() => add(label(t, deck.width, false))}
+                    >
+                      {targets.get(t.id)!.label}
+                    </button>
+                  ) : null,
+                )}
+              </div>
+            ),
+          )}
+        </div>
+      ) : (
+        <>
+          {!markdown && (
+            <label className="researchActions">
+              種類
               <select
                 aria-label="種類"
                 value={kind}
@@ -186,28 +186,31 @@ export function Blocks({
                   <option key={k}>{k}</option>
                 ))}
               </select>
-            )}
-            <textarea
-              autoFocus
-              aria-label="本文"
-              value={value}
-              onChange={(ev) => set(ev.target.value)}
-              placeholder={
-                markdown
-                  ? "# 見出し\n- **結果** と $x^2$\n---\n# 次のスライド"
-                  : "本文と $...$ のインライン数式"
-              }
-            />
-            {markdown ? (
-              <small>
-                # 見出し・箇条書き・**太字**・$行内式$・$$独立数式$$ に対応。---
-                の行でページを分けます。
-              </small>
-            ) : (
-              <div className="theorem">
-                <TextLayer t={theorem} />
-              </div>
-            )}
+            </label>
+          )}
+          <textarea
+            autoFocus
+            aria-label="本文"
+            value={value}
+            onChange={(ev) => set(ev.target.value)}
+            placeholder={
+              markdown
+                ? "# 見出し\n- **結果** と $x^2$\n---\n# 次のスライド"
+                : "本文と $...$ のインライン数式"
+            }
+          />
+          {markdown ? (
+            <small>
+              # 見出し・箇条書き・**太字**・$行内式$・$$独立数式$$ に対応。---
+              の行でページを分けます。
+            </small>
+          ) : (
+            <div className="theorem">
+              <TextLayer t={theorem} />
+            </div>
+          )}
+          <div className="dialogActions">
+            <button onClick={close}>キャンセル</button>
             <button
               className="primary"
               disabled={!value.trim()}
@@ -225,10 +228,10 @@ export function Blocks({
             >
               {markdown ? "現在のページの後に追加" : "挿入"}
             </button>
-          </>
-        )}
-      </section>
-    </div>
+          </div>
+        </>
+      )}
+    </EditorDialog>
   );
 }
 // A display equation gets its own measured row. Heading and emphasis belong

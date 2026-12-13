@@ -181,7 +181,7 @@ export function IconLibrary({
           </select>
         </label>
       </div>
-      <div className="row">
+      <div className="dialogActions">
         <label>
           クリック時の動作
           <select value={link} onChange={(e) => connect(e.target.value)}>

@@ -107,10 +107,7 @@ export function Gallery({
           <div className="galleryHint">
             クリックして現在のスライドの次に挿入
           </div>
-          <div
-            className={slides.length === 5 ? "templates featured" : "templates"}
-            key={title}
-          >
+          <div className="templates" key={title}>
             {slides.map((s) => (
               <button key={s.id} onClick={() => insert(s)}>
                 <Preview slide={s} />

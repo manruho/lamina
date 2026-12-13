@@ -1,5 +1,6 @@
+import { EditorDialog } from "./EditorDialog";
 import { useEffect, useState } from "react";
-import { Workflow, X } from "lucide-react";
+import { Workflow } from "lucide-react";
 import { item, type Item } from "./model";
 
 const dot =
@@ -118,42 +119,44 @@ export function Figure({
     };
   }, [source]);
   return (
-    <div className="overlay">
-      <section
-        className="researchDialog"
-        role="dialog"
-        aria-label="コードから作図"
-      >
-        <h3>
-          <Workflow />
-          コードから作図
-          <b />
-          <button title="閉じる" onClick={close}>
-            <X />
-          </button>
-        </h3>
-        <div className="researchActions">
-          入力例<button onClick={() => set(dot)}>Graphviz DOT</button>
-          <button onClick={() => set(circuit)}>量子回路</button>
-        </div>
-        <textarea
-          maxLength={12000}
-          spellCheck={false}
-          aria-label="作図ソース"
-          value={source}
-          onChange={(ev) => set(ev.target.value)}
+    <EditorDialog
+      title="コードから作図"
+      className="researchDialog"
+      icon={Workflow}
+      close={close}
+    >
+      <div className="researchActions">
+        <label htmlFor="diagramSource">作図ソース</label>
+        <b />
+        <small>入力例</small>
+        <button className="dialogButton" onClick={() => set(dot)}>
+          Graphviz DOT
+        </button>
+        <button className="dialogButton" onClick={() => set(circuit)}>
+          量子回路
+        </button>
+      </div>
+      <textarea
+        id="diagramSource"
+        maxLength={12000}
+        spellCheck={false}
+        aria-label="作図ソース"
+        value={source}
+        onChange={(ev) => set(ev.target.value)}
+      />
+      <small>
+        Quantikz は gate（短いラベル）・ctrl・targ・qw・meter に対応
+      </small>
+      {error && <small role="alert">{error}</small>}
+      {result && (
+        <img
+          alt="作図プレビュー"
+          src={result.src}
+          style={{ height: 170, objectFit: "contain" }}
         />
-        <small>
-          Quantikz は gate（短いラベル）・ctrl・targ・qw・meter に対応
-        </small>
-        {error && <small role="alert">{error}</small>}
-        {result && (
-          <img
-            alt="作図プレビュー"
-            src={result.src}
-            style={{ height: 170, objectFit: "contain" }}
-          />
-        )}
+      )}
+      <div className="dialogActions">
+        <button onClick={close}>キャンセル</button>
         <button
           className="primary"
           disabled={!result}
@@ -171,7 +174,7 @@ export function Figure({
         >
           {target ? "図を更新" : "SVG を挿入"}
         </button>
-      </section>
-    </div>
+      </div>
+    </EditorDialog>
   );
 }

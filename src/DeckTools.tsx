@@ -20,6 +20,7 @@ import {
   blue,
 } from "./model";
 import "./deckTools.css";
+import { EditorDialog } from "./EditorDialog";
 
 export function Dialog({
   title,
@@ -31,23 +32,14 @@ export function Dialog({
   children: ReactNode;
 }) {
   return (
-    <div className="overlay" onClick={close}>
-      <section
-        className="deckTools"
-        role="dialog"
-        aria-label={title}
-        onClick={(ev) => ev.stopPropagation()}
-      >
-        <h3>
-          {title}
-          <b />
-          <button title="閉じる" onClick={close}>
-            <X />
-          </button>
-        </h3>
-        {children}
-      </section>
-    </div>
+    <EditorDialog
+      className="deckTools"
+      title={title}
+      close={close}
+      dismissOnBackdrop
+    >
+      {children}
+    </EditorDialog>
   );
 }
 export type DeckToolProps = {
@@ -158,7 +150,7 @@ export function FooterDialog({ deck, save, close }: DeckToolProps) {
           {f.number && f.total && " / " + (f.start + deck.slides.length - 1)}
         </span>
       </div>
-      <div className="row">
+      <div className="dialogActions">
         <button
           disabled={!deck.footer}
           onClick={() => save({ ...deck, footer: undefined })}
@@ -263,7 +255,7 @@ export function Sections({ deck, n, close, save }: DeckToolProps) {
         />
         セクションだけを目次に含める
       </label>
-      <div className="row">
+      <div className="dialogActions">
         <button disabled={!targets.length} onClick={insert}>
           リンク付き目次を{n + 1}枚目の後に挿入
         </button>
@@ -406,7 +398,7 @@ export function Comments({
         onChange={(ev) => write(ev.target.value)}
         placeholder="コメントを入力"
       />
-      <div className="row">
+      <div className="dialogActions">
         {reply && <button onClick={() => to(undefined)}>返信をやめる</button>}
         <b />
         <button
@@ -546,7 +538,7 @@ export function Shows({
           </div>
         </div>
       </div>
-      <div className="row">
+      <div className="dialogActions">
         {shows[index] && (
           <button
             onClick={() =>
@@ -640,7 +632,7 @@ export function TimingDialog({ deck, n, save, close }: DeckToolProps) {
         <input type="checkbox" checked={loop} onChange={() => repeat(!loop)} />
         最後まで進んだら先頭から繰り返す
       </label>
-      <div className="row">
+      <div className="dialogActions">
         {[true, false].map((all) => (
           <button
             key={String(all)}

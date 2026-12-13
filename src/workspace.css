@@ -35,11 +35,6 @@
 .shortcuts .quickInsert .lucide-chevron-down {
   display: none;
 }
-.shortcuts .quickInsert .menu {
-  left: min(33vw, calc(100vw - 235px));
-  right: auto;
-  top: 139px;
-}
 .office h3 {
   min-height: 44px;
   border-bottom: 1px solid var(--edge);
@@ -52,8 +47,21 @@
   color: var(--muted);
 }
 .office .props article {
-  padding: 14px 16px;
+  padding: 12px 14px;
   gap: 8px;
+}
+.office .props h3 {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--chrome);
+  min-height: 39px;
+}
+.office .props {
+  scroll-padding-top: 42px;
+}
+.office .props .pairs {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .office .props article > label:not(.color, .num),
 .props article > strong,
@@ -163,9 +171,6 @@
   .office .shortcuts .rGroup:has(.quickInsert) {
     order: -2;
   }
-  .shortcuts .quickInsert .menu {
-    left: 8px;
-  }
   .office .shortcuts .quickInsert > button,
   .office .shortcuts .quickInsert > .dropdown > button {
     min-width: max(42px, calc((100vw - 23px) / 7));
@@ -199,11 +204,6 @@
 .stepMarks button.active {
   background: var(--selected);
   color: var(--primary);
-}
-.macroPreview {
-  overflow: auto;
-  font-size: 21px;
-  min-height: 72px;
 }
 @media (min-width: 1420px) {
   .office .shortcuts .rBig,

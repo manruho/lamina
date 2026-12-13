@@ -756,9 +756,9 @@ export function Ribbon({
           <>
             <Group name="組版">{large("tex math macros chem")}</Group>
             <Group name="ブロック">{large("theorem code markdown")}</Group>
-            <Group name="参照">{large("number xref")}</Group>
+            <Group name="参照">{large("number xref references")}</Group>
             <Group name="データ">{large("table chart figure simulation")}</Group>
-            <Group name="発表">{large("references check talks")}</Group>
+            <Group name="発表">{large("check talks")}</Group>
           </>
         ) : active === "挿入" ? (
           <>

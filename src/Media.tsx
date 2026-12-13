@@ -197,7 +197,7 @@ export function MediaDialog({
         </>
       )}
       {error && <p role="alert">{error}</p>}
-      <div className="row">
+      <div className="dialogActions">
         <b />
         <button
           className="primary"

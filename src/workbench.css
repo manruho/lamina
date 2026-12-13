@@ -1,6 +1,4 @@
 .office {
-  --chrome: #f5f5f6;
-  --edge: #dedfe1;
   grid-template-rows: 52px auto minmax(0, 1fr) 32px;
   background: var(--chrome);
   color: #252525;
@@ -28,8 +26,7 @@
 .rBand,
 .rContent,
 .rLineRow,
-.layoutStrip,
-.linkForm .row {
+.layoutStrip {
   display: flex;
   align-items: center;
 }
@@ -66,8 +63,7 @@
   flex-shrink: 0;
   background: white;
   border: 1px solid #d5d5d7;
-  border-radius: 5px;
-  box-shadow: 0 1px 3px #17171708;
+  border-radius: var(--control-radius);
   padding: 7px 12px;
   color: #626267;
   font-size: 13px;
@@ -88,7 +84,7 @@
   padding: 6px 14px;
   font-size: 13px;
   min-height: 33px;
-  border-radius: 4px;
+  border-radius: var(--control-radius);
 }
 .office .export > button {
   border-color: #d5d5d7;
@@ -107,7 +103,6 @@
 .workbench .menu {
   z-index: 14;
   font-size: 13px;
-  max-height: calc(100dvh - 105px);
   overflow: auto;
 }
 .workbench {
@@ -298,7 +293,7 @@
   height: 27px;
   min-height: 0;
   padding: 2px 5px;
-  border: 1px solid #d3dae6;
+  border: 1px solid var(--field-edge);
   border-radius: var(--control-radius);
 }
 .rFont select {
@@ -361,22 +356,13 @@
   justify-content: flex-start;
 }
 .quickInsert .menu {
-  position: fixed;
-  top: 170px;
-  left: auto;
-  right: 12vw;
-  max-height: calc(100dvh - 148px);
   width: 226px;
 }
 .layoutMenu > button {
   width: 100%;
   justify-content: flex-start;
 }
-.layoutMenu .menu {
-  position: fixed;
-  z-index: 2;
-  top: 160px;
-  left: min(200px, max(6px, 100vw - 350px));
+.office .layoutMenu .menu {
   width: min(340px, 96vw);
   padding: 14px;
 }
@@ -397,9 +383,6 @@
   background: white;
   border: 1px solid #c7c7c9;
   padding: 7px;
-}
-.workbench .rBand .menu {
-  max-height: calc(100dvh - 182px);
 }
 .rThemes {
   display: grid;
@@ -589,14 +572,33 @@
   align-items: start;
   padding-top: 13vh;
 }
+.cmdList,
+.office .menu {
+  border: 1px solid var(--field-edge);
+  padding: 4px;
+}
+.office .menu > button,
+.cmdList .cmdRows button {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 6px 9px;
+  min-height: 31px;
+}
+.office .menu > button svg.lucide,
+.cmdRows svg.lucide {
+  width: 16px;
+  height: 16px;
+}
+.office .menu hr {
+  margin: 4px 5px 4px 35px;
+}
 .cmdList {
   display: flex;
   flex-direction: column;
   outline: none;
   background: white;
-  border: 1px solid var(--edge);
   border-radius: var(--panel-radius);
-  padding: 6px;
   box-shadow: var(--floating-shadow);
   font-size: 13px;
 }
@@ -615,39 +617,25 @@
   padding: 6px 10px;
   align-items: center;
   border-bottom: 1px solid var(--edge);
-  font-size: 16px;
+  font-size: 14px;
 }
 .finder input {
   flex: 1;
+  min-width: 0;
   outline: none;
 }
 .cmdRows {
   overflow: auto;
-  padding: 4px;
-}
-.cmdList .cmdRows button {
-  width: 100%;
-  justify-content: flex-start;
-  gap: 12px;
-  padding: 7px 9px;
+  padding: 2px;
 }
 .cmdRows button.highlight {
   background: var(--selected);
   color: var(--primary);
 }
-.cmdRows svg.lucide {
-  width: 17px;
-  height: 17px;
-}
 .linkForm {
   display: grid;
-  gap: 18px;
-  padding-top: 14px;
-}
-.linkForm > input {
-  border: 1px solid var(--edge);
-  border-radius: var(--control-radius);
-  padding: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
 }
 .ink.pointer {
   pointer-events: none;
@@ -774,11 +762,6 @@
   .office .quickAccess {
     display: none;
   }
-  .rTop .menu {
-    position: fixed;
-    left: 6px;
-    top: 89px;
-  }
 }
 @media (max-width: 620px) {
   .office .slides {
@@ -823,10 +806,6 @@
   .quickInsert > button,
   .quickInsert > .dropdown > button {
     justify-content: center;
-  }
-  .quickInsert .menu {
-    left: 8px;
-    right: auto;
   }
   .rBand .rBig {
     font-size: 11px;

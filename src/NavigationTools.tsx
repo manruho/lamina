@@ -69,7 +69,7 @@ export function ActionButton({
       <p>
         発表順に合わせて移動します。挿入後も「リンク」から動作を変更できます。
       </p>
-      <div className="row">
+      <div className="dialogActions">
         <b />
         <button className="primary" onClick={add}>
           挿入
@@ -282,7 +282,7 @@ export function ThumbnailIndex({ deck, n, close, save }: DeckToolProps) {
         + ← で元のページに戻れます。
       </p>
       {error && <p role="alert">{error}</p>}
-      <div className="row">
+      <div className="dialogActions">
         <b />
         <button
           className="primary"

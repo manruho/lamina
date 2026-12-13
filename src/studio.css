@@ -145,22 +145,19 @@
 }
 .overlay .dataDialog {
   width: min(96vw, 1060px);
-  padding: 16px;
-  max-height: 92vh;
 }
-.dataDialog h3 {
-  padding: 0 0 10px;
-}
-.overlay .dataDialog button,
-.dataDialog .row button {
-  padding: 7px;
+.dataDialog .row button,
+.dataTools button,
+.sourceBar button {
+  padding: 5px 7px;
 }
 .dataTools {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 10px;
+  gap: 3px;
+  border-block: 1px solid var(--edge);
+  padding-block: 5px;
   font-size: 13px;
 }
 .dataTools label {
@@ -169,15 +166,18 @@
   gap: 6px;
   margin-right: 12px;
 }
-.dataTools button {
-  background: #f2f5fb;
+.dataTools span {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  padding-right: 10px;
+  border-right: 1px solid var(--edge);
 }
 .dataBody {
   display: grid;
   grid-template-columns: 45% 55%;
-  height: 50vh;
-  margin-bottom: 14px;
-  border: 1px solid var(--edge);
+  height: 50dvh;
+  min-height: 190px;
+  border: 1px solid var(--field-edge);
   border-radius: var(--control-radius);
   overflow: hidden;
 }
@@ -195,22 +195,21 @@
   height: auto;
 }
 .cells {
-  background: #f6f8fb;
+  background: var(--chrome);
   border-right: 1px solid var(--edge);
 }
 .cells tr:first-child {
-  background: #e9f1ff;
-  color: #163879;
+  background: var(--selected);
   font-weight: 600;
 }
 .cells th {
   font-weight: 400;
   font-size: 11px;
-  color: #8490a2;
+  color: var(--muted);
   padding: 0 10px;
 }
 .cells td {
-  border: 1px solid #dce1eb;
+  border: 1px solid var(--edge);
   background: white;
 }
 .cells tr:first-child td {
@@ -234,9 +233,11 @@
 @media (max-width: 720px) {
   .dataBody {
     grid-template-columns: 1fr;
-    grid-template-rows: 1fr 1fr;
+    height: 55dvh;
+    min-height: 340px;
+    grid-template-rows: repeat(2, minmax(0, 1fr));
   }
-  .dataDialog h3 .row button {
+  .dataDialog .row button {
     padding: 4px;
   }
 }
@@ -250,11 +251,9 @@
   grid-template-rows: auto minmax(0, 1fr);
   overflow: hidden;
 }
-.gallery h3 {
+.gallery > h3 {
   grid-column: 1/-1;
-  padding: 10px 16px 10px 22px;
   margin: 0;
-  border-bottom: 1px solid var(--edge);
 }
 .collectionGrid,
 .galleryDetail {
@@ -303,11 +302,7 @@
   flex-wrap: wrap;
   gap: 8px;
   margin: 2px 6px;
-  font-size: 18px;
-}
-.galleryActions .primary {
-  font-size: 14px;
-  padding: 7px 14px;
+  font-size: 15px;
 }
 .swatches {
   display: flex;
@@ -345,17 +340,6 @@
 .templates .row {
   margin: 5px 0 0;
   justify-content: space-between;
-}
-@media (min-width: 1081px) {
-  .templates.featured {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-  .templates.featured button {
-    grid-column: span 2;
-  }
-  .templates.featured button:nth-child(-n + 2) {
-    grid-column: span 3;
-  }
 }
 .preview {
   container-type: inline-size;
@@ -609,20 +593,6 @@ main {
   .title {
     font-size: 12px;
     padding: 4px;
-  }
-  .menu {
-    position: fixed;
-    left: 8px;
-    right: auto;
-    top: 48px;
-  }
-  nav .menu {
-    top: 92px;
-    left: 22vw;
-  }
-  .export .menu {
-    right: 5px;
-    left: auto;
   }
   nav button {
     min-width: 0;

@@ -194,6 +194,8 @@ import "./studio.css";
 import "./workbench.css";
 import "./workspace.css";
 import "./simulation.css";
+import { EditorDialog } from "./EditorDialog";
+import "./dialogs.css";
 
 type Snap = { d: Deck; n: number };
 type Link = { handle: FileSystemFileHandle; stamp: number };
@@ -204,6 +206,29 @@ const pickerOptions: FilePickerOptions = {
 };
 
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
+
+// The ribbon scrolls horizontally. Keep the menu outside its clipping area.
+function positionMenu(menu: HTMLDivElement | null) {
+  const trigger = menu?.previousElementSibling;
+  if (!menu || !trigger) return;
+  const band = menu.closest(".rBand");
+  const alignRight = !!menu.closest(".export");
+  const place = () => {
+    const rect = trigger.getBoundingClientRect();
+    const top = rect.bottom + 3;
+    const left = alignRight ? rect.right - menu.offsetWidth : rect.left;
+    menu.style.left = clamp(left, 5, innerWidth - menu.offsetWidth - 5) + "px";
+    menu.style.top = top + "px";
+    menu.style.maxHeight = Math.max(0, innerHeight - top - 5) + "px";
+  };
+  place();
+  band?.addEventListener("scroll", place);
+  window.addEventListener("resize", place);
+  return () => {
+    band?.removeEventListener("scroll", place);
+    window.removeEventListener("resize", place);
+  };
+}
 function Papers({ deck }: { deck: Deck }) {
   return (
     <MacroContext value={deck.macros ?? ""}>
@@ -1872,7 +1897,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
           <ChevronDown size={13} />
         </button>
         {menu === id && (
-          <div className="menu" onClick={() => toggle("")}>
+          <div className="menu" ref={positionMenu} onClick={() => toggle("")}>
             {children}
           </div>
         )}
@@ -2000,7 +2025,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       "",
       !!e?.diagramSource && locked(e),
     ),
-    talks: cmd("発表プラン", I.ListChecks, () => show("talks")),
+    talks: cmd("発表プラン", I.ClipboardClock, () => show("talks")),
     practice: cmd("リハーサル", I.Timer, () => start(false, true, "practice")),
     theorem: cmd(
       "定理・証明",
@@ -2643,6 +2668,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                 {action("配布資料と一括出力", <I.Printer />, () =>
                   show("handouts"),
                 )}
+                <hr />
                 {action("PDF / 印刷", <FileDown />, () => publish("pdf"))}
                 {action("HTML スライド", <I.Globe />, () => publish("html"))}
                 {action("JSON（Git 用）", <I.FileJson />, () => saveJson(d))}
@@ -2732,6 +2758,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                 {action("PowerPoint を取り込む", <Import />, () =>
                   pptFile.current?.click(),
                 )}
+                <hr />
                 {action("スライドマスター", <PanelsLeftBottom />, () =>
                   show("masters"),
                 )}
@@ -2743,6 +2770,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                   () => show("search"),
                   "Ctrl F",
                 )}
+                <hr />
                 {action("この端末の資料", <HardDrive />, recent)}
                 {action("変更履歴", <History />, () => show("versions"))}
                 <hr />
@@ -4269,63 +4297,60 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
           close={() => show("")}
         />
       )}
-      {(modal === "sync" || modal === "conflict" || (busy && !modal)) && (
-        <div className="overlay" onClick={() => show("")}>
-          <section onClick={(a) => a.stopPropagation()}>
-            {!busy && (
-              <button style={{ float: "right" }} onClick={() => show("")}>
-                <X />
-              </button>
-            )}
-            {busy ? (
-              reading ? (
-                "PowerPoint を読み込み中…"
-              ) : (
-                "PowerPoint を作成中…"
-              )
-            ) : (
-              <>
-                <h3>
-                  {modal === "sync"
-                    ? "同期フォルダを使う"
-                    : "ファイルが更新されています"}
-                </h3>
-                <p>
-                  {modal === "sync"
-                    ? "Google Drive や OneDrive のデスクトップアプリで同期しているフォルダに保存してください。別の端末からは同期後に「開く」で読み込めます。編集内容を反映するには毎回ファイルに保存してください。"
-                    : "変更が競合しています。別名で保存し、両方の内容を確認してください。"}
-                </p>
-                {modal === "sync" && "showDirectoryPicker" in window && (
-                  <>
-                    <p>
-                      自動バックアップを有効にすると、この資料を開いている間、編集が10秒止まるたびに選んだフォルダに新しいファイルを作ります。古いファイルは残ります。
-                    </p>
-                    {backup ? (
-                      <button onClick={() => folder(null)}>
-                        {backup.name} への保存を停止
-                      </button>
-                    ) : (
-                      <button onClick={enableBackup}>
-                        <FolderSync />
-                        自動バックアップを有効化
-                      </button>
-                    )}
-                    <hr />
-                  </>
-                )}
-                <button
-                  className="primary"
-                  onClick={() => {
-                    show("");
-                    save(true);
-                  }}
-                >
-                  名前を付けて保存
-                </button>
-              </>
-            )}
+      {busy && (!modal || modal === "sync" || modal === "conflict") && (
+        <div className="overlay">
+          <section role="status">
+            {reading ? "PowerPoint を読み込み中…" : "PowerPoint を作成中…"}
           </section>
         </div>
+      )}
+      {!busy && (modal === "sync" || modal === "conflict") && (
+        <EditorDialog
+          className="saveDialog"
+          title={
+            modal === "sync"
+              ? "同期フォルダを使う"
+              : "ファイルが更新されています"
+          }
+          icon={FolderSync}
+          close={() => show("")}
+          dismissOnBackdrop
+        >
+          <p>
+            {modal === "sync"
+              ? "Google Drive や OneDrive のデスクトップアプリで同期しているフォルダに保存してください。別の端末からは同期後に「開く」で読み込めます。編集内容を反映するには毎回ファイルに保存してください。"
+              : "変更が競合しています。別名で保存し、両方の内容を確認してください。"}
+          </p>
+          {modal === "sync" && "showDirectoryPicker" in window && (
+            <>
+              <p>
+                自動バックアップを有効にすると、この資料を開いている間、編集が10秒止まるたびに選んだフォルダに新しいファイルを作ります。古いファイルは残ります。
+              </p>
+              {backup ? (
+                <button onClick={() => folder(null)}>
+                  {backup.name} への保存を停止
+                </button>
+              ) : (
+                <button onClick={enableBackup}>
+                  <FolderSync />
+                  自動バックアップを有効化
+                </button>
+              )}
+            </>
+          )}
+          <div className="dialogActions">
+            <button onClick={() => show("")}>キャンセル</button>
+            <button
+              className="primary"
+              onClick={() => {
+                show("");
+                save(true);
+              }}
+            >
+              名前を付けて保存
+            </button>
+          </div>
+        </EditorDialog>
       )}
       {toast && <div className="toast">{toast}</div>}
     </MacroContext>
