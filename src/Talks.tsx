@@ -3,7 +3,7 @@ import { Timer, X } from "lucide-react";
 import { type Deck, type Slide, slideHeading } from "./model";
 import { renumber, citationOrder } from "./numbering";
 import { bibliography } from "./bibliography";
-import { composed } from "./masters";
+import { background } from "./masters";
 import { palettes } from "./Gallery";
 
 export const lengths = [5, 15, 30];
@@ -20,14 +20,21 @@ export function talkDeck(deck: Deck) {
     palettes[deck.palette ?? 0],
     true,
   );
-  return composed({
+  // Master fields refer to the source page, even in a shorter talk.
+  const original = { ...deck, masters: filtered.masters };
+  const indices = new Map(deck.slides.map((page, i) => [page.id, i]));
+  const pages = filtered.slides.map((page) => {
+    const i = indices.get(page.id)!;
+    return { ...page, items: [...background(original, i), ...page.items] };
+  });
+  return {
     ...filtered,
     slides: [
-      ...filtered.slides.slice(0, main.length),
+      ...pages.slice(0, main.length),
       ...references,
-      ...filtered.slides.slice(main.length),
+      ...pages.slice(main.length),
     ],
-  });
+  };
 }
 
 export function clock(seconds: number) {
