@@ -1,0 +1,163 @@
+.overlay .simEditor {
+  width: min(1160px, 96vw);
+  max-height: 94dvh;
+  gap: 12px;
+}
+.simEditor h3 {
+  gap: 9px;
+  margin: 0;
+}
+.simEditor summary {
+  cursor: pointer;
+  color: var(--primary);
+}
+.simEditor details {
+  user-select: text;
+}
+.simWorkspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 16px;
+}
+.simWorkspace textarea {
+  height: 100%;
+  min-height: 320px;
+  padding: 14px;
+  resize: none;
+  background: #f7f9fc;
+  color: #1a355f;
+  font:
+    13px/1.65 "IBM Plex Mono",
+    monospace;
+  tab-size: 2;
+}
+.simulation {
+  position: relative;
+  font: 14px/1.4 sans-serif;
+  color: #25395a;
+  min-width: 0;
+}
+.simulation canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16/9;
+  touch-action: none;
+}
+.simulation [role="alert"] {
+  position: absolute;
+  inset: 0 0 auto;
+  padding: 12px;
+  background: #fff2f1;
+  color: #a12424;
+  overflow-wrap: anywhere;
+  max-height: 65%;
+  overflow: auto;
+  user-select: text;
+}
+.simPanel {
+  background: #f6f8fb;
+  padding: 5px 10px;
+  border: 1px solid var(--edge);
+  font-variant-numeric: tabular-nums;
+}
+.simTransport,
+.simSliders {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.simTransport select {
+  width: auto;
+  padding: 4px;
+}
+.simTransport button {
+  padding: 6px;
+  color: var(--primary);
+}
+.simSliders {
+  gap: 16px;
+  padding: 6px 4px;
+  border-top: 1px solid var(--edge);
+}
+.simSliders label {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px;
+}
+.simSliders span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.simSliders input {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+.simLive {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  container-type: inline-size;
+}
+.simLive img {
+  position: absolute;
+  pointer-events: none;
+}
+.simLive canvas {
+  height: 100%;
+}
+.simLive .simPanel {
+  position: absolute;
+  inset: auto 0 0;
+  max-height: 100%;
+  overflow: auto;
+  background: #f6f8fbf5;
+  font-size: clamp(12px, 2.5cqw, 18px);
+  opacity: 0;
+  transition: opacity 120ms;
+}
+.simLive:hover .simPanel,
+.simLive:has(:focus-visible) .simPanel,
+.simLive[data-paused] .simPanel,
+.simLive [role="alert"] + .simPanel {
+  opacity: 1;
+}
+.simLive:has(canvas:active) .simPanel {
+  opacity: 0;
+}
+@media (hover: none) {
+  .simLive .simPanel {
+    opacity: 1;
+  }
+}
+@container (width < 380px) {
+  .simLive .simPanel {
+    padding: 0;
+  }
+  .simLive .simTransport,
+  .simLive .simSliders {
+    gap: 2px;
+  }
+  .simLive .simTransport button {
+    padding: 3px;
+  }
+  .simLive .simTransport output {
+    display: none;
+  }
+}
+@media (max-width: 800px) {
+  .simWorkspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .simWorkspace textarea {
+    min-height: 180px;
+    height: 28vh;
+  }
+  .overlay .simEditor {
+    padding: 14px;
+  }
+}

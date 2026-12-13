@@ -76,6 +76,7 @@ export function valid(d: Deck) {
         "text",
         "audio",
         "video",
+        "simulation",
         "wave",
         "image",
         "rect",
@@ -175,6 +176,14 @@ export function valid(d: Deck) {
       (e.kind !== "video" ||
         /^data:video\/(mp4|webm|ogg);base64,/.test(e.value)) &&
       (e.mediaName === undefined || typeof e.mediaName === "string") &&
+      (e.kind === "simulation"
+        ? /^data:image\/png;base64,/.test(e.value) &&
+          typeof e.simulation?.source === "string" &&
+          e.simulation.source.length <= 32000 &&
+          Array.isArray(e.simulation.values) &&
+          e.simulation.values.length <= 3 &&
+          e.simulation.values.every(Number.isFinite)
+        : e.simulation === undefined) &&
       [e.autoplay, e.repeat].every(
         (v) => v === undefined || typeof v === "boolean",
       ) &&

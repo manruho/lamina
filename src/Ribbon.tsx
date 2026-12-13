@@ -554,6 +554,8 @@ export function Ribbon({
       </div>
       {pair("reverse detach")}
     </Group>
+  ) : t?.kind === "simulation" ? (
+    <Group name="シミュレーション">{large("editSimulation")}</Group>
   ) : t?.kind === "image" ? (
     <Group name="画像">
       {large("crop photoLab")}
@@ -759,7 +761,7 @@ export function Ribbon({
             <Group name="組版">{large("math macros chem")}</Group>
             <Group name="ブロック">{large("theorem code markdown")}</Group>
             <Group name="参照">{large("number xref")}</Group>
-            <Group name="データ">{large("table chart figure")}</Group>
+            <Group name="データ">{large("table chart figure simulation")}</Group>
             <Group name="発表">{large("references check talks")}</Group>
           </>
         ) : active === "挿入" ? (
@@ -770,7 +772,7 @@ export function Ribbon({
               {large("footer")}
             </Group>
             <Group name="移動">{pair("thumbnailIndex actionButton")}</Group>
-            <Group name="メディア">{large("media ink")}</Group>
+            <Group name="メディア">{large("media simulation ink")}</Group>
             <Group name="ダイアグラム">
               {pair("process tree")}
               {pair("cycle decision")}

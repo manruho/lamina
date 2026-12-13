@@ -56,6 +56,7 @@ const labels = {
   image: "画像",
   rect: "図形",
   video: "動画",
+  simulation: "シミュレーション",
   audio: "音声",
   wave: "波",
   ellipse: "楕円",

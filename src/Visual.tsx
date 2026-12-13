@@ -1,4 +1,5 @@
 import { Media } from "./Media";
+import { SimulationPlayer } from "./SimulationPlayer";
 import { CodeBlock } from "./Blocks";
 import { isNode, textColor } from "./diagram";
 import { shapes } from "./shapes";
@@ -95,6 +96,23 @@ export const Visual = memo(function Visual({
   e: Item;
   children?: ReactNode;
 }) {
+  if (e.kind === "simulation")
+    return live && e.simulation ? (
+      <SimulationPlayer
+        scene={e.simulation}
+        poster={e.value}
+        autoplay={e.autoplay}
+        startDelay={startDelay}
+      />
+    ) : (
+      <img
+        src={e.value}
+        alt={e.alt ?? "シミュレーション"}
+        width="100%"
+        height="100%"
+        draggable={false}
+      />
+    );
   if (e.kind === "audio" || e.kind === "video")
     return <Media e={e} live={live} startDelay={startDelay} />;
   if (!isNode(e)) return <Body e={e} />;

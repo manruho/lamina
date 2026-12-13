@@ -22,6 +22,7 @@ export type Kind =
   | "arrow"
   | "audio"
   | "video"
+  | "simulation"
   | "image"
   | "wave"
   | "chart"
@@ -49,6 +50,7 @@ export type Item = TextExtras & {
   autoplay?: boolean;
   repeat?: boolean;
   mediaName?: string;
+  simulation?: { source: string; values: number[] };
   citation?: Reference;
   numbered?: boolean;
   numberAs?: string;

@@ -64,7 +64,11 @@ function changes(before: Deck, after: Deck) {
       const old = items.get(t.id);
       items.delete(t.id);
       if (!old) lines.push(prefix + t.kind + " 追加");
-      else if (t.kind !== "image" && t.value !== old.value)
+      else if (
+        t.kind !== "image" &&
+        t.kind !== "simulation" &&
+        t.value !== old.value
+      )
         lines.push(
           prefix + old.value.slice(0, 70) + " → " + t.value.slice(0, 70),
         );

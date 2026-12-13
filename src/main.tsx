@@ -12,6 +12,7 @@ import { ReplaceFonts, BulkSlides } from "./BulkTools";
 import { Handouts } from "./Handouts";
 import { InkDialog, inkImage } from "./Ink";
 import { MediaDialog, Playback } from "./Media";
+import { SimulationEditor } from "./SimulationEditor";
 import { Fragment } from "react";
 import {
   Comments,
@@ -183,6 +184,7 @@ import "./style.css";
 import "./studio.css";
 import "./workbench.css";
 import "./workspace.css";
+import "./simulation.css";
 
 type Snap = { d: Deck; n: number };
 type Link = { handle: FileSystemFileHandle; stamp: number };
@@ -1666,7 +1668,9 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
             a.mode,
             dx,
             dy,
-            t.kind === "image" ? !ev.shiftKey : ev.shiftKey,
+            t.kind === "image" || t.kind === "simulation"
+              ? !ev.shiftKey
+              : ev.shiftKey,
           );
         return { ...t, x: t.x + dx, y: t.y + dy };
       }),
@@ -1893,6 +1897,14 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     fontReplace: cmd("フォントの置換", I.Replace, () => show("fontReplace")),
     ink: cmd("手描き", I.PenLine, () => show("ink")),
     media: cmd("動画・音声と録音", I.FileVideo, () => show("media")),
+    simulation: cmd("シミュレーション", I.Orbit, () => show("simulation")),
+    editSimulation: cmd(
+      "コードアニメーションを編集",
+      I.Braces,
+      () => show("editSimulation"),
+      "",
+      e?.kind !== "simulation" || ids.length !== 1 || locked(e),
+    ),
     footer: cmd("日付とフッター", I.PanelBottom, () => show("footer")),
     sections: cmd("セクションと目次", I.ListTree, () => show("sections")),
     comments: cmd(
@@ -2878,6 +2890,9 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                             if (isNode(t)) setTab("ホーム");
                             select([t.id]);
                             edit(t.id);
+                          } else if (t.kind === "simulation") {
+                            select([t.id]);
+                            show("editSimulation");
                           } else if (t.kind === "image") {
                             select([t.id]);
                             show(t.diagramSource ? "figure" : "crop");
@@ -3270,6 +3285,18 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                         {e.kind === "table" && num("size", "文字サイズ")}
                       </article>
                     )}
+                  {e.kind === "simulation" && ids.length === 1 && (
+                    <article>
+                      <button
+                        className="masterLink"
+                        disabled={locked(e)}
+                        onClick={() => show("editSimulation")}
+                      >
+                        <I.Braces />
+                        コードアニメーションを編集
+                      </button>
+                    </article>
+                  )}
                   {(e.kind === "audio" || e.kind === "video") && (
                     <article>
                       <label>メディアの再生</label>
@@ -3413,7 +3440,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                       </article>
                     )}
                   <article>
-                    {!["image", "wave"].includes(e.kind) && (
+                    {!["image", "wave", "simulation"].includes(e.kind) && (
                       <>
                         <label>カラー</label>
                         {color(e.color, (color) => modify({ color }, "color"))}
@@ -3837,6 +3864,21 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
           close={() => show("")}
           save={(t) => {
             add(t);
+            show("");
+          }}
+        />
+      )}
+      {(modal === "simulation" || modal === "editSimulation") && (
+        <SimulationEditor
+          target={modal === "editSimulation" ? e : undefined}
+          width={W}
+          close={() => show("")}
+          apply={(result) => {
+            if (modal === "editSimulation")
+              change({
+                items: s.items.map((t) => (t.id === result.id ? result : t)),
+              });
+            else placeObjects(result);
             show("");
           }}
         />
