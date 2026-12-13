@@ -141,7 +141,9 @@ await click("ファイル");
 await click("新規作成");
 await tab("挿入");
 await click("工程図");
+await tab("ホーム");
 await dismiss();
+await p.locator(".sheet .element").filter({ hasText: "試料" }).click();
 await p.getByTitle("レイヤー", { exact: true }).click();
 await p
   .locator(".layers .row")
