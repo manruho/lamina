@@ -86,6 +86,21 @@ assert.equal(
   await el("グラフの注記").evaluate((node) => node.style.color),
   "rgb(7, 30, 50)",
 );
+await click("ファイル");
+await click("新規作成");
+await click("図形");
+await click("四角形");
+const x = p.getByLabel("X", { exact: true });
+if (!(await x.isVisible())) await click("プロパティ");
+await x.fill("80");
+await p.getByLabel("塗りの不透明度").fill("0.5");
+await p.locator(".sheet .element").first().click();
+await p.evaluate(() => navigator.clipboard.writeText("半透明の背景"));
+await p.keyboard.press("Control+v");
+assert.equal(
+  await el("半透明の背景").evaluate((node) => node.style.color),
+  "rgb(16, 33, 66)",
+);
 await b.close();
 console.log(
   "Numbered lists, cut and paste, external clipboard, multi-selection and hidden pages passed",

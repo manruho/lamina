@@ -1,4 +1,4 @@
-import { blue, ink, type Slide } from "./model";
+import { blue, ink, type Item, type Slide } from "./model";
 
 // The deck stores the index, so append new palettes in order.
 const themes = {
@@ -19,18 +19,32 @@ const themes = {
 export const palettes = Object.values(themes);
 export const themeNames = Object.keys(themes);
 
-// Compare the WCAG contrast ratios for the palette ink and white.
-export function contrastingText(background: string, dark: string) {
-  function luminance(hex: string) {
-    const [r, g, b] = [1, 3, 5].map((i) => {
-      const c = parseInt(hex.slice(i, i + 2), 16) / 255;
-      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+function rgb(hex: string) {
+  return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+}
+
+function luminance(channels: number[]) {
+  const [r, g, b] = channels.map((c) =>
+    c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4,
+  );
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+// Composite the shape fills in paint order before comparing WCAG contrast ratios.
+export function contrastingText(
+  background: string,
+  dark: string,
+  fills: Item[] = [],
+) {
+  let surface = rgb(background);
+  for (const t of fills) {
+    const alpha = (t.fillOpacity ?? 1) * (t.opacity ?? 1);
+    surface = rgb(t.color).map((c, i) => alpha * c + (1 - alpha) * surface[i]);
   }
-  const bg = luminance(background) + 0.05;
-  const fg = luminance(dark) + 0.05;
-  return bg / fg > 1.05 / bg ? dark : "#ffffff";
+  const bg = luminance(surface) + 0.05;
+  const fg = luminance(rgb(dark)) + 0.05;
+  const darkContrast = Math.max(bg, fg) / Math.min(bg, fg);
+  return darkContrast > 1.05 / bg ? dark : "#ffffff";
 }
 
 export function themed(s: Slide, colors: string[], previous = palettes[0]) {

@@ -879,18 +879,8 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         (equation ? obj.h / 2 : (obj.size * (obj.lineHeight ?? 1.4)) / 2),
     };
     const layers = master ? s.items : compose(d, n).items;
-    const panel = [...layers]
-      .reverse()
-      .find(
-        (t) =>
-          !t.noFill &&
-          (t.fillOpacity ?? 1) * (t.opacity ?? 1) >= 0.5 &&
-          hit(t, point),
-      );
-    const color = contrastingText(
-      panel?.color ?? s.bg,
-      palettes[d.palette ?? 0][1],
-    );
+    const fills = layers.filter((t) => !t.noFill && hit(t, point));
+    const color = contrastingText(s.bg, palettes[d.palette ?? 0][1], fills);
     add({ ...obj, color: equation ? color : (textStyle.color ?? color) });
   }
   function insert(k: Kind, value = "", preset?: Preset) {
