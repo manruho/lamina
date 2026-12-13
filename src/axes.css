@@ -2,9 +2,7 @@
   display: grid;
   gap: 7px;
   padding: 12px;
-  background: #f5f7fb;
-  border-radius: var(--control-radius);
-  margin-bottom: 8px;
+  border: 1px solid var(--edge);
   font-size: 13px;
 }
 .axisLine {

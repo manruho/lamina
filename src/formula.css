@@ -33,16 +33,16 @@
 }
 .mathPad button {
   background: white;
-  border: 1px solid #e2e7ef;
+  border: 1px solid var(--edge);
   border-radius: var(--control-radius);
   padding: 2px;
   min-height: 40px;
   font-size: 13px;
 }
 .mathPad button:hover {
-  background: #eff4ff;
-  border-color: #789cff;
-  color: #174ece;
+  background: var(--selected);
+  border-color: var(--primary);
+  color: var(--primary);
 }
 .mathPad button .katex {
   font-size: 1.1em;
@@ -83,10 +83,9 @@
   display: grid;
   gap: 9px;
   width: min(670px, 94vw);
-  padding: 10px 16px 12px;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0 12px 10px;
   max-height: 60dvh;
-  border: 1px solid var(--edge);
-  box-shadow: 0 6px 30px #11244825;
 }
 .texDock header,
 .texDock footer,
@@ -98,6 +97,12 @@
   border: none;
   background: transparent;
   flex-wrap: wrap;
+}
+.overlay .texDock header {
+  background: var(--chrome);
+  padding: 5px 10px;
+  margin: 0 -12px;
+  border-bottom: 1px solid var(--edge);
 }
 .texDock header strong {
   margin-right: 10px;
@@ -120,8 +125,7 @@
   min-height: 66px;
   max-height: 30dvh;
   resize: vertical;
-  background: #f6f8fc;
-  color: #162b50;
+  border: 1px solid var(--field-edge);
   border-radius: var(--control-radius);
   font:
     15px/1.5 ui-monospace,

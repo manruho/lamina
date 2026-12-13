@@ -179,15 +179,20 @@ export function Library({ current, versions, close, open, insert }: Props) {
         aria-label="ライブラリ"
         onClick={(a) => a.stopPropagation()}
       >
-        <div className="libraryHeader">
+        <div className="libraryHeader dialogTabs">
           <button
+            aria-pressed={!history}
             className={!history ? "active" : ""}
             onClick={() => tab(false)}
           >
             <Files />
             この端末の資料
           </button>
-          <button className={history ? "active" : ""} onClick={() => tab(true)}>
+          <button
+            aria-pressed={history}
+            className={history ? "active" : ""}
+            onClick={() => tab(true)}
+          >
             <History />
             変更履歴
           </button>

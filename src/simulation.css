@@ -1,11 +1,5 @@
 .overlay .simEditor {
   width: min(1160px, 96vw);
-  max-height: 94dvh;
-  gap: 12px;
-}
-.simEditor h3 {
-  gap: 9px;
-  margin: 0;
 }
 .simEditor summary {
   cursor: pointer;
@@ -19,13 +13,11 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
   gap: 16px;
 }
-.simWorkspace textarea {
+.simEditor .simWorkspace textarea {
   height: 100%;
   min-height: 320px;
   padding: 14px;
   resize: none;
-  background: #f7f9fc;
-  color: #1a355f;
   font:
     13px/1.65 "IBM Plex Mono",
     monospace;
@@ -153,11 +145,8 @@
   .simWorkspace {
     grid-template-columns: minmax(0, 1fr);
   }
-  .simWorkspace textarea {
+  .simEditor .simWorkspace textarea {
     min-height: 180px;
     height: 28vh;
-  }
-  .overlay .simEditor {
-    padding: 14px;
   }
 }

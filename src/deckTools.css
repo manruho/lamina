@@ -1,11 +1,5 @@
 .overlay section.deckTools {
   width: min(680px, 95vw);
-  max-height: 90dvh;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  color: #243456;
-  line-height: 1.55;
 }
 .mediaLabel {
   display: flex;
@@ -66,32 +60,25 @@
     overflow-wrap: anywhere;
   }
 }
-.deckTools > * {
-  flex-shrink: 0;
-}
-.deckTools h3,
 .deckTools h4,
 .deckTools p {
   margin: 0;
 }
 .deckTools p {
-  color: #54637e;
+  color: var(--muted);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .deckTools input:not([type="checkbox"], [type="color"]),
 .deckTools select,
 .deckTools textarea {
-  background: white;
-  color: inherit;
-  min-width: 0;
-  border: 1px solid #cdd6e5;
-  border-radius: 6px;
-  padding: 7px 10px;
   flex: 1;
 }
-.deckTools input[type="number"] {
+.deckTools label input[type="number"] {
   max-width: 92px;
+}
+.deckTools label {
+  max-width: 100%;
 }
 .deckTools label,
 .deckTools .row {
@@ -117,34 +104,29 @@
   flex-shrink: 0;
 }
 .deckTools .deckList {
-  background: #f5f7fb;
-  border: 1px solid #dce3ee;
-  border-radius: 8px;
+  border: 1px solid var(--edge);
   max-height: 40vh;
   overflow: auto;
-  padding: 6px;
 }
 .copyChoices {
-  display:grid;
-  gap:12px;
-  background:#f5f7fb;
-  border:1px solid #e0e7ef;
-  border-radius:8px;
-  padding:16px;
-  min-width:0;
+  display: grid;
+  gap: 8px;
+  border: 1px solid var(--edge);
+  padding: 12px;
+  min-width: 0;
 }
 .photoLab {
   display: grid;
   place-items:center;
   background: repeating-conic-gradient(#e2e8f0 0 25%, white 0 50%) 0 0 / 18px 18px;
-  border-radius: 8px;
   padding: 8px;
 }
 .photoLab canvas {max-width:100%; max-height:38dvh; cursor:crosshair;}
 .iconShelf {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(82px, 1fr));
-  gap: 5px;
+  gap: 2px;
+  padding: 4px;
   height: min(290px, 36dvh);
   align-content: start;
 }
@@ -159,10 +141,13 @@
   background: white;
   border: 1px solid transparent;
 }
+.overlay .iconShelf button:hover {
+  background: var(--hover);
+}
 .overlay .iconShelf button[aria-pressed="true"] {
-  background: #ebf1ff;
-  color: #1549bc;
-  border-color: #6993eb;
+  background: var(--selected);
+  color: var(--primary);
+  border-color: var(--primary);
 }
 .deckTools .iconShelf svg { width: 29px; height: 29px; }
 .iconSample {
@@ -170,8 +155,7 @@
   place-items:center;
   width:60px;
   height:60px;
-  background: #dfe7f5;
-  border-radius: 8px;
+  border: 1px solid var(--edge);
 }
 .iconSample svg {width:42px; height:42px;}
 .deckTools :is(.iconSample,.iconShelf) svg.lucide { stroke-width: inherit; }
@@ -180,27 +164,26 @@
 .deckList article {
   padding: 6px 10px;
 }
-.deckList .selectedPage,
-.deckList article {
-  background: white;
-  border-radius: 6px;
+.deckList > :is(label, .row, article):not(:last-child) {
+  border-bottom: 1px solid var(--edge);
+}
+.deckList .selectedPage {
+  background: var(--selected);
 }
 .deckList article {
-  margin: 5px;
   user-select: text;
 }
 .deckList article small {
-  color: #54637e;
+  color: var(--muted);
 }
 .deckList article p {
-  color: #19294a;
+  color: inherit;
   margin-bottom: 8px;
 }
 .deckSample {
   display: flex;
   gap: 14px;
-  border: 1px solid #e1e5ed;
-  border-radius: 6px;
+  border: 1px solid var(--field-edge);
   padding: 10px;
 }
 .deckSample span:nth-child(2) {
@@ -243,7 +226,7 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: #3157ac;
+  color: #484b50;
 }
 @media (max-width: 560px) {
   .showLists {
@@ -251,8 +234,5 @@
   }
   .showLists .deckList {
     height: 21vh;
-  }
-  .overlay section.deckTools {
-    padding: 14px;
   }
 }

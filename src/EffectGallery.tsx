@@ -10,6 +10,7 @@ import {
   type MotionEffect,
   type Effect,
 } from "./effects";
+import { EditorDialog } from "./EditorDialog";
 import "./effectGallery.css";
 
 const groups = {
@@ -123,77 +124,67 @@ export function EffectGallery({
         ? "画面切り替えの効果"
         : "アニメーションの効果";
   return (
-    <div
-      className="overlay"
-      onClick={(ev) => {
-        if (ev.target === ev.currentTarget) close();
-      }}
+    <EditorDialog
+      title={title}
+      icon={I.Sparkles}
+      className="fxGallery"
+      close={close}
+      dismissOnBackdrop
     >
-      <section
-        role="dialog"
-        aria-label={title}
-        className="libraryDialog fxGallery"
+      {options.length > 1 && (
+        <div className="dialogTabs fxCategories">
+          {options.map((name) => (
+            <button
+              key={name}
+              aria-pressed={group === name}
+              onClick={() => choose(name)}
+              className={group === name ? "active" : ""}
+            >
+              {name}
+              <small>{Object.keys(groups[name]).length}</small>
+            </button>
+          ))}
+        </div>
+      )}
+      <div
+        className="fxGrid"
+        key={group}
         style={{ "--fx": colors[group] } as CSSProperties}
       >
-        <div className="libraryHeader">
-          <I.Sparkles />
-          <h3>{title}</h3>
-          <b />
-          <button title="閉じる" onClick={close}>
-            <I.X />
-          </button>
-        </div>
-        {options.length > 1 && (
-          <div className="fxCategories">
-            {options.map((name) => (
-              <button
-                key={name}
-                aria-pressed={group === name}
-                onClick={() => choose(name)}
-                style={{ "--fx": colors[name] } as CSSProperties}
-              >
-                {name}
-                <small>{Object.keys(groups[name]).length}</small>
-              </button>
-            ))}
-          </div>
-        )}
-        <div className="fxGrid" key={group}>
-          {Object.entries(groups[group]).map(([id, label]) => {
-            const key = id as Effect;
-            const Icon = icons[key];
-            return (
-              <button
-                key={key}
-                aria-pressed={
-                  fx?.animation === key && !!fx.exit === (group === "終了")
+        {Object.entries(groups[group]).map(([id, label]) => {
+          const key = id as Effect;
+          const Icon = icons[key];
+          return (
+            <button
+              key={key}
+              aria-pressed={
+                fx?.animation === key && !!fx.exit === (group === "終了")
+              }
+              onMouseEnter={() => play(key)}
+              onMouseLeave={() => play(undefined)}
+              onFocus={() => play(key)}
+              onBlur={() => play(undefined)}
+              onClick={() => apply(key, group === "終了")}
+            >
+              <span
+                className="fxDemo"
+                style={
+                  preview === key
+                    ? {
+                        animationName: keyframes(key),
+                        animationDirection:
+                          group === "終了" ? "reverse" : "normal",
+                      }
+                    : undefined
                 }
-                onMouseEnter={() => play(key)}
-                onMouseLeave={() => play(undefined)}
-                onFocus={() => play(key)}
-                onBlur={() => play(undefined)}
-                onClick={() => apply(key, group === "終了")}
               >
-                <span
-                  className="fxDemo"
-                  style={
-                    preview === key
-                      ? {
-                          animationName: keyframes(key),
-                          animationDirection:
-                            group === "終了" ? "reverse" : "normal",
-                        }
-                      : undefined
-                  }
-                >
-                  <Icon />
-                </span>
-                {label}
-              </button>
-            );
-          })}
-        </div>
-      </section>
-    </div>
+                <Icon />
+              </span>
+              {label}
+            </button>
+          );
+        })}
+      </div>
+    </EditorDialog>
   );
 }

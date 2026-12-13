@@ -15,12 +15,8 @@
   gap: 10px;
   align-items: center;
 }
-.libraryHeader,
 .libraryActions {
-  padding: 16px 24px;
-}
-.libraryHeader {
-  border-bottom: 1px solid var(--edge);
+  padding: 12px var(--inset);
 }
 .libraryActions label {
   flex: 1;
@@ -31,7 +27,7 @@
   color: #6a7791;
 }
 .libraryActions input {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 400;
   width: 100%;
   min-width: 0;
@@ -49,7 +45,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 18px;
-  padding: 10px 24px 20px;
+  padding: 4px var(--inset) 18px;
 }
 .libraryTile {
   min-width: 0;
@@ -69,7 +65,7 @@
 }
 .libraryTile button.openDeck:hover {
   background: white;
-  color: #2458e4;
+  color: var(--primary);
 }
 .coverSpace {
   background: #f3f5f8;

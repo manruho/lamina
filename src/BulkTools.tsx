@@ -38,7 +38,7 @@ export function ReplaceFonts({ deck, save, close }: DeckToolProps) {
         </select>
       </label>
       <p style={{ fontFamily: font, fontSize: 26 }}>研究発表　Aa 123</p>
-      <div className="row">
+      <div className="dialogActions">
         マスターを含む {matches.size} 個の要素
         <b />
         <button
@@ -153,8 +153,9 @@ export function BulkSlides({ deck, n, save, close }: DeckToolProps) {
   }
   return (
     <Dialog title="まとめてスライドを作成" close={close}>
-      <div className="row">
+      <div className="dialogTabs">
         <button
+          aria-pressed={!album}
           className={!album ? "active" : ""}
           disabled={busy}
           onClick={() => {
@@ -165,6 +166,7 @@ export function BulkSlides({ deck, n, save, close }: DeckToolProps) {
           アウトライン
         </button>
         <button
+          aria-pressed={album}
           className={album ? "active" : ""}
           disabled={busy}
           onClick={() => {
@@ -219,7 +221,7 @@ export function BulkSlides({ deck, n, save, close }: DeckToolProps) {
         </>
       )}
       {error && <p role="alert">{error}</p>}
-      <div className="row">
+      <div className="dialogActions">
         {n + 1}枚目の後に追加
         <b />
         <button

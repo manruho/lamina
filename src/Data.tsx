@@ -1,4 +1,5 @@
 import { Heatmap } from "./Heatmap";
+import { EditorDialog } from "./EditorDialog";
 import { readData } from "./dataSource";
 import { Grid3X3, RefreshCw, FileSymlink } from "lucide-react";
 import { AxisEditor } from "./AxisEditor";
@@ -16,7 +17,6 @@ import {
   Minus,
   FileUp,
   Download,
-  X,
 } from "lucide-react";
 import Papa from "papaparse";
 import { type Item } from "./model";
@@ -613,229 +613,223 @@ export function DataEditor({
     replace(rows);
   }
   return (
-    <div className="overlay" onClick={close}>
-      <section className="dataDialog" onClick={(a) => a.stopPropagation()}>
-        <h3>
-          <SwitchType e={e} set={(a) => set({ ...e, ...a })} />
-          <b />
-          <input
-            ref={input}
-            type="file"
-            hidden
-            accept=".csv,.tsv,.txt,.json,.tex"
-            onChange={async (ev) => {
-              const f = ev.target.files?.[0];
-              ev.target.value = "";
-              if (f) await load(f);
-            }}
-          />
+    <EditorDialog
+      title="データの編集"
+      className="dataDialog"
+      icon={Table2}
+      close={close}
+      dismissOnBackdrop
+    >
+      <div className="researchActions sourceBar">
+        <SwitchType e={e} set={(a) => set({ ...e, ...a })} />
+        <b />
+        <small>CSV / TSV / JSON / LaTeX (.tex)</small>
+        <input
+          ref={input}
+          type="file"
+          hidden
+          accept=".csv,.tsv,.txt,.json,.tex"
+          onChange={async (ev) => {
+            const f = ev.target.files?.[0];
+            ev.target.value = "";
+            if (f) await load(f);
+          }}
+        />
+        <button
+          title="CSV 読み込み"
+          disabled={busy}
+          onClick={() => input.current?.click()}
+        >
+          <FileUp />
+          CSV 読み込み
+        </button>
+        <button
+          title="CSV 保存"
+          onClick={() =>
+            download(
+              new Blob([
+                "\ufeff",
+                Papa.unparse(rows, {
+                  escapeFormulae:
+                    /^(?![+-]?(?:\d+\.?\d*|\.\d+)(?:[Ee][+-]?\d+)?$)[=+\-@\t\r]/,
+                }),
+              ]),
+              "data.csv",
+            )
+          }
+        >
+          <Download />
+          CSV 保存
+        </button>
+        {"showOpenFilePicker" in window && (
           <button
-            title="CSV 読み込み"
             disabled={busy}
-            onClick={() => input.current?.click()}
-          >
-            <FileUp />
-          </button>
-          <button
-            title="CSV 保存"
-            onClick={() =>
-              download(
-                new Blob([
-                  "\ufeff",
-                  Papa.unparse(rows, {
-                    escapeFormulae:
-                      /^(?![+-]?(?:\d+\.?\d*|\.\d+)(?:[Ee][+-]?\d+)?$)[=+\-@\t\r]/,
-                  }),
-                ]),
-                "data.csv",
-              )
-            }
-          >
-            <Download />
-          </button>
-          <button title="閉じる" onClick={close}>
-            <X />
-          </button>
-        </h3>
-        <div className="dataTools" inert={busy}>
-          <span>
-            {row + 1} 行 {col + 1} 列
-          </span>
-          <button
-            onClick={() =>
-              replace([
-                ...rows.slice(0, row),
-                Array(w).fill(""),
-                ...rows.slice(row),
-              ])
-            }
-          >
-            上に行を挿入
-          </button>
-          <button
-            onClick={() =>
-              replace(
-                rows.map((r) => [
-                  ...r.slice(0, col),
-                  ...Array(Math.max(0, col - r.length)).fill(""),
-                  "",
-                  ...r.slice(col),
-                ]),
-              )
-            }
-          >
-            左に列を挿入
-          </button>
-          <button
-            disabled={rows.length < 2}
-            onClick={() => replace(rows.filter((_, i) => i !== row))}
-          >
-            選択行を削除
-          </button>
-          <button
-            disabled={w < 2}
-            onClick={() =>
-              replace(rows.map((r) => r.filter((_, j) => j !== col)))
-            }
-          >
-            選択列を削除
-          </button>
-          <button
-            title="見出しを除いて選択列で並べ替え"
-            onClick={() => sort(1)}
-          >
-            昇順
-          </button>
-          <button
-            title="見出しを除いて選択列で並べ替え"
-            onClick={() => sort(-1)}
-          >
-            降順
-          </button>
-          <button
-            disabled={rows.length > 50}
-            onClick={() => {
-              replace(
-                Array.from({ length: w }, (_, j) =>
-                  rows.map((r) => r[j] ?? ""),
-                ),
-              );
-              selectCell([col, row]);
+            onClick={async () => {
+              try {
+                const [handle] = await window.showOpenFilePicker();
+                await load(undefined, handle);
+              } catch (err) {
+                if ((err as Error).name !== "AbortError")
+                  warn("ファイルを選択できませんでした");
+              }
             }}
           >
-            行列入れ替え
+            <FileSymlink />
+            元データを連携
           </button>
+        )}
+        {source && (
+          <button disabled={busy} onClick={() => load(undefined, source)}>
+            <RefreshCw />
+            {source.name} から更新
+          </button>
+        )}
+      </div>
+      <div className="dataTools" inert={busy}>
+        <span>
+          {row + 1} 行 {col + 1} 列
+        </span>
+        <button
+          onClick={() =>
+            replace([
+              ...rows.slice(0, row),
+              Array(w).fill(""),
+              ...rows.slice(row),
+            ])
+          }
+        >
+          上に行を挿入
+        </button>
+        <button
+          onClick={() =>
+            replace(
+              rows.map((r) => [
+                ...r.slice(0, col),
+                ...Array(Math.max(0, col - r.length)).fill(""),
+                "",
+                ...r.slice(col),
+              ]),
+            )
+          }
+        >
+          左に列を挿入
+        </button>
+        <button
+          disabled={rows.length < 2}
+          onClick={() => replace(rows.filter((_, i) => i !== row))}
+        >
+          選択行を削除
+        </button>
+        <button
+          disabled={w < 2}
+          onClick={() =>
+            replace(rows.map((r) => r.filter((_, j) => j !== col)))
+          }
+        >
+          選択列を削除
+        </button>
+        <button title="見出しを除いて選択列で並べ替え" onClick={() => sort(1)}>
+          昇順
+        </button>
+        <button title="見出しを除いて選択列で並べ替え" onClick={() => sort(-1)}>
+          降順
+        </button>
+        <button
+          disabled={rows.length > 50}
+          onClick={() => {
+            replace(
+              Array.from({ length: w }, (_, j) => rows.map((r) => r[j] ?? "")),
+            );
+            selectCell([col, row]);
+          }}
+        >
+          行列入れ替え
+        </button>
+      </div>
+      {changes(e)}
+      <div className="dataBody" inert={busy}>
+        <div className="cells">
+          <table>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={i}>
+                  <th>{i + 1}</th>
+                  {Array.from({ length: w }, (_, j) => (
+                    <td key={j}>
+                      <input
+                        aria-label={i + 1 + "行 " + (j + 1) + "列"}
+                        onFocus={() => selectCell([i, j])}
+                        value={r[j] ?? ""}
+                        onPaste={(a) => {
+                          const text = a.clipboardData.getData("text");
+                          if (/[\t\n]/.test(text)) {
+                            a.preventDefault();
+                            paste(text, [i, j]);
+                          }
+                        }}
+                        onChange={(a) => {
+                          r[j] = a.target.value;
+                          replace(rows);
+                        }}
+                      />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-        <div className="researchActions sourceBar">
-          <small>CSV / TSV / JSON / LaTeX (.tex)</small>
-          <b />
-          {"showOpenFilePicker" in window && (
-            <button
-              disabled={busy}
-              onClick={async () => {
-                try {
-                  const [handle] = await window.showOpenFilePicker();
-                  await load(undefined, handle);
-                } catch (err) {
-                  if ((err as Error).name !== "AbortError")
-                    warn("ファイルを選択できませんでした");
-                }
-              }}
+        <div className="dataPreview">
+          {e.kind === "chart" ? (
+            <Chart e={e} />
+          ) : (
+            <DataTable rows={rows} e={e} />
+          )}
+        </div>
+      </div>
+      {e.kind === "table" && (
+        <div className="dataTools">
+          <label>
+            見出しの色{" "}
+            <select
+              value={e.tableHeader ?? "#e6efff"}
+              onChange={(ev) => set({ ...e, tableHeader: ev.target.value })}
             >
-              <FileSymlink />
-              元データを連携
-            </button>
-          )}
-          {source && (
-            <button disabled={busy} onClick={() => load(undefined, source)}>
-              <RefreshCw />
-              {source.name} から更新
-            </button>
-          )}
+              <option value="#e6efff">ブルー</option>
+              <option value="#d5f5eb">グリーン</option>
+              <option value="#ffe8d4">オレンジ</option>
+              <option value="#eee5ff">パープル</option>
+              <option value="#e9ebef">グレー</option>
+              <option value="#ffffff">ホワイト</option>
+            </select>
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={!!e.firstColumn}
+              onChange={(ev) => set({ ...e, firstColumn: ev.target.checked })}
+            />
+            先頭列を強調
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={!!e.banded}
+              onChange={(ev) => set({ ...e, banded: ev.target.checked })}
+            />
+            縞模様
+          </label>
         </div>
-        {changes(e)}
-        <div className="dataBody" inert={busy}>
-          <div className="cells">
-            <table>
-              <tbody>
-                {rows.map((r, i) => (
-                  <tr key={i}>
-                    <th>{i + 1}</th>
-                    {Array.from({ length: w }, (_, j) => (
-                      <td key={j}>
-                        <input
-                          aria-label={i + 1 + "行 " + (j + 1) + "列"}
-                          onFocus={() => selectCell([i, j])}
-                          value={r[j] ?? ""}
-                          onPaste={(a) => {
-                            const text = a.clipboardData.getData("text");
-                            if (/[\t\n]/.test(text)) {
-                              a.preventDefault();
-                              paste(text, [i, j]);
-                            }
-                          }}
-                          onChange={(a) => {
-                            r[j] = a.target.value;
-                            replace(rows);
-                          }}
-                        />
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="dataPreview">
-            {e.kind === "chart" ? (
-              <Chart e={e} />
-            ) : (
-              <DataTable rows={rows} e={e} />
-            )}
-          </div>
-        </div>
-        {e.kind === "table" && (
-          <div className="dataTools">
-            <label>
-              見出しの色{" "}
-              <select
-                value={e.tableHeader ?? "#e6efff"}
-                onChange={(ev) => set({ ...e, tableHeader: ev.target.value })}
-              >
-                <option value="#e6efff">ブルー</option>
-                <option value="#d5f5eb">グリーン</option>
-                <option value="#ffe8d4">オレンジ</option>
-                <option value="#eee5ff">パープル</option>
-                <option value="#e9ebef">グレー</option>
-                <option value="#ffffff">ホワイト</option>
-              </select>
-            </label>
-            <label>
-              <input
-                type="checkbox"
-                checked={!!e.firstColumn}
-                onChange={(ev) => set({ ...e, firstColumn: ev.target.checked })}
-              />
-              先頭列を強調
-            </label>
-            <label>
-              <input
-                type="checkbox"
-                checked={!!e.banded}
-                onChange={(ev) => set({ ...e, banded: ev.target.checked })}
-              />
-              縞模様
-            </label>
-          </div>
-        )}
-        {e.kind === "chart" && !["pie", "heatmap"].includes(mode(e)) && (
-          <AxisEditor
-            e={e}
-            scatter={mode(e) === "scatter"}
-            barProblem={barProblem}
-            set={(a) => set({ ...e, ...a })}
-          />
-        )}
+      )}
+      {e.kind === "chart" && !["pie", "heatmap"].includes(mode(e)) && (
+        <AxisEditor
+          e={e}
+          scatter={mode(e) === "scatter"}
+          barProblem={barProblem}
+          set={(a) => set({ ...e, ...a })}
+        />
+      )}
+      <div className="dialogActions">
         <div className="row">
           <button
             title="行を削除"
@@ -870,24 +864,25 @@ export function DataEditor({
           >
             <Plus />
           </button>
-          <b />
-          {error}
-          <button
-            className="primary"
-            disabled={
-              busy || !validAxis(e.xAxis) || !validAxis(e.yAxis) || !!barProblem
-            }
-            onClick={() => {
-              if (source) sources.set(initial.id, source);
-              else sources.delete(initial.id);
-              apply(e);
-            }}
-          >
-            <Check />
-            適用
-          </button>
         </div>
-      </section>
-    </div>
+        <b />
+        {error && <span role="alert">{error}</span>}
+        <button onClick={close}>キャンセル</button>
+        <button
+          className="primary"
+          disabled={
+            busy || !validAxis(e.xAxis) || !validAxis(e.yAxis) || !!barProblem
+          }
+          onClick={() => {
+            if (source) sources.set(initial.id, source);
+            else sources.delete(initial.id);
+            apply(e);
+          }}
+        >
+          <Check />
+          適用
+        </button>
+      </div>
+    </EditorDialog>
   );
 }

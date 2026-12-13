@@ -761,14 +761,17 @@ export function Ribbon({
               {large("chem")}
             </Group>
             <Group name="ブロック">{large("theorem code markdown")}</Group>
-            <Group name="参照">{pair("number xref")}</Group>
+            <Group name="参照">
+              {pair("number xref")}
+              {large("references")}
+            </Group>
             <Group name="データ">
               {pair("table chart")}
               {large("figure simulation")}
               {pair("cellLink notebook")}
             </Group>
             <Group name="発表">
-              {pair("references check")}
+              {large("check")}
               {pair("talks questions")}
             </Group>
           </>

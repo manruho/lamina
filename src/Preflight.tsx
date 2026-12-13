@@ -1,7 +1,8 @@
+import { EditorDialog } from "./EditorDialog";
 import { DoiCheck } from "./DoiCheck";
 import { cellReader } from "./CellLinks";
 import { useEffect, useState } from "react";
-import { CheckCircle2, ChevronRight, ListChecks, X } from "lucide-react";
+import { CheckCircle2, ChevronRight, ListChecks } from "lucide-react";
 import { mode } from "./Data";
 import { hasText } from "./diagram";
 import { formulaError } from "./Formula";
@@ -128,79 +129,71 @@ export function Preflight({
   );
   const count = deck.slides.filter((s) => !s.skip).length;
   return (
-    <div className="overlay">
-      <section
-        className="researchDialog"
-        role="dialog"
-        aria-modal="true"
-        aria-label="発表前チェック"
-      >
-        <h3>
-          <ListChecks />
-          発表前チェック <small>発表対象 {count} 枚</small>
-          <b />
-          <button autoFocus title="閉じる" onClick={close}>
-            <X />
-          </button>
-        </h3>
-        <div className="researchActions">
-          <label>
-            文字サイズ{" "}
-            <select value={min} onChange={(ev) => setMin(+ev.target.value)}>
-              {[0, 16, 18, 20, 24, 28, 32].map((v) => (
-                <option key={v} value={v}>
-                  {v ? v + " px 未満" : "チェックしない"}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={notes}
-              onChange={(ev) => setNotes(ev.target.checked)}
-            />
-            ノートの未入力
-          </label>
-          <b />
-          <strong role="status">
-            {issues ? issues.length + " 件" : "確認中…"}
-          </strong>
-        </div>
-        <div className="researchList">
-          <DoiCheck deck={deck} go={(page) => go({ page, message: "" })} />
-          {!issues?.length && results && (
-            <div className="researchEmpty">
-              <CheckCircle2 />{" "}
-              スライドのチェック項目に問題は見つかりませんでした。
-            </div>
-          )}
-          {issues?.map((issue, i) => {
-            const { target: t, page } = issue;
-            const label =
-              t && (hasText(t) || t.kind === "math") && t.value.trim();
-            return (
-              <button key={i} className="issueRow" onClick={() => go(issue)}>
-                <span>{page + 1}</span>
-                <div>
-                  <strong>{issue.message}</strong>
-                  <small>
-                    {slideHeading(deck.slides[page])}
-                    {issue.masterId && " / マスター"}
-                    {label &&
-                      label !== slideHeading(deck.slides[page]) &&
-                      " · " + label.slice(0, 64)}
-                  </small>
-                </div>
-                <ChevronRight />
-              </button>
-            );
-          })}
-        </div>
-        <small>
-          文字・数式、枠からのはみ出し、グラフの軸、資料内リンクを確認します。項目を選ぶと編集箇所に移動します。
-        </small>
-      </section>
-    </div>
+    <EditorDialog
+      title="発表前チェック"
+      className="researchDialog"
+      icon={ListChecks}
+      detail={`発表対象 ${count} 枚`}
+      focusClose
+      close={close}
+    >
+      <div className="researchActions">
+        <label>
+          文字サイズ{" "}
+          <select value={min} onChange={(ev) => setMin(+ev.target.value)}>
+            {[0, 16, 18, 20, 24, 28, 32].map((v) => (
+              <option key={v} value={v}>
+                {v ? v + " px 未満" : "チェックしない"}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={notes}
+            onChange={(ev) => setNotes(ev.target.checked)}
+          />
+          ノートの未入力
+        </label>
+        <b />
+        <strong role="status">
+          {issues ? issues.length + " 件" : "確認中…"}
+        </strong>
+      </div>
+      <div className="researchList">
+        <DoiCheck deck={deck} go={(page) => go({ page, message: "" })} />
+        {!issues?.length && results && (
+          <div className="researchEmpty">
+            <CheckCircle2 />{" "}
+            スライドのチェック項目に問題は見つかりませんでした。
+          </div>
+        )}
+        {issues?.map((issue, i) => {
+          const { target: t, page } = issue;
+          const label =
+            t && (hasText(t) || t.kind === "math") && t.value.trim();
+          return (
+            <button key={i} className="issueRow" onClick={() => go(issue)}>
+              <span>{page + 1}</span>
+              <div>
+                <strong>{issue.message}</strong>
+                <small>
+                  {slideHeading(deck.slides[page])}
+                  {issue.masterId && " / マスター"}
+                  {label &&
+                    label !== slideHeading(deck.slides[page]) &&
+                    " · " + label.slice(0, 64)}
+                </small>
+              </div>
+              <ChevronRight />
+            </button>
+          );
+        })}
+      </div>
+      <small>
+        文字・数式、枠からのはみ出し、グラフの軸、資料内リンクを確認します。項目を選ぶと編集箇所に移動します。
+      </small>
+    </EditorDialog>
   );
 }

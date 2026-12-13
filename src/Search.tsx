@@ -1,11 +1,11 @@
 import { hasText } from "./diagram";
 import { useState } from "react";
+import { EditorDialog } from "./EditorDialog";
 import {
   CaseSensitive,
   Search,
   Replace,
   ReplaceAll,
-  X,
   StickyNote,
   Type,
   Sigma,
@@ -91,108 +91,100 @@ export function SearchDialog({
     report(hits.length);
   }
   return (
-    <div className="overlay" onClick={close}>
-      <section
-        role="dialog"
-        aria-label="検索と置換"
-        className="searchDialog"
-        onClick={(a) => a.stopPropagation()}
-      >
-        <div className="searchLine">
-          <Search />
+    <EditorDialog
+      title="検索と置換"
+      className="searchDialog"
+      close={close}
+      dismissOnBackdrop
+    >
+      <div className="searchLine">
+        <Search />
+        <input
+          autoFocus
+          placeholder="検索"
+          value={q}
+          onChange={(a) => {
+            query(a.target.value);
+            report(0);
+          }}
+          onKeyDown={(a) => {
+            if (!a.nativeEvent.isComposing && a.key === "Enter" && results[0])
+              go(results[0].page, results[0].id);
+          }}
+        />
+        <small>{results.length} 件</small>
+        <button
+          title="大文字と小文字を区別"
+          className={exact ? "active" : ""}
+          onClick={() => toggle(!exact)}
+        >
+          <CaseSensitive />
+        </button>
+      </div>
+      <div className="searchLine">
+        <Replace />
+        <input
+          placeholder="置換後の文字列"
+          value={replacement}
+          onChange={(a) => set(a.target.value)}
+        />
+        <button
+          className="primary"
+          disabled={!results.length}
+          onClick={() => apply()}
+        >
+          <ReplaceAll />
+          すべて置換
+        </button>
+      </div>
+      <div className="scope">
+        <label>
           <input
-            autoFocus
-            placeholder="検索"
-            value={q}
-            onChange={(a) => {
-              query(a.target.value);
-              report(0);
-            }}
-            onKeyDown={(a) => {
-              if (!a.nativeEvent.isComposing && a.key === "Enter" && results[0])
-                go(results[0].page, results[0].id);
-            }}
+            type="checkbox"
+            checked={notes}
+            onChange={(a) => includeNotes(a.target.checked)}
           />
-          <small>{results.length} 件</small>
-          <button
-            title="大文字と小文字を区別"
-            className={exact ? "active" : ""}
-            onClick={() => toggle(!exact)}
-          >
-            <CaseSensitive />
-          </button>
-          <button title="閉じる" onClick={close}>
-            <X />
-          </button>
-        </div>
-        <div className="searchLine">
-          <Replace />
+          ノート
+        </label>
+        <label>
           <input
-            placeholder="置換後の文字列"
-            value={replacement}
-            onChange={(a) => set(a.target.value)}
+            type="checkbox"
+            checked={math}
+            onChange={(a) => includeMath(a.target.checked)}
           />
-          <button
-            className="primary"
-            disabled={!results.length}
-            onClick={() => apply()}
-          >
-            <ReplaceAll />
-            すべて置換
-          </button>
-        </div>
-        <div className="scope">
-          <label>
-            <input
-              type="checkbox"
-              checked={notes}
-              onChange={(a) => includeNotes(a.target.checked)}
-            />
-            ノート
-          </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={math}
-              onChange={(a) => includeMath(a.target.checked)}
-            />
-            LaTeX
-          </label>
-          <b />
-          {count > 0 && <small>{count} 件を置換しました</small>}
-        </div>
-        <div className="hits">
-          {results.map((hit, j) => (
-            <div key={j} className="searchHit">
-              <button
-                onClick={() => go(hit.page, hit.id)}
-                title="スライドへ移動"
-              >
-                <small>{hit.page + 1}</small>
-                {hit.kind === "notes" ? (
-                  <StickyNote />
-                ) : hit.kind === "math" ? (
-                  <Sigma />
-                ) : (
-                  <Type />
+          LaTeX
+        </label>
+        <b />
+        {count > 0 && <small>{count} 件を置換しました</small>}
+      </div>
+      <div className="hits">
+        {results.map((hit, j) => (
+          <div key={j} className="searchHit">
+            <button onClick={() => go(hit.page, hit.id)} title="スライドへ移動">
+              <small>{hit.page + 1}</small>
+              {hit.kind === "notes" ? (
+                <StickyNote />
+              ) : hit.kind === "math" ? (
+                <Sigma />
+              ) : (
+                <Type />
+              )}
+              <span>
+                {hit.text.slice(Math.max(0, hit.index - 25), hit.index)}
+                <mark>{hit.text.slice(hit.index, hit.index + q.length)}</mark>
+                {hit.text.slice(
+                  hit.index + q.length,
+                  hit.index + q.length + 50,
                 )}
-                <span>
-                  {hit.text.slice(Math.max(0, hit.index - 25), hit.index)}
-                  <mark>{hit.text.slice(hit.index, hit.index + q.length)}</mark>
-                  {hit.text.slice(
-                    hit.index + q.length,
-                    hit.index + q.length + 50,
-                  )}
-                </span>
-                <ArrowUpRight />
-              </button>
-              <button onClick={() => apply(hit)} title="この箇所を置換">
-                <Replace />
-              </button>
-            </div>
-          ))}
-        </div>
-      </section>
-    </div>
+              </span>
+              <ArrowUpRight />
+            </button>
+            <button onClick={() => apply(hit)} title="この箇所を置換">
+              <Replace />
+            </button>
+          </div>
+        ))}
+      </div>
+    </EditorDialog>
   );
 }

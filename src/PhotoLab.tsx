@@ -225,7 +225,7 @@ export function PhotoLab({
         PNG（長辺最大 4096 px）に置き換えます。
       </p>
       {error && <p role="alert">{error}</p>}
-      <div className="row">
+      <div className="dialogActions">
         <b />
         <button
           className="primary"
