@@ -556,7 +556,7 @@ export function Ribbon({
     </Group>
   ) : t?.kind === "image" ? (
     <Group name="画像">
-      {large("crop")}
+      {large("crop photoLab")}
       {pair("flipX flipY")}
     </Group>
   ) : t && (t.kind === "chart" || t.kind === "table") ? (
@@ -769,6 +769,7 @@ export function Ribbon({
               {pair("templates sections")}
               {large("footer")}
             </Group>
+            <Group name="移動">{pair("thumbnailIndex actionButton")}</Group>
             <Group name="メディア">{large("media ink")}</Group>
             <Group name="ダイアグラム">
               {pair("process tree")}
@@ -779,7 +780,7 @@ export function Ribbon({
               {large("table chart")}
             </Group>
             <Group name="図版">
-              {large("image")}
+              {large("image icons")}
               <div className="shapeStrip">
                 {(Object.keys(shapes) as Preset[]).map((k) => (
                   <button
@@ -893,7 +894,9 @@ export function Ribbon({
         ) : active === "校閲" ? (
           <>
             <Group name="コメント">{large("comments")}</Group>
-            <Group name="確認">{large("check references find")}</Group>
+            <Group name="確認">
+              {large("check references find shareCopy")}
+            </Group>
           </>
         ) : active === "表示" ? (
           <>

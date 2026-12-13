@@ -1,3 +1,4 @@
+import { jumpAction } from "./navigation";
 import { writeShow, writeLinks, writeCustomShows } from "./showXml";
 import { writeDiagram } from "./diagramXml";
 import { isNode } from "./diagram";
@@ -68,7 +69,9 @@ export function valid(d: Deck) {
       (e.citation === undefined ||
         (e.kind === "text" && reference(e.citation))) &&
       (e.link === undefined ||
-        (typeof e.link === "string" && /^(#|https?:\/\/)/i.test(e.link))) &&
+        (typeof e.link === "string" &&
+          (jumpAction(e.link) !== undefined ||
+            /^(#|https?:\/\/)/i.test(e.link)))) &&
       [
         "text",
         "audio",
