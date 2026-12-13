@@ -11,9 +11,17 @@ text("A   /   1.0 Pa", 36, 48, mint, 28);
 text("B   /   " + r.toFixed(1) + " Pa", 300, 48, orange, 28);
 text("A + B   /   " + amplitude.toFixed(2) + " Pa", 638, 48, white, 28);
 
-for (let x = 40; x <= 920; x += 55) line(x, 76, x, 390, "#23385b", 1);
-line(40, 144, 920, 144, "#627694");
-line(40, 306, 920, 306, "#627694");
+text("A + B", 40, 98, white, 28);
+text("0", 152, 98, white);
+rect(184, 79, 660, 18, "#31486c");
+rect(184, 79, 220 * amplitude, 18, mint);
+text("3 Pa", 860, 98, white);
+
+const inputY = 182,
+  sumY = 326;
+for (let x = 40; x <= 920; x += 55) line(x, 120, x, 414, "#23385b", 1);
+line(40, inputY, 920, inputY, "#627694");
+line(40, sumY, 920, sumY, "#627694");
 const noise = [],
   control = [],
   sum = [];
@@ -21,15 +29,10 @@ for (let x = 40; x <= 920; x += 4) {
   const theta = 2 * Math.PI * ((x - 40) / 440 - t / 4);
   const a = Math.sin(theta);
   const b = r * Math.sin(theta + phi);
-  noise.push([x, 144 - 28 * a]);
-  control.push([x, 144 - 28 * b]);
-  sum.push([x, 306 - 28 * (a + b)]);
+  noise.push([x, inputY - 28 * a]);
+  control.push([x, inputY - 28 * b]);
+  sum.push([x, sumY - 28 * (a + b)]);
 }
 path(noise, mint, 6);
 path(control, orange, 4);
 path(sum, white, 6);
-text("A + B", 40, 472, white, 30);
-rect(166, 451, 744, 20, "#31486c");
-rect(166, 451, 248 * amplitude, 20, mint);
-text("0", 158, 508, white);
-text("3 Pa", 860, 508, white);
