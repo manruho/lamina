@@ -229,10 +229,7 @@ export function Presenter({
   }
   function jump(i: number, last = false, savedStep?: number) {
     if (i < 0 || i >= slides.length) return;
-    if (i !== n) {
-      capture();
-      previous.current = { index: n, step };
-    }
+    if (i !== n) previous.current = { index: n, step };
     if (!s.appendix && slides[i].appendix) resume.current = { index: n, step };
     zoom(false);
     blank(false);
@@ -246,8 +243,8 @@ export function Presenter({
   function next() {
     if (black) return blank(false);
     if (rehearse && step === max && n === endIndex - 1) return capture(true);
+    capture();
     if (step < max) {
-      capture();
       freeze(false);
       reveal(step + 1);
     } else if (n + 1 < endIndex) jump(n + 1);
@@ -258,8 +255,8 @@ export function Presenter({
   }
   function prev() {
     if (black) return blank(false);
+    began.current = performance.now();
     if (step > 0) {
-      began.current = performance.now();
       freeze(true);
       reveal(step - 1);
     } else if (n === mainCount)
@@ -424,7 +421,10 @@ export function Presenter({
             if (action === "lastslideviewed") goBack();
             else if (action) {
               const target = destination(action, n, endIndex);
-              if (target < endIndex) jump(target);
+              if (target < endIndex) {
+                if (action === "nextslide") capture();
+                jump(target);
+              }
             } else if (link.startsWith("#")) {
               const to = slides.findIndex((v) => "#" + v.id === link);
               if (to >= 0) jump(to);

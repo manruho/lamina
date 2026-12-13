@@ -123,6 +123,24 @@ await p.locator(".present").getByTitle("記録を保存して終了").click();
 await p.locator(".present").waitFor({ state: "hidden" });
 const recorded = project(await exportFile("Lamina ファイル"));
 assert(recorded.slides[0].timings[0] >= 0.1);
+
+// Reviewing slide 2 on the way back must not replace its forward timing.
+await p.clock.install();
+await click("自動送りを記録");
+await p.locator('.present img[alt="顕微鏡"]').click();
+const indexTitle = p.locator(".present").getByText("目次", { exact: true });
+await indexTitle.waitFor();
+await p.clock.fastForward(5000);
+await p.keyboard.press("ArrowRight");
+await indexTitle.waitFor({ state: "hidden" });
+await p.keyboard.press("ArrowLeft");
+await indexTitle.waitFor();
+await p.keyboard.press("ArrowLeft");
+await p.locator('.present img[alt="顕微鏡"]').waitFor();
+await p.locator(".present").getByTitle("記録を保存して終了").click();
+await p.locator(".present").waitFor({ state: "hidden" });
+const revisited = project(await exportFile("Lamina ファイル"));
+assert(revisited.slides[1].timings[0] >= 5);
 await p.locator('input[accept=".pptx"]').setInputFiles({
   name: "actions.pptx",
   mimeType:
