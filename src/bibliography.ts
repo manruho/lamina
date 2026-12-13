@@ -60,17 +60,22 @@ function citationText(ref: Reference) {
     .filter(Boolean)
     .join("  ");
 }
+function isBackdrop(t: Item, width: number) {
+  return t.kind === "wave" || t.w * t.h >= width * 720 * 0.85;
+}
 export function updateReference(
   deck: Deck,
   before: Reference,
   next: Reference,
 ) {
-  const revise = (page: Slide) => {
-    const items = page.items.slice();
-    const master = deck.masters?.find((m) => m.id === page.masterId);
-    items.forEach((t, index) => {
+  // Measure all changes before placing any of them. A growing citation's
+  // original box is free space, including when it belongs to a master.
+  const growing = new Map<Item, number>();
+  const revise = (page: Slide) => ({
+    ...page,
+    items: page.items.map((t) => {
       if (!t.citation || referenceKey(t.citation) !== referenceKey(before))
-        return;
+        return t;
       const revised = patchItem(t, {
         citation: next,
         value:
@@ -80,24 +85,47 @@ export function updateReference(
       if (t.value !== revised.value) {
         fitText(revised, Math.max(160, t.h));
         revised.h = Math.max(t.h, revised.h);
-        if (revised.h > t.h && !t.hidden) {
-          revised.y = citationPosition(
-            revised,
-            [...(master?.items ?? []), ...items.filter((v) => v !== t)],
-            deck.width,
-            t.y + t.h,
-          );
-        }
+        if (revised.h > t.h) growing.set(revised, t.y + t.h);
       }
-      items[index] = revised;
-    });
-    return { ...page, items };
-  };
-  return {
-    ...deck,
-    slides: deck.slides.map(revise),
-    masters: deck.masters?.map(revise),
-  };
+      return revised;
+    }),
+  });
+  const slides = deck.slides.map(revise);
+  const masters = deck.masters?.map(revise);
+  function place(page: Slide, shared: Item[]) {
+    const pending = page.items.filter((t) => growing.has(t));
+    if (!pending.length) return;
+    const first = page.items.indexOf(pending[0]);
+    const obstacles = page.items.filter(
+      (t, i) => i >= first || !isBackdrop(t, deck.width),
+    );
+    const fixed = [...shared, ...obstacles].filter((t) => !growing.has(t));
+    // Pack visible footnotes first, then reserve any remaining space for hidden ones.
+    const multiple = pending.filter((t) => !t.hidden).length > 1;
+    pending.sort(
+      (a, b) =>
+        Number(!!a.hidden) - Number(!!b.hidden) ||
+        growing.get(b)! - growing.get(a)!,
+    );
+    for (const t of pending) {
+      const bottom = multiple && !t.hidden ? 696 : growing.get(t)!;
+      t.y = citationPosition(t, fixed, bottom);
+      fixed.push({ ...t, hidden: false });
+      growing.delete(t);
+    }
+  }
+  for (const master of masters ?? []) {
+    if (!master.items.some((t) => growing.has(t))) continue;
+    const foreground = slides
+      .filter((s) => s.masterId === master.id)
+      .flatMap((s) => s.items);
+    place(master, foreground);
+  }
+  for (const page of slides) {
+    const master = masters?.find((m) => m.id === page.masterId);
+    place(page, master?.items.filter((t) => !isBackdrop(t, deck.width)) ?? []);
+  }
+  return { ...deck, slides, masters };
 }
 
 // Measure at the slide's native scale, independent of editor zoom and window width.
@@ -139,19 +167,15 @@ export function footnote(ref: Reference, page: Slide, width: number) {
     dark ? "#ffffff" : "#455877",
   );
   fitText(t, 160);
-  t.y = citationPosition(t, page.items, width, 696);
+  const obstacles = page.items.filter((o) => !isBackdrop(o, width));
+  t.y = citationPosition(t, obstacles, 696);
   return { ...t, inlineTex: false, link: link(ref), citation: ref };
 }
 
 // Choose the free vertical gap nearest to the citation's previous bottom edge.
-function citationPosition(
-  t: Item,
-  items: Item[],
-  width: number,
-  bottom: number,
-) {
+function citationPosition(t: Item, items: Item[], bottom: number) {
   const obstacles = items
-    .filter((o) => !o.hidden && o.w * o.h < width * 720 * 0.85)
+    .filter((o) => !o.hidden)
     .map(rotated)
     .filter((o) => o.x < t.x + t.w && o.x + o.w > t.x)
     .sort((a, b) => a.y - b.y);
@@ -172,6 +196,8 @@ function citationPosition(
     start = Math.max(start, o.y + o.h + 8);
   }
   consider(696);
+  if (best === undefined && t.hidden)
+    return Math.max(0, Math.min(preferred, 696 - t.h));
   if (best === undefined)
     throw Error(
       "引用が収まる余白がありません。スライド内に余白を作ってください。",

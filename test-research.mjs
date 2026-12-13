@@ -1,7 +1,7 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { unzipSync, strFromU8 } from "fflate";
+import { unzipSync, strFromU8, zipSync, strToU8 } from "fflate";
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -62,12 +62,16 @@ assert.doesNotMatch(await sheet.textContent(), /Wave B/);
 await page.keyboard.press("Control+z");
 assert.match(await sheet.textContent(), /2025/);
 await click("書き出し");
-const saved = page.waitForEvent("download");
-await click("Lamina ファイル");
-const file = await (await saved).path();
-const data = JSON.parse(
-  strFromU8(unzipSync(await readFile(file))["presentation.json"]),
-);
+async function downloadDeck() {
+  const saved = page.waitForEvent("download");
+  await click("Lamina ファイル");
+  const file = await (await saved).path();
+  const data = JSON.parse(
+    strFromU8(unzipSync(await readFile(file))["presentation.json"]),
+  );
+  return { file, data };
+}
+const { file, data } = await downloadDeck();
 assert.equal(data.slides[0].items[0].link, "https://doi.org/10.1234/ab");
 const citation = data.slides[0].items[0];
 assert.ok(citation.h > 40 && citation.y + citation.h <= 696);
@@ -119,6 +123,79 @@ await dialog
   .click();
 await page.getByLabel("マスター名").waitFor();
 assert.equal(await page.locator(".props textarea").inputValue(), "{{title}}");
+await click("完了");
+
+// Exercise one edit across tightly stacked, hidden and inherited footnotes.
+const original = { ...citation.citation, journal: "Journal" };
+function short(id, y) {
+  return {
+    ...citation,
+    id,
+    y,
+    h: 31,
+    citation: original,
+    value: citation.value.replace(citation.citation.journal, original.journal),
+  };
+}
+const block = {
+  ...citation,
+  id: "block",
+  kind: "rect",
+  value: "",
+  citation: undefined,
+  link: undefined,
+};
+const slide = data.slides[0];
+const packed = {
+  ...data,
+  references: [original],
+  masters: [{ ...slide, id: "master", name: "共通", items: [short("m", 665)] }],
+  slides: [
+    {
+      ...slide,
+      items: [
+        { ...block, y: 0, h: 676 - citation.h * 2 },
+        short("a", 665),
+        short("b", 626),
+      ],
+    },
+    { ...slide, id: "hidden", items: [{ ...short("c", 665), hidden: true }] },
+    {
+      ...slide,
+      id: "body",
+      masterId: "master",
+      items: [{ ...block, y: 580, h: 120 }],
+    },
+  ],
+};
+await page.locator('input[accept*=".lamina"]').setInputFiles({
+  name: "layout.lamina",
+  mimeType: "application/zip",
+  buffer: Buffer.from(
+    zipSync({ "presentation.json": strToU8(JSON.stringify(packed)) }),
+  ),
+});
+await sheet
+  .getByText(/Journal/)
+  .first()
+  .waitFor();
+await click("文献・引用");
+await click("文献を編集");
+await dialog.getByLabel("掲載誌・会議名").fill(citation.citation.journal);
+await click("文献を更新");
+await dialog.getByRole("status").waitFor();
+await dialog.getByTitle("閉じる").click();
+await click("書き出し");
+const { data: updated } = await downloadDeck();
+const [obstacle, lower, upper] = updated.slides[0].items;
+assert.ok(upper.y >= obstacle.h && upper.y + upper.h <= lower.y);
+assert.ok(lower.h === citation.h && lower.y + lower.h <= 696);
+const hidden = updated.slides[1].items[0];
+assert.ok(
+  hidden.hidden && hidden.h === citation.h && hidden.y + hidden.h <= 696,
+);
+const inherited = updated.masters[0].items[0];
+assert.ok(inherited.h === citation.h && inherited.y + inherited.h <= 580);
 assert.deepEqual(errors, []);
 await browser.close();
 console.log(
