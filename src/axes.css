@@ -3,7 +3,7 @@
   gap: 7px;
   padding: 12px;
   background: #f5f7fb;
-  border-radius: 9px;
+  border-radius: var(--control-radius);
   margin-bottom: 8px;
   font-size: 13px;
 }
@@ -18,7 +18,7 @@
   padding: 6px 9px;
   background: white;
   border: 1px solid var(--edge);
-  border-radius: 5px;
+  border-radius: var(--control-radius);
 }
 .axisLine input[aria-invalid="true"] {
   border-color: #d54b3a;

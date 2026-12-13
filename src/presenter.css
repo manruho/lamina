@@ -168,7 +168,7 @@
   background: #ffffff;
   color: #182338;
   padding: 9px 14px;
-  border-radius: 9px;
+  border-radius: var(--control-radius);
   min-width: 0;
   flex: 1;
 }

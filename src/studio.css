@@ -46,6 +46,7 @@
   left: 100%;
 }
 .handle.rotate {
+  border-radius: 50%;
   top: calc(-23px * var(--unit));
   width: calc(22px * var(--unit));
   height: calc(22px * var(--unit));
@@ -73,8 +74,8 @@
   padding: 3px;
   background: white;
   border: 1px solid var(--edge);
-  border-radius: 10px;
-  box-shadow: 0 3px 15px #0c225523;
+  border-radius: var(--panel-radius);
+  box-shadow: var(--floating-shadow);
 }
 .selectionBar button,
 .layers button,
@@ -107,7 +108,7 @@
   gap: 8px;
 }
 .layers .row {
-  border-radius: 5px;
+  border-radius: var(--control-radius);
 }
 .layers .row:hover,
 .marked {
@@ -177,7 +178,7 @@
   height: 50vh;
   margin-bottom: 14px;
   border: 1px solid var(--edge);
-  border-radius: 10px;
+  border-radius: var(--control-radius);
   overflow: hidden;
 }
 .dataPreview,
@@ -239,31 +240,6 @@
     padding: 4px;
   }
 }
-.themes {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-.themes button {
-  font: bold 19px Arial;
-  align-items: start;
-  position: relative;
-  height: 45px;
-  border-radius: 5px;
-}
-.themes button span {
-  position: absolute;
-  bottom: 7px;
-  left: 22%;
-  width: 56%;
-  height: 4px;
-  border-radius: 2px;
-}
-.themes button.chosen,
-.themes button:hover {
-  outline: 2px solid var(--primary);
-  outline-offset: 1px;
-}
 .overlay .gallery {
   width: min(96vw, 1240px);
   padding: 18px;
@@ -283,7 +259,7 @@
   width: 24px;
   height: 24px;
   color: white;
-  border-radius: 50%;
+  border-radius: 2px;
 }
 .swatches button svg {
   width: 16px;
@@ -313,7 +289,6 @@
   width: 100%;
   aspect-ratio: 16/9;
   overflow: hidden;
-  border-radius: 6px;
   outline: 1px solid var(--edge);
 }
 @media (max-width: 1000px) {
@@ -463,11 +438,9 @@ main {
   .props article textarea {
     height: 58px;
   }
-  .themes,
   .layouts {
     display: flex;
   }
-  .themes button,
   .layouts button {
     flex: 1;
   }

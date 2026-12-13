@@ -64,7 +64,7 @@
 .masterHeader input {
   border: 1px solid var(--edge);
   padding: 8px;
-  border-radius: 7px;
+  border-radius: var(--control-radius);
   background: white;
   min-width: 0;
 }
@@ -85,9 +85,10 @@
 .ghost {
   opacity: 0.22;
 }
-.masterLink {
+article:not(.slideActions) > .masterLink {
   color: var(--primary);
-  background: #f0f5ff;
+  background: var(--selected);
+  padding-inline: 9px;
   justify-content: flex-start;
   width: 100%;
   overflow: hidden;
@@ -130,7 +131,7 @@
   height: 20px;
   margin-bottom: 36px;
   background: #dae3f0;
-  border-radius: 6px;
+  border-radius: var(--control-radius);
 }
 .masterSample div:first-child {
   width: 52%;

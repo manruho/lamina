@@ -1,24 +1,26 @@
 .office {
   grid-template-rows: 50px auto minmax(0, 1fr) 34px;
-  background: #f4f6fb;
-  --chrome: #f4f6fb;
-  --edge: #dfe4ed;
-  --primary: #205ac8;
 }
 .office > header {
-  background: var(--chrome);
-  gap: 8px;
+  background: #24262c;
+  color: #e8eaef;
+  gap: 6px;
   border: 0;
-  padding: 3px 17px 0 13px;
+  padding: 0 16px;
+}
+.office header i {
+  background: #ffffff30;
+  height: 18px;
 }
 .office .brand {
-  padding: 2px 4px;
+  padding: 3px;
   font-size: 19px;
-  gap: 6px;
+  gap: 8px;
   letter-spacing: -0.6px;
+  color: white;
 }
 .office .brand img {
-  width: 30px;
+  filter: brightness(1.4) saturate(0.75);
 }
 .quickAccess,
 .rTop,
@@ -38,30 +40,50 @@
   padding: 6px;
 }
 .office .title {
+  color: white;
   font-weight: 500;
-  font-size: 15px;
-  padding: 5px 8px;
-}
-.office .title:hover,
-.office .title:focus {
-  background: white;
+  font-size: 14px;
+  padding: 6px 8px;
 }
 .office .saved {
-  font-size: 11px;
-  gap: 3px;
-  padding: 6px;
+  font-size: 12px;
+  color: #bdc2cd;
+  gap: 4px;
+  padding: 5px;
+}
+.office .saved.error {
+  color: #ffb2a9;
+}
+.office .saved svg {
+  width: 15px;
 }
 .office .export > button,
 .office header > .primary {
-  border-radius: 8px;
-  padding: 8px 14px;
+  padding: 6px 14px;
   font-size: 13px;
+  min-height: 32px;
 }
 .office .export > button {
-  background: white;
+  border-color: #ffffff45;
 }
-.office .export > button:hover {
-  background: #eaf1ff;
+.office header > .primary {
+  background: #fff;
+  color: #1b1d23;
+  padding-inline: 18px;
+}
+.office header > .primary:hover {
+  background: #e5ebff;
+}
+.office .title:hover,
+.office .title:focus,
+.office header > button:not(.primary):hover,
+.office .quickAccess button:enabled:hover,
+.office .export > button:is(:hover, .active) {
+  background: #ffffff19;
+  color: white;
+}
+.office header .menu {
+  color: #24272d;
 }
 .office header .menu,
 .workbench .menu {
@@ -73,14 +95,14 @@
 .workbench {
   position: relative;
   z-index: 6;
-  background: var(--chrome);
-  padding: 0 10px 7px;
-  color: #25344c;
+  border-bottom: 1px solid var(--edge);
+  color: #363b43;
 }
 .rTop {
-  height: 36px;
+  height: 39px;
   gap: 4px;
-  padding: 0 6px 2px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--edge);
 }
 .rTop > .dropdown > button,
 .rTabs button,
@@ -98,39 +120,41 @@
   scrollbar-width: none;
 }
 .rTabs button[aria-selected="true"] {
-  font-weight: 700;
-  color: #12488f;
+  font-weight: 600;
+  color: var(--primary);
 }
 .rTabs button[aria-selected="true"]::after {
   content: "";
   position: absolute;
   bottom: 0;
-  height: 3px;
+  height: 2px;
   left: 10px;
   right: 10px;
   background: var(--primary);
-  border-radius: 5px;
 }
-.rTabs .contextTab {
-  color: var(--primary);
+.rTabs button,
+.rTop > .dropdown > button {
+  height: 38px;
+  border-radius: 0;
 }
-.rTop .rLine {
-  background: #fff;
-  border: 1px solid var(--edge);
-  color: #5e7089;
+.rTop .commandSearch {
+  color: var(--muted);
   font-size: 12px;
-  border-radius: 18px;
-  min-width: 160px;
-  justify-content: flex-start;
+  padding: 4px 9px;
+  gap: 6px;
+}
+.commandSearch kbd {
+  margin-left: 14px;
+  font:
+    11px Arial,
+    sans-serif;
+  border: 1px solid var(--edge);
+  padding: 1px 5px;
+  border-radius: var(--control-radius);
 }
 .rBand {
-  height: 96px;
-  gap: 0;
-  padding: 7px 0 5px;
-  background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 1px 4px #24354e1a;
-  border: 1px solid #dfe5ef;
+  height: 78px;
+  padding: 7px 0;
   font-size: 12px;
   overflow: auto;
   scrollbar-width: thin;
@@ -151,20 +175,18 @@
   padding: 0 clamp(6px, 0.95vw, 18px);
   border-right: 1px solid var(--edge);
   height: 100%;
-  justify-content: space-between;
+  justify-content: center;
 }
 .rContent {
   gap: 5px;
   height: 62px;
 }
 .rGroup > small {
-  font-size: 11px;
-  line-height: 15px;
-  color: #64748a;
+  display: none;
 }
 .rBand button,
 .quickColor {
-  border-radius: 5px;
+  border-radius: var(--control-radius);
   gap: 5px;
   padding: 5px 6px;
   min-height: 27px;
@@ -172,16 +194,15 @@
 }
 .rBand button:not(:disabled):hover,
 .quickColor:hover,
-.office header button:not(.primary):hover,
 .rTop button:hover {
-  background-color: #e6edf8;
+  background-color: var(--hover);
 }
 .rBand button:disabled {
   cursor: default;
   opacity: 0.44;
 }
 .rBand button.active {
-  background-color: #dceaff;
+  background-color: var(--selected);
 }
 .rBand svg.lucide,
 .rTop svg.lucide,
@@ -202,11 +223,6 @@
   width: 25px;
   height: 25px;
   stroke-width: 1.65;
-  color: #2860b6;
-}
-.rBig svg.lucide-clipboard-paste {
-  color: #a26922;
-  fill: #ffedb5;
 }
 .rStack,
 .rPair {
@@ -231,7 +247,7 @@
   min-height: 0;
   padding: 2px 5px;
   border: 1px solid #d3dae6;
-  border-radius: 5px;
+  border-radius: var(--control-radius);
 }
 .rFont select {
   width: 115px;
@@ -291,18 +307,6 @@
   gap: 5px;
   justify-content: flex-start;
 }
-.quickInsert svg {
-  color: #3064ac;
-}
-.quickInsert .lucide-image {
-  color: #188269;
-}
-.quickInsert .lucide-sigma {
-  color: #9558be;
-}
-.quickInsert .lucide-chart-column {
-  color: #cb632d;
-}
 .quickInsert .menu {
   position: fixed;
   top: 134px;
@@ -326,10 +330,10 @@
   font-size: 20px;
   font-weight: 700;
   border: 1px solid #dfe5ef;
-  border-bottom-width: 7px;
+  border-bottom-width: 4px;
 }
 .rTheme.picked {
-  outline: 2px solid #4275d9;
+  outline: 2px solid var(--primary);
   outline-offset: 1px;
 }
 .layoutStrip .layout {
@@ -376,7 +380,7 @@
 .rBand .sampleFx {
   min-width: 81px;
   border: 1px solid var(--edge);
-  background: linear-gradient(140deg, #eef4fe, #fff);
+  background: white;
 }
 .rBand .sampleFx.active {
   border: 2px solid var(--primary);
@@ -385,26 +389,10 @@
   animation: motionRise 0.4s ease-out;
 }
 .office .stage {
-  background: var(--chrome);
   padding: 29px 33px;
 }
-.office .slides,
-.office .props {
-  border-radius: 9px 9px 0 0;
-  border: 1px solid #e5e9f0;
-}
 .office .slides {
-  margin-left: 9px;
   width: clamp(164px, 14.5vw, 235px);
-}
-.office .props {
-  margin-right: 9px;
-}
-.office h3 {
-  min-height: 43px;
-}
-.office footer {
-  background: white;
 }
 .thumb.skipped .mini {
   opacity: 0.45;
@@ -490,9 +478,9 @@
   outline: none;
   background: white;
   border: 1px solid var(--edge);
-  border-radius: 12px;
+  border-radius: var(--panel-radius);
   padding: 6px;
-  box-shadow: 0 12px 48px #14294b32;
+  box-shadow: var(--floating-shadow);
   font-size: 13px;
 }
 .cmdList.popup {
@@ -527,8 +515,8 @@
   padding: 7px 9px;
 }
 .cmdRows button.highlight {
-  background: #eaf1fc;
-  color: #194eab;
+  background: var(--selected);
+  color: var(--primary);
 }
 .cmdRows svg.lucide {
   width: 17px;
@@ -541,7 +529,7 @@
 }
 .linkForm > input {
   border: 1px solid var(--edge);
-  border-radius: 7px;
+  border-radius: var(--control-radius);
   padding: 10px;
 }
 .ink.pointer {
@@ -579,10 +567,9 @@
   .rTop > .dropdown > button {
     padding: 5px 8px;
   }
-  .rTop .rLine {
-    min-width: 0;
-  }
-  .rTop .rLine span {
+  .commandSearch span,
+  .commandSearch kbd,
+  .backupStatus span {
     display: none;
   }
   .rBand {
@@ -610,9 +597,6 @@
   .office .stage {
     padding: 24px;
   }
-  .office .props {
-    margin-right: 0;
-  }
 }
 @media (max-width: 760px) {
   .office .rTabs button {
@@ -622,11 +606,7 @@
     padding: 0;
   }
   .office .slides {
-    margin-left: 0;
     width: 100px;
-  }
-  .workbench {
-    padding: 0 3px 4px;
   }
   .rTop > button {
     padding: 4px;
@@ -648,7 +628,7 @@
   .rTop .menu {
     position: fixed;
     left: 6px;
-    top: 82px;
+    top: 89px;
   }
 }
 @media (max-width: 620px) {
@@ -660,6 +640,10 @@
   }
   .office header .brand {
     display: none;
+  }
+  .rTabs {
+    mask-image: linear-gradient(to right, black calc(100% - 12px), transparent);
+    padding-right: 12px;
   }
   .office .rTabs button {
     padding: 6px 9px;
@@ -695,9 +679,6 @@
   }
   .rBand .rBig {
     font-size: 11px;
-  }
-  .office .props {
-    margin: 0;
   }
 }
 .linkFlag {

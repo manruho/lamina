@@ -27,7 +27,7 @@
   min-width: 0;
   border: 1px solid var(--edge);
   padding: 6px 12px;
-  border-radius: 8px;
+  border-radius: var(--control-radius);
   color: #6a7791;
 }
 .libraryActions input {
@@ -36,6 +36,9 @@
   width: 100%;
   min-width: 0;
   color: #1c2b42;
+  outline: none;
+}
+.libraryActions input:focus-visible {
   outline: none;
 }
 .libraryActions label:focus-within {
@@ -51,12 +54,11 @@
 .libraryTile {
   min-width: 0;
   border: 1px solid var(--edge);
-  border-radius: 12px;
+  border-radius: var(--control-radius);
   overflow: hidden;
 }
 .libraryTile:hover {
-  border-color: #8fb5ff;
-  box-shadow: 0 4px 16px #1727440d;
+  border-color: var(--primary);
 }
 .libraryTile button.openDeck {
   display: block;
@@ -79,7 +81,7 @@
   container-type: inline-size;
   width: 100%;
   overflow: hidden;
-  box-shadow: 0 2px 6px #15234412;
+  outline: 1px solid var(--edge);
 }
 .coverSpace .libraryCover {
   max-height: 100%;

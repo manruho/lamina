@@ -1,75 +1,9 @@
-.office {
-  --chrome: #fff;
-  --edge: #e1e6ee;
-  --primary: #2659dc;
-  grid-template-rows: 54px auto minmax(0, 1fr) 36px;
-}
-.office > header {
-  border-bottom: 1px solid var(--edge);
-  padding-top: 0;
-}
-.office .brand {
-  font-size: 20px;
-}
-.office .title {
-  font-size: 14px;
-  font-weight: 600;
-}
-.office .title:hover,
-.office .title:focus {
-  background: #f1f5fb;
-}
-.office .saved {
-  font-size: 12px;
-  color: #506579;
-}
-.office .primary {
-  padding-inline: 19px;
-  box-shadow: 0 2px 4px #1d4cd424;
-}
-.workbench {
-  padding: 0;
-  border-bottom: 1px solid var(--edge);
-}
-.rTop {
-  height: 39px;
-  padding: 0 14px;
-  background: #fff;
-  border-bottom: 1px solid var(--edge);
-}
-.rTabs button,
-.rTop > .dropdown > button {
-  height: 38px;
-  border-radius: 0;
-}
-.rTabs button[aria-selected="true"] {
-  color: var(--primary);
-}
-.rTop .rLine {
-  background: #f5f7fa;
-  border-color: transparent;
-  border-radius: 7px;
-  padding-block: 4px;
-}
-.rBand {
-  border: 0;
-  border-radius: 0;
-  background: #f8fafe;
-  box-shadow: none;
-  height: 78px;
-  padding: 7px 0;
-}
-.rGroup > small {
-  display: none;
-}
-.rGroup {
-  justify-content: center;
-}
 .shortcuts {
-  padding-inline: 8px;
+  height: 58px;
+  padding: 4px 8px;
 }
 .shortcuts .rGroup {
-  height: 44px;
+  height: 35px;
   padding-inline: clamp(6px, 1.15vw, 24px);
   order: 0;
 }
@@ -82,40 +16,28 @@
 .shortcuts .rBig,
 .shortcuts .quickInsert > button,
 .shortcuts .quickInsert > .dropdown > button {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 500;
-  height: 60px;
-  gap: 6px;
+  height: 47px;
+  gap: 3px;
   flex-direction: column;
   justify-content: center;
   align-items: center;
   min-width: clamp(55px, 4.7vw, 80px);
   padding: 3px 8px;
-  border-radius: 8px;
 }
-.shortcuts .rBig svg,
-.shortcuts .quickInsert svg.lucide {
-  width: 22px;
-  height: 22px;
-  stroke-width: 1.8;
-  color: #304b73;
+.shortcuts svg.lucide {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.75;
 }
 .shortcuts .quickInsert .lucide-chevron-down {
   display: none;
 }
-.shortcuts .rBig:first-child svg {
-  color: var(--primary);
-}
-.shortcuts .quickInsert .lucide-sigma {
-  color: #7140cc;
-}
-.shortcuts .quickInsert .lucide-chart-column {
-  color: #087c82;
-}
 .shortcuts .quickInsert .menu {
   left: min(33vw, calc(100vw - 235px));
   right: auto;
-  top: 151px;
+  top: 139px;
 }
 .shortcutViews {
   display: flex;
@@ -126,28 +48,8 @@
 .shortcutViews button {
   padding-inline: 9px;
 }
-.office .slides,
-.office .props {
-  margin: 0;
-  border: 0;
-  border-radius: 0;
-}
-.office .slides {
-  border-right: 1px solid var(--edge);
-}
-.office .props {
-  border-left: 1px solid var(--edge);
-}
-.office .stage {
-  background: #edf0f6;
-}
-.office .sheet {
-  box-shadow:
-    0 0 0 1px #1e355612,
-    0 6px 22px #1e355615;
-}
 .office h3 {
-  min-height: 47px;
+  min-height: 44px;
   border-bottom: 1px solid var(--edge);
   font-size: 13px;
   padding: 0 12px 0 16px;
@@ -155,29 +57,33 @@
 }
 .office h3 svg.lucide {
   width: 16px;
-  color: #52627b;
-}
-.office .slides h3 button:last-child {
-  background: #ebf0ff;
+  color: var(--muted);
 }
 .office .props article {
-  padding: 15px 17px;
-  gap: 9px;
+  padding: 14px 16px;
+  gap: 8px;
 }
-.office .props article > label:not(.color, .num) {
+.office .props article > label:not(.color, .num),
+.props article > strong,
+.props .row > strong {
   font-size: 12px;
   font-weight: 600;
-  color: #455369;
+  color: #383e47;
 }
-.office .props .masterLink,
-.office .props .masterLink + button {
-  padding-inline: 9px;
+.props .row > strong + span {
+  color: var(--muted);
+  font-size: 12px;
 }
-.office .themes button {
-  border-radius: 6px;
+.office .props .slideActions {
+  padding: 8px;
+  gap: 0;
 }
-.office .themes button.chosen {
-  outline-color: var(--primary);
+.slideActions button {
+  padding: 7px 8px;
+}
+.slideActions .lucide-chevron-right {
+  margin-left: auto;
+  color: var(--muted);
 }
 @media (min-width: 621px) {
   .office .thumbs {
@@ -187,7 +93,7 @@
     padding-block: 10px;
   }
   .office .thumb.current {
-    background: #eef3ff;
+    background: var(--selected);
   }
 }
 .outlineView .thumb {
@@ -245,9 +151,20 @@
   }
 }
 @media (max-width: 620px) {
+  .office .props article {
+    padding: 10px 14px;
+  }
   .office .slides h3 {
+    border-bottom: 0;
     flex-direction: column;
     gap: 6px;
+  }
+  .office .shortcuts {
+    height: 58px;
+    padding-inline: 0;
+  }
+  .office .shortcuts .quickInsert {
+    gap: 0;
   }
   .office .shortcuts .rGroup:has(.quickInsert) {
     order: -2;
@@ -257,12 +174,13 @@
   }
   .office .shortcuts .quickInsert > button,
   .office .shortcuts .quickInsert > .dropdown > button {
-    min-width: 47px;
+    min-width: max(44px, calc((100vw - 12px) / 7));
     font-size: 11px;
-    padding-inline: 4px;
+    padding-inline: 0;
   }
   .office .shortcuts .quickInsert > button:first-child {
     order: 1;
+    min-width: 84px;
   }
   .outlineView .thumb {
     align-items: center;
@@ -282,61 +200,16 @@
 .stepMarks button {
   padding: 4px 7px;
   font-variant-numeric: tabular-nums;
-  background: #f3f6fa;
+  background: var(--hover);
 }
 .stepMarks button.active {
-  background: #e4edff;
-  color: #1d50bf;
+  background: var(--selected);
+  color: var(--primary);
 }
 .macroPreview {
   overflow: auto;
   font-size: 21px;
   min-height: 72px;
-}
-.office .rTop {
-  border-color: transparent;
-}
-.office .rBand {
-  background: white;
-}
-.office .stage {
-  background: #f1f3f7;
-}
-.office .sheet {
-  box-shadow:
-    0 1px 3px #13254112,
-    0 10px 34px #1325410b;
-}
-.office .thumb.current {
-  background: transparent;
-}
-.office .rTabs button {
-  font-size: 13px;
-}
-.office .rTabs button[aria-selected="true"] {
-  font-weight: 600;
-}
-.office .shortcuts {
-  height: 58px;
-  padding-block: 4px;
-}
-.office .shortcuts .rBig,
-.office .shortcuts .quickInsert > button,
-.office .shortcuts .quickInsert > .dropdown > button {
-  height: 47px;
-  gap: 3px;
-  font-size: 11px;
-}
-.office .shortcuts svg.lucide {
-  width: 19px;
-  height: 19px;
-  stroke-width: 1.8;
-}
-.office .shortcuts .rGroup {
-  height: 35px;
-}
-.office .shortcuts .quickInsert .menu {
-  top: 141px;
 }
 @media (min-width: 1420px) {
   .office .shortcuts .rBig,
@@ -348,7 +221,7 @@
     height: 36px;
   }
   .office .shortcuts .rGroup {
-    padding-inline: 10px;
+    padding-inline: 7px;
   }
   .office .shortcuts {
     height: 50px;
