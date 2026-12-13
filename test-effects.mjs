@@ -179,7 +179,9 @@ try {
     buffer: Buffer.from(JSON.stringify(deck)),
   });
   await object("figureEight").waitFor();
-  await p.keyboard.press("F5");
+  // Use the newly rendered deck's own button after importing. The global
+  // shortcut listener is replaced in a passive effect after the render.
+  await click("発表");
   await stage.locator(".figureEight").waitFor();
   const frames = await stage.locator(".animatedItem").evaluateAll((items) =>
     items.map((el) => {
