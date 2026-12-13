@@ -182,6 +182,15 @@ assert.equal(
   inkDeck.slides[1].items.filter((t) => t.alt === "手描き").length,
   1,
 );
+await tab("スライドショー");
+await click("自動送り");
+await p.getByLabel("自動送りの間隔（秒）").fill("0.8");
+await p.getByLabel("最後まで進んだら先頭から繰り返す").check();
+await click("すべてに適用");
+await p.keyboard.press("F5");
+await screen.getByText("参考文献", { exact: true }).waitFor();
+await screen.locator(".theorem").waitFor();
+await escape();
 await upload.setInputFiles({
   name: "roundtrip.lamina.json",
   mimeType: "application/json",
