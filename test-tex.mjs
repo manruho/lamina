@@ -138,6 +138,11 @@ const rows = await sheet
 assert.equal(rows.length, 5);
 for (let i = 1; i < rows.length; i++)
   assert.ok(rows[i].top >= rows[i - 1].bottom);
+await click("Markdown");
+await p.locator(".researchDialog textarea").fill("例 \\\\begin{equation}x\\end{equation}");
+await click("現在のページの後に追加");
+assert.equal(await formula.count(), 0);
+assert.match(await sheet.textContent(), /begin\{equation\}/);
 assert.deepEqual(errors, []);
 await browser.close();
 console.log(
