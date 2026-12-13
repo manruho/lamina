@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { createRoot } from "react-dom/client";
+import { flushSync } from "react-dom";
 import { X } from "lucide-react";
 import hljs from "highlight.js/lib/core";
 import python from "highlight.js/lib/languages/python";
@@ -17,6 +19,7 @@ import {
 } from "./model";
 import { numberedTargets } from "./numbering";
 import {
+  MacroContext,
   markdownLines,
   equationItem,
   inlinePattern,
@@ -263,6 +266,35 @@ function* markdownRows(section: string) {
   }
 }
 
+// The source length cannot predict line height for matrices or aligned rows.
+function measureInlineText(t: Item, macros: string) {
+  const probe = document.createElement("div");
+  probe.className = "element";
+  Object.assign(probe.style, {
+    position: "fixed",
+    visibility: "hidden",
+    width: t.w + "px",
+    fontFamily: t.font,
+    fontSize: t.size + "px",
+    fontWeight: t.bold ? "700" : "400",
+  });
+  document.body.append(probe);
+  const root = createRoot(probe);
+  try {
+    flushSync(() =>
+      root.render(
+        <MacroContext value={macros}>
+          <TextLayer t={t} />
+        </MacroContext>,
+      ),
+    );
+    t.h = Math.max(t.h, probe.scrollHeight);
+  } finally {
+    root.unmount();
+    probe.remove();
+  }
+}
+
 export function markdownSlides(source: string, width: number, macros = "") {
   const pages: Slide[] = [];
   for (const section of source.split(/^---[ \t]*\r?$/m)) {
@@ -313,10 +345,6 @@ export function markdownSlides(source: string, width: number, macros = "") {
           612,
           lineHeight * Math.ceil((end - start) / columns),
         );
-        if (y + h > 674) {
-          pages.push(slide());
-          y = 62;
-        }
         const t = item(
           "text",
           76,
@@ -337,8 +365,15 @@ export function markdownSlides(source: string, width: number, macros = "") {
               { bold: true },
             );
         }
+        if (formulas.some((m) => m.index >= start && m.index < end))
+          measureInlineText(t, macros);
+        if (y + t.h > 674) {
+          pages.push(slide());
+          y = 62;
+        }
+        t.y = y;
         pages.at(-1)!.items.push(t);
-        y += h + (heading ? 26 : 12);
+        y += t.h + (heading ? 26 : 12);
         start = end;
       }
     }
