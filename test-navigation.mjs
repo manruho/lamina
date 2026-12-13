@@ -139,6 +139,25 @@ assert(
 );
 await click("ファイル");
 await click("新規作成");
+await tab("挿入");
+await click("工程図");
+await dismiss();
+await p.getByTitle("レイヤー", { exact: true }).click();
+await p
+  .locator(".layers .row")
+  .filter({ hasText: "試料" })
+  .getByTitle("非表示")
+  .click();
+await click("書き出し");
+await click("配布用コピー");
+const visible = project(await download("コピーを保存")).slides[0].items;
+await dismiss();
+assert(!visible.some((t) => t.value === "試料"));
+const arrows = visible.filter((t) => t.kind === "arrow");
+assert.equal(arrows.length, 3);
+assert.equal(arrows.filter((t) => !t.from && !t.to).length, 1);
+await click("ファイル");
+await click("新規作成");
 await p.locator('input[accept="image/*"]').setInputFiles("public/icon512.png");
 const picture = p.locator(".sheet img");
 await picture.waitFor();

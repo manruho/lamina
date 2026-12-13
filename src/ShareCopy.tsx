@@ -1,7 +1,6 @@
 import { useState, useRef } from "react";
 import { Dialog } from "./DeckTools";
 import { type Deck, type Slide, type Item, uid } from "./model";
-import { route } from "./diagram";
 import { selectedShows } from "./masters";
 import { renumber } from "./numbering";
 import { download, pack, valid } from "./files";
@@ -83,9 +82,17 @@ export function ShareCopy({ deck, close }: { deck: Deck; close: () => void }) {
               ? undefined
               : t.link,
         }));
+      // Preserve the rendered line even when one of its endpoints was removed.
+      const retained = new Set(items.map((t) => t.id));
+      for (const t of items) {
+        if (t.from && t.to && (!retained.has(t.from) || !retained.has(t.to))) {
+          t.from = undefined;
+          t.to = undefined;
+        }
+      }
       return {
         ...s,
-        items: route(items),
+        items,
         notes: omit.notes ? "" : s.notes,
         comments: omit.comments ? undefined : s.comments,
         practice: omit.practice ? undefined : s.practice,
