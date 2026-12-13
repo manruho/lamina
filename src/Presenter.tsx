@@ -475,6 +475,11 @@ export function Presenter({
       {paused ? <Play /> : <Pause />}
     </button>
   ) : null;
+  const saveInkButton = canSave && (
+    <button title="書き込みをスライドに保存" onClick={saveStrokes}>
+      <Save />
+    </button>
+  );
   const exitButton = (
     <button className="endShow" title="スライドショーの終了" onClick={stop}>
       <X />
@@ -727,6 +732,7 @@ export function Presenter({
                 >
                   <Eraser />
                 </button>
+                {saveInkButton}
                 {lines.length > 0 && !sourceIds.has(s.id) && (
                   <small>参考文献の書き込みは発表中のみ表示</small>
                 )}
@@ -767,11 +773,7 @@ export function Presenter({
             >
               <PenLine />
             </button>
-            {canSave && (
-              <button title="書き込みをスライドに保存" onClick={saveStrokes}>
-                <Save />
-              </button>
-            )}
+            {tool !== "pen" && saveInkButton}
             {timingButton}
             <button
               ref={moreButton}
