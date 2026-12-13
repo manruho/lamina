@@ -145,11 +145,12 @@ function packageReader(data: Uint8Array) {
     return (id: string) => refs.get(id) ?? "";
   }
   const images = new Map<string, string>();
-  function asset(path: string, media = false) {
+  function asset(path: string, media?: "audio" | "video") {
     const bytes = parts[path];
-    if (media !== /\.(mp3|wav|ogg|m4a|mp4|webm)$/i.test(path)) return;
+    if (!!media !== /\.(mp3|wav|ogg|m4a|mp4|webm)$/i.test(path)) return;
     if (!bytes) return;
-    if (!images.has(path)) {
+    const key = media ? media + ":" + path : path;
+    if (!images.has(key)) {
       const type = path
         .split(".")
         .pop()!
@@ -161,9 +162,9 @@ function packageReader(data: Uint8Array) {
             ["mp3", "audio/mpeg"],
             ["wav", "audio/wav"],
             ["m4a", "audio/mp4"],
-            ["mp4", "video/mp4"],
-            ["webm", "video/webm"],
-            ["ogg", "audio/ogg"],
+            ["mp4", media + "/mp4"],
+            ["webm", media + "/webm"],
+            ["ogg", media + "/ogg"],
           ]).get(type)
         : ["png", "jpeg", "gif", "webp", "svg+xml"].includes(type)
           ? "image/" + type
@@ -172,15 +173,15 @@ function packageReader(data: Uint8Array) {
       const chunks = [];
       for (let i = 0; i < bytes.length; i += 16384)
         chunks.push(String.fromCharCode(...bytes.subarray(i, i + 16384)));
-      images.set(path, "data:" + mime + ";base64," + btoa(chunks.join("")));
+      images.set(key, "data:" + mime + ";base64," + btoa(chunks.join("")));
     }
-    return images.get(path);
+    return images.get(key);
   }
   return {
     xml,
     relationships,
     image: (path: string) => asset(path),
-    media: (path: string) => asset(path, true),
+    media: (path: string, kind: "audio" | "video") => asset(path, kind),
   };
 }
 function values(root: NodeRef) {
@@ -666,6 +667,7 @@ export async function readPptx(file: File): Promise<ImportResult> {
             const src = media(
               lookup(rel(av, "link")) ||
                 lookup(rel(first(el, "media"), "embed")),
+              av.localName === "audioFile" ? "audio" : "video",
             );
             if (src && !src.startsWith("data:image/")) {
               t.kind = src.startsWith("data:audio") ? "audio" : "video";
