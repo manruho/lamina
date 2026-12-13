@@ -37,7 +37,7 @@
 }
 .office .title {
   font-weight: 500;
-  font-size: 14px;
+  font-size: 15px;
   padding: 6px;
   max-width: 23vw;
 }
@@ -157,7 +157,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .panelTools .rLine {
   gap: 6px;
@@ -169,7 +169,7 @@
 .rBand {
   height: 102px;
   padding: 9px 6px;
-  font-size: 12px;
+  font-size: 14px;
   overflow: auto;
   scrollbar-width: none;
 }
@@ -221,7 +221,7 @@
 }
 .rGroup > small {
   color: #69696c;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 16px;
   white-space: nowrap;
 }
@@ -261,7 +261,7 @@
 .layoutStrip button {
   flex-direction: column;
   gap: 6px;
-  font-size: 12px;
+  font-size: 13px;
   min-width: 52px;
   height: 62px;
   padding: 4px 6px;
@@ -288,7 +288,7 @@
 .rFont select,
 .rStack select,
 .rSize {
-  font-size: 12px;
+  font-size: 13px;
   width: auto;
   height: 27px;
   min-height: 0;
@@ -346,11 +346,11 @@
   gap: 2px;
   padding: 0;
   border: none;
-  font-size: 12px;
+  font-size: 13px;
 }
 .quickInsert > button,
 .quickInsert > .dropdown > button {
-  font-size: 12px;
+  font-size: 13px;
   padding: 5px 6px;
   gap: 5px;
   justify-content: flex-start;
@@ -454,8 +454,8 @@
   animation: motionRise 0.4s ease-out;
 }
 .office .stage {
-  padding: 24px 34px;
-  background: #e9eaec;
+  padding: 22px 24px;
+  background: #e7ebf1;
 }
 .office .slides {
   width: clamp(166px, 15.25vw, 264px);
@@ -478,8 +478,8 @@
   height: clamp(48px, 7vh, 86px);
   padding: 12px 24px;
   line-height: 1.6;
-  font-size: 13px;
-  background: #fbfbfc;
+  font-size: 15px;
+  background: white;
   border-top: 1px solid #d2d2d5;
   resize: vertical;
   min-height: 42px;
@@ -492,7 +492,7 @@
 }
 .office footer {
   background: var(--chrome);
-  --hover: #e2e2e4;
+  font-size: 13px;
 }
 .thumb.skipped .mini {
   opacity: 0.45;
@@ -731,7 +731,7 @@
 }
 @media (max-width: 760px) {
   .office .rTabs button {
-    font-size: 12px;
+    font-size: 13px;
   }
   .office .rTop {
     padding: 0;

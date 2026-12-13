@@ -1,3 +1,4 @@
+import { Slider } from "./Slider";
 import { Questions } from "./DeskTools";
 import { CompareImages } from "./CompareImages";
 import { Derivation } from "./Derivation";
@@ -194,7 +195,7 @@ import {
   type EqualGap,
   type Box,
 } from "./geometry";
-import { Align, SelectionBar, LayersPanel } from "./Arrange";
+import { Align, SelectionBar, LayersPanel, namesByKind } from "./Arrange";
 import {
   Layers,
   Italic,
@@ -211,6 +212,8 @@ import "./workspace.css";
 import "./simulation.css";
 import { EditorDialog } from "./EditorDialog";
 import "./dialogs.css";
+import "./codeEditor.css";
+import { codeKey } from "./CodeEditor";
 
 type Snap = { d: Deck; n: number };
 type Link = { handle: FileSystemFileHandle; stamp: number };
@@ -577,6 +580,11 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
   }
   const Z = fit * zoom;
   const [layers, setLayers] = useState(false);
+  const [widePanel, setWidePanel] = useState(false);
+  const inspector = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (!layers) inspector.current?.scrollTo(0, 0);
+  }, [e?.id, layers]);
   const [guides, guide] = useState<{
     x?: number;
     y?: number;
@@ -728,6 +736,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     highlight(start !== end ? { id, start, end } : undefined);
   }
   function textKeyDown(ev: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (e?.language) return codeKey(ev, e.language);
     if (
       e &&
       !ev.nativeEvent.isComposing &&
@@ -2087,12 +2096,12 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
           "def energy(m, c):\n    return m * c**2",
           24,
         ),
-        font: "monospace",
+        font: "IBM Plex Mono",
         language: "python",
         highlights: "2",
         inlineTex: false,
       });
-      panel(true);
+      props();
     }),
     markdown: cmd("Markdown", I.FileText, () => show("markdown"), "", !!master),
     xref: cmd("相互参照", I.Link2, () => show("xref")),
@@ -3116,6 +3125,10 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                           (() => {
                             const editor = (
                               <textarea
+                                className={
+                                  t.language ? "inlineCode" : undefined
+                                }
+                                spellCheck={t.language ? false : undefined}
                                 onKeyDown={textKeyDown}
                                 onSelect={(a) =>
                                   selectedText(t.id, a.currentTarget)
@@ -3309,11 +3322,32 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
             )}
           </section>
           {side && (
-            <aside className="props">
+            <aside
+              ref={inspector}
+              className={widePanel ? "props widePanel" : "props"}
+            >
               <h3>
                 <SlidersHorizontal size={16} />
-                {e ? "オブジェクト" : master ? "マスター" : "スライド設定"}
+                {ids.length > 1
+                  ? ids.length + " 件を選択"
+                  : e
+                    ? e.language
+                      ? "コード"
+                      : namesByKind[e.kind]
+                    : master
+                      ? "マスター"
+                      : "スライド設定"}
                 <b />
+                <button
+                  title={widePanel ? "パネルを縮める" : "パネルを広げる"}
+                  onClick={() => setWidePanel(!widePanel)}
+                >
+                  {widePanel ? (
+                    <I.Minimize2 size={16} />
+                  ) : (
+                    <I.Maximize2 size={16} />
+                  )}
+                </button>
                 <button title="閉じる" onClick={() => panel(false)}>
                   <X size={16} />
                 </button>
@@ -3472,14 +3506,6 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                 </>
               ) : (
                 <>
-                  {!!movable.length && (
-                    <Align
-                      items={movable}
-                      run={(i) =>
-                        change({ items: arrange(s.items, ids, W, i) })
-                      }
-                    />
-                  )}
                   {e &&
                     ids.length === 1 &&
                     ["chart", "table"].includes(e.kind) && (
@@ -3555,13 +3581,11 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                             value={e.value}
                             set={(value) => modify({ value }, e.id)}
                           />
+                        ) : e.language ? (
+                          <CodeOptions key={e.id} t={e} modify={modify} />
                         ) : (
                           <>
-                            {e.language ? (
-                              <CodeOptions t={e} modify={modify} />
-                            ) : (
-                              <label>テキスト</label>
-                            )}
+                            <label>テキスト</label>
                             <textarea
                               onKeyDown={textKeyDown}
                               key={e.id}
@@ -3607,6 +3631,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                         {hasText(e) && (
                           <div className="row">
                             <button
+                              title="太字"
                               className={e.bold ? "active" : ""}
                               onClick={() => modify({ bold: !e.bold })}
                             >
@@ -3632,6 +3657,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                               (align, i) => (
                                 <button
                                   key={align}
+                                  title={["左揃え", "中央揃え", "右揃え"][i]}
                                   className={e.align === align ? "active" : ""}
                                   onClick={() => modify({ align })}
                                 >
@@ -3649,7 +3675,16 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                         )}
                       </article>
                     )}
+                  {!!movable.length && (
+                    <Align
+                      items={movable}
+                      run={(i) =>
+                        change({ items: arrange(s.items, ids, W, i) })
+                      }
+                    />
+                  )}
                   <article>
+                    <strong>外観</strong>
                     {!["image", "wave", "simulation"].includes(e.kind) && (
                       <>
                         <label>カラー</label>
@@ -3658,10 +3693,11 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                     )}
                     {ids.length === 1 && (
                       <>
-                        <label className="row">
+                        <label className="sliderField">
                           不透明度
-                          <input
-                            type="range"
+                          <Slider
+                            aria-label="不透明度"
+
                             min="0.05"
                             max="1"
                             step=".05"
@@ -3670,12 +3706,14 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                               modify({ opacity: +a.target.value }, "opacity")
                             }
                           />
+                          <span>{Math.round((e.opacity ?? 1) * 100)}%</span>
                         </label>
                         {hasText(e) && (
-                          <label className="row">
+                          <label className="sliderField">
                             文字間隔
-                            <input
-                              type="range"
+                            <Slider
+                              aria-label="文字間隔"
+
                               min={-5}
                               max={20}
                               step={0.5}
@@ -3687,13 +3725,15 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                                 )
                               }
                             />
+                            <span>{e.spacing ?? 0} px</span>
                           </label>
                         )}
                         {hasText(e) && (
-                          <label className="row">
+                          <label className="sliderField">
                             行間
-                            <input
-                              type="range"
+                            <Slider
+                              aria-label="行間"
+
                               min=".8"
                               max="2.5"
                               step=".05"
@@ -3705,6 +3745,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                                 )
                               }
                             />
+                            <span>{e.lineHeight ?? 1.4} 倍</span>
                           </label>
                         )}
                         {e.kind === "image" && (
@@ -3740,30 +3781,34 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                           </>
                         )}
                         {["rect", "image"].includes(e.kind) && !e.preset && (
-                          <label className="row">
+                          <label className="sliderField">
                             角丸
-                            <input
-                              type="range"
+                            <Slider
+                              aria-label="角丸"
+
                               max={Math.min(e.w, e.h) / 2}
                               value={e.radius ?? 0}
                               onChange={(a) =>
                                 modify({ radius: +a.target.value }, "radius")
                               }
                             />
+                            <span>{Math.round(e.radius ?? 0)} px</span>
                           </label>
                         )}
                         {["rect", "image", "ellipse"].includes(e.kind) && (
                           <>
-                            <label className="row">
+                            <label className="sliderField">
                               枠線
-                              <input
-                                type="range"
+                              <Slider
+                                aria-label="枠線"
+
                                 max="24"
                                 value={e.stroke ?? 0}
                                 onChange={(a) =>
                                   modify({ stroke: +a.target.value }, "stroke")
                                 }
                               />
+                              <span>{e.stroke ?? 0} px</span>
                             </label>
                             {!!e.stroke &&
                               color(e.borderColor ?? ink, (borderColor) =>
@@ -3816,10 +3861,11 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                           </label>
                         )}
                         {["line", "arrow"].includes(e.kind) && (
-                          <label className="row">
+                          <label className="sliderField">
                             線幅
-                            <input
-                              type="range"
+                            <Slider
+                              aria-label="線幅"
+
                               min="1"
                               max="24"
                               value={e.stroke ?? 4}
@@ -3827,14 +3873,15 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                                 modify({ stroke: +a.target.value }, "stroke")
                               }
                             />
+                            <span>{e.stroke ?? 4} px</span>
                           </label>
                         )}
                         {isNode(e) && !e.noFill && (
-                          <label className="row">
+                          <label className="sliderField">
                             塗りの不透明度
-                            <input
+                            <Slider
                               aria-label="塗りの不透明度"
-                              type="range"
+
                               min="0"
                               max="1"
                               step=".01"
@@ -3846,6 +3893,9 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                                 )
                               }
                             />
+                            <span>
+                              {Math.round((e.fillOpacity ?? 1) * 100)}%
+                            </span>
                           </label>
                         )}
                         {e.from ? (
@@ -3855,7 +3905,9 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                           </button>
                         ) : (
                           <>
-                            <label>位置とサイズ</label>
+                            <strong className="positionTitle">
+                              位置とサイズ
+                            </strong>
                             <div className="pairs">
                               {num("x", "X")}
                               {num("y", "Y")}
@@ -3868,7 +3920,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                       </>
                     )}
                   </article>
-                  <article>
+                  <article className="objectActions">
                     <button
                       onClick={() =>
                         change({
@@ -3953,8 +4005,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
           >
             <Minus size={16} />
           </button>
-          <input
-            type="range"
+          <Slider
             aria-label="表示倍率"
             aria-valuetext={Math.round(zoom * 100) + "%"}
             min=".4"

@@ -17,7 +17,7 @@
 .shortcuts .rBig,
 .shortcuts .quickInsert > button,
 .shortcuts .quickInsert > .dropdown > button {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 500;
   height: 47px;
   gap: 3px;
@@ -38,7 +38,7 @@
 .office h3 {
   min-height: 44px;
   border-bottom: 1px solid var(--edge);
-  font-size: 13px;
+  font-size: 15px;
   padding: 0 12px 0 16px;
   gap: 5px;
 }
@@ -46,35 +46,106 @@
   width: 16px;
   color: var(--muted);
 }
-.office .props article {
-  padding: 12px 14px;
-  gap: 8px;
+:is(.office, .masterMode) .props article {
+  padding: 15px 16px;
+  gap: 10px;
 }
-.office .props h3 {
+:is(.office, .masterMode) .props h3 {
   position: sticky;
   top: 0;
   z-index: 3;
   background: var(--chrome);
-  min-height: 39px;
+  min-height: 46px;
 }
-.office .props {
-  scroll-padding-top: 42px;
+:is(.office, .masterMode) .props {
+  scroll-padding-top: 50px;
 }
-.office .props .pairs {
+:is(.office, .masterMode) .props :is(.num, select, .color, article > textarea) {
+  font-size: 14px;
+  min-height: 36px;
+}
+:is(.office, .masterMode) .props article > textarea {
+  font-size: 15px;
+  line-height: 1.6;
+  height: 116px;
+}
+.props .num {
+  padding-inline: 10px 5px;
+}
+.props .num input {
+  font-weight: 500;
+}
+.props .num:hover,
+.props select:hover,
+.lineChoice input:hover {
+  border-color: #8497b0;
+}
+:is(.office, .masterMode) .props article > label.sliderField:not(.color, .num) {
+  margin: 0;
+  font-weight: 400;
+  display: grid;
+  grid-template-columns: auto minmax(42px, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 32px;
+}
+.props .sliderField span {
+  font-variant-numeric: tabular-nums;
+  min-width: 54px;
+  text-align: right;
+  color: #294162;
+}
+.sliderField input[type="range"] {
+  width: 100%;
+}
+:is(.office, .masterMode) .props h3 button {
+  padding: 7px;
+}
+:is(.office, .masterMode) .props .objectActions {
+  display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.office .props article > label:not(.color, .num),
+.props .positionTitle {
+  margin-top: 6px;
+  padding-top: 15px;
+  border-top: 1px solid var(--edge);
+}
+@media (min-width: 761px) {
+  :is(.office, .masterMode) .props:has(.sourceEditor) {
+    width: clamp(316px, 28vw, 490px);
+  }
+  :is(.office, .masterMode) .props.widePanel {
+    width: clamp(360px, 46vw, 720px);
+  }
+}
+@media (min-width: 761px) and (max-width: 1040px) {
+  .office .workspace:has(.props) .slides {
+    width: 124px;
+  }
+}
+@media (max-width: 760px) {
+  :is(.office, .masterMode) .props.widePanel {
+    flex-basis: 58dvh;
+  }
+  :is(.office, .masterMode) .props article > textarea {
+    height: 88px;
+  }
+}
+:is(.office, .masterMode) .props .pairs {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+:is(.office, .masterMode) .props article > label:not(.color, .num),
 .props article > strong,
 .props .row > strong {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   color: #383e47;
 }
 .props .row > strong + span {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
 }
-.office .props .slideActions {
+:is(.office, .masterMode) .props .slideActions {
   padding: 8px;
   gap: 0;
 }
@@ -153,7 +224,7 @@
   }
 }
 @media (max-width: 620px) {
-  .office .props article {
+  :is(.office, .masterMode) .props article {
     padding: 10px 14px;
   }
   .office .slides h3 {

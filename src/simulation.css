@@ -1,31 +1,124 @@
 .overlay .simEditor {
-  width: min(1160px, 96vw);
+  width: min(1360px, 96vw);
 }
 .simEditor summary {
   cursor: pointer;
   color: var(--primary);
+  font-weight: 500;
+  width: fit-content;
 }
 .simEditor details {
   user-select: text;
+  line-height: 1.7;
+}
+.simReference {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 6px 20px;
+  padding: 12px;
+  background: var(--chrome);
+  border-radius: var(--control-radius);
+}
+.simReference code {
+  font:
+    14px/1.7 "IBM Plex Mono",
+    monospace;
+  overflow-wrap: anywhere;
 }
 .simWorkspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-  gap: 16px;
+  grid-template-columns: minmax(0, 1.07fr) minmax(0, 1fr);
+  gap: 20px;
 }
-.simEditor .simWorkspace textarea {
-  height: 100%;
-  min-height: 320px;
-  padding: 14px;
-  resize: none;
+.simSource {
+  display: flex;
+  flex-direction: column;
+}
+.simHeading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  margin-bottom: 10px;
+}
+.simHeading strong {
+  font-size: 15px;
+  margin-right: auto;
+}
+.simHeading select {
+  max-width: 58%;
+  width: auto;
+  font-size: 14px;
+}
+.simHeading span {
+  color: #8f4902;
+  font-size: 13px;
+}
+.simHeading kbd {
   font:
-    13px/1.65 "IBM Plex Mono",
-    monospace;
-  tab-size: 2;
+    12px Inter,
+    sans-serif;
+  color: var(--muted);
+  margin-left: 6px;
+}
+.simHeading .dialogButton {
+  color: var(--primary);
+  border-color: #9fb5d9;
+}
+.simHeading:has([role="status"]) .dialogButton {
+  color: white;
+  background: var(--primary);
+}
+.simHeading:has([role="status"]) .dialogButton:enabled:hover {
+  background: #1b458c;
+}
+.simHeading:has([role="status"]) kbd {
+  color: inherit;
+}
+.simSource .sourceEditor {
+  contain: size;
+  flex: 1;
+  height: 0;
+  min-height: 260px;
+  resize: none;
+}
+.simEditor .simulation {
+  border: 1px solid var(--edge);
+  border-radius: var(--control-radius);
+  overflow: hidden;
+}
+.simEditor .simPreview canvas {
+  max-width: max(320px, calc((92dvh - 355px) * 16 / 9));
+  margin-inline: auto;
+}
+.simEditor .simPanel {
+  padding: 8px 14px;
+  border: none;
+  background: var(--chrome);
+}
+.simEditor .simTransport {
+  padding-bottom: 4px;
+}
+.simEditor .simTransport button {
+  padding: 8px;
+}
+.simEditor .simSliders {
+  padding: 12px 0 2px;
+}
+.simEditor .simSliders span:nth-child(2) {
+  color: var(--primary);
+  font-weight: 600;
+}
+.simEditor .dialogActions small {
+  font-size: 13px;
+  color: var(--muted);
 }
 .simulation {
   position: relative;
-  font: 14px/1.4 sans-serif;
+  font:
+    14px/1.4 Inter,
+    "Noto Sans JP",
+    sans-serif;
   color: #25395a;
   min-width: 0;
 }
@@ -83,7 +176,7 @@
   text-overflow: ellipsis;
   overflow: hidden;
 }
-.simSliders input {
+.simSliders input[type="range"] {
   grid-column: 1 / -1;
   width: 100%;
   margin: 0;
@@ -141,12 +234,79 @@
     display: none;
   }
 }
+@media (max-width: 920px) {
+  .simHeading kbd {
+    display: none;
+  }
+}
 @media (max-width: 800px) {
   .simWorkspace {
     grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
   }
-  .simEditor .simWorkspace textarea {
-    min-height: 180px;
-    height: 28vh;
+  .simSource .sourceEditor {
+    min-height: clamp(184px, 29dvh, 320px);
+  }
+  .simHeading {
+    margin-bottom: 6px;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .simHeading span {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .simEditor .dialogActions {
+    position: sticky;
+    bottom: -14px;
+    padding-block: 7px;
+    gap: 6px;
+  }
+  .simEditor .dialogActions small {
+    display: none;
+  }
+  .simEditor .dialogActions button {
+    padding: 4px 8px;
+    min-width: 60px;
+  }
+}
+@media (max-width: 490px) {
+  .overlay .editorDialog.simEditor {
+    gap: 8px;
+    max-height: 98dvh;
+  }
+  .simSource .sourceEditor {
+    min-height: clamp(142px, 20dvh, 200px);
+  }
+  .simEditor .dialogActions label {
+    font-size: 13px;
+    gap: 3px;
+    margin-right: auto;
+  }
+  .simEditor .dialogActions b {
+    display: none;
+  }
+  .simEditor .simSliders {
+    display: grid;
+    gap: 4px;
+  }
+  .simEditor .simSliders label {
+    grid-template-columns: minmax(0, 1fr) 40% 44px;
+    align-items: center;
+  }
+  .simEditor .simSliders input[type="range"] {
+    grid-area: 1/2;
+  }
+  .simEditor .simSliders span:nth-child(2) {
+    text-align: right;
+  }
+  .simEditor .simPanel {
+    padding: 6px;
+  }
+  .simEditor .simTransport {
+    gap: 2px;
+  }
+  .simEditor .simTransport button {
+    padding: 5px;
   }
 }

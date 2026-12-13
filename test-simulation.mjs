@@ -103,6 +103,21 @@ try {
     await running();
   }
   const source = await code.inputValue();
+  await code.fill("");
+  await code.press("Tab");
+  assert.equal(await code.inputValue(), "  ");
+  await code.press("Shift+Tab");
+  assert.equal(await code.inputValue(), "");
+  assert.ok(await insert.isDisabled());
+  for (const [line, indent] of [
+    ["draw(/* note */ x)", ""],
+    ["if (t) /* TODO: frame */ {", "  "],
+  ]) {
+    await code.fill(line);
+    await code.press("End");
+    await code.press("Enter");
+    assert.equal(await code.inputValue(), line + "\n" + indent);
+  }
   await code.fill("if (t > 0) background('#fff');");
   await click("実行");
   await running();

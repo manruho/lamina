@@ -2,12 +2,7 @@ import { EditorDialog } from "./EditorDialog";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
-import hljs from "highlight.js/lib/core";
-import python from "highlight.js/lib/languages/python";
-import cpp from "highlight.js/lib/languages/cpp";
-import javascript from "highlight.js/lib/languages/javascript";
-import rust from "highlight.js/lib/languages/rust";
-import julia from "highlight.js/lib/languages/julia";
+import { CodeEditor, CodeLine, markedLines } from "./CodeEditor";
 import {
   item,
   slide,
@@ -28,30 +23,16 @@ import {
 } from "./Formula";
 import { format } from "./runs";
 
-const languages = { python, cpp, javascript, rust, julia };
-for (const [name, language] of Object.entries(languages))
-  hljs.registerLanguage(name, language);
-
 export function CodeBlock({ t }: { t: Item }) {
   const language = t.language!;
-  const highlights = t.highlights?.split(",").map(Number) ?? [];
+  const lines = t.value.split("\n");
+  const highlights = markedLines(t.highlights, lines.length);
   return (
     <div className="codeBlock">
-      {t.value.split("\n").map((line, i) => (
-        <div
-          key={i}
-          className={highlights.includes(i + 1) ? "highlightLine" : ""}
-        >
+      {lines.map((line, i) => (
+        <div key={i} className={highlights.has(i + 1) ? "highlightLine" : ""}>
           <span className="lineNo">{i + 1}</span>
-          {Object.hasOwn(languages, language) && line.length < 4000 ? (
-            <span
-              dangerouslySetInnerHTML={{
-                __html: hljs.highlight(line, { language }).value,
-              }}
-            />
-          ) : (
-            line
-          )}
+          <CodeLine language={language} line={line} />
         </div>
       ))}
     </div>
@@ -63,27 +44,53 @@ export function CodeOptions({
   modify,
 }: {
   t: Item;
-  modify: (a: Partial<Item>) => void;
+  modify: (a: Partial<Item>, tag?: string) => void;
 }) {
+  const count = t.value.split("\n").length;
+  const marks = markedLines(t.highlights, count);
   return (
     <>
-      <select
-        aria-label="言語"
-        value={t.language}
-        onChange={(ev) => modify({ language: ev.target.value })}
-      >
-        {Object.keys(languages).map((name) => (
-          <option key={name}>{name}</option>
-        ))}
-      </select>
-      <label>
+      <label className="codeLanguage">
+        言語
+        <select
+          aria-label="言語"
+          value={t.language}
+          onChange={(ev) => modify({ language: ev.target.value })}
+        >
+          <option value="python">Python</option>
+          <option value="cpp">C++</option>
+          <option value="javascript">JavaScript</option>
+          <option value="rust">Rust</option>
+          <option value="julia">Julia</option>
+        </select>
+      </label>
+      <CodeEditor
+        label="コードを編集"
+        value={t.value}
+        language={t.language}
+        marks={marks}
+        change={(value) => modify({ value }, t.id)}
+        toggle={(line) => {
+          if (marks.has(line)) marks.delete(line);
+          else marks.add(line);
+          modify({
+            highlights: Array.from(marks)
+              .sort((a, b) => a - b)
+              .join(","),
+          });
+        }}
+      />
+      <label className="lineChoice">
         強調する行
         <input
-          placeholder="2,4"
+          placeholder="例：2, 4-6"
           value={t.highlights ?? ""}
-          onChange={(ev) => modify({ highlights: ev.target.value })}
+          onChange={(ev) =>
+            modify({ highlights: ev.target.value }, "highlights")
+          }
         />
       </label>
+      <small className="sourceHelp">行番号で強調・解除　Tab で字下げ</small>
     </>
   );
 }

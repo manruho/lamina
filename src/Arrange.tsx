@@ -106,7 +106,7 @@ export function SelectionBar({
     </div>
   );
 }
-const namesByKind = {
+export const namesByKind = {
   text: "テキスト",
   rect: "四角形",
   ellipse: "楕円",

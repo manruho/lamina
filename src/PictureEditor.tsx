@@ -1,3 +1,4 @@
+import { Slider } from "./Slider";
 import { shapes, type Preset } from "./shapes";
 import { useState, useRef } from "react";
 import {
@@ -296,8 +297,7 @@ export function PictureEditor({
                   {label}
                   <b />
                   <output>{val}%</output>
-                  <input
-                    type="range"
+                  <Slider
                     aria-label={label}
                     min={z ? 100 : 0}
                     max={z ? 500 : 200}

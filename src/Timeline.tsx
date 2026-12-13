@@ -1,3 +1,4 @@
+import { Slider } from "./Slider";
 import { hasText } from "./diagram";
 import { locked } from "./geometry";
 import { useState, useEffect } from "react";
@@ -315,8 +316,7 @@ export function Timeline({ s, width, behind, focus, close, apply }: Props) {
                     {category(fx) === "移動経路" && (
                       <label>
                         移動幅
-                        <input
-                          type="range"
+                        <Slider
                           aria-label="移動幅"
                           min={10}
                           max={720}
@@ -419,9 +419,9 @@ export function Timeline({ s, width, behind, focus, close, apply }: Props) {
                       return (
                         <label key={k}>
                           {label}
-                          <input
+                          <Slider
                             aria-label={label}
-                            type="range"
+
                             min={k === "duration" ? 0.05 : 0}
                             max={k === "duration" ? 5 : 10}
                             step=".05"

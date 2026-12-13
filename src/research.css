@@ -186,12 +186,13 @@ div.refInfo {
 }
 .lineNo {
   display: inline-block;
-  color: #8994a7;
+  color: #65728a;
   min-width: 2em;
   user-select: none;
 }
 .highlightLine {
-  background: #fceabe;
+  background: #ffedbd;
+  box-shadow: -0.16em 0 #d9900a;
 }
 .hljs-keyword,
 .hljs-built_in {
