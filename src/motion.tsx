@@ -199,8 +199,12 @@ function AnimatedItem({
             ev.currentTarget
               .getAnimations()
               .every((a) => a.playState === "finished")
-          )
+          ) {
             ev.currentTarget.style.visibility = "hidden";
+            ev.currentTarget
+              .querySelector<HTMLMediaElement>("video, audio")
+              ?.pause();
+          }
         }
       }}
     >

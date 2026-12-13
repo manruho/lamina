@@ -17,7 +17,12 @@ export function Media({
     const el = player.current;
     if (!live || !e.autoplay || !el) return;
     const timer = setTimeout(() => {
-      if (el.paused && !el.currentTime && !el.ended)
+      if (
+        el.paused &&
+        !el.currentTime &&
+        !el.ended &&
+        getComputedStyle(el).visibility === "visible"
+      )
         void el.play().catch(() => {});
     }, startDelay * 1000);
     return () => clearTimeout(timer);
