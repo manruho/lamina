@@ -3,16 +3,20 @@ import { shapes } from "./shapes";
 
 export const isNode = (t: Item) => t.kind === "rect" || t.kind === "ellipse";
 export const hasText = (t: Item) => isNode(t) || t.kind === "text";
+export function contrastingText(background: string, dark = ink) {
+  const rgb = parseInt(background.slice(1), 16);
+  return (rgb >> 16) * 0.299 +
+    ((rgb >> 8) & 255) * 0.587 +
+    (rgb & 255) * 0.114 >
+    155
+    ? dark
+    : "#ffffff";
+}
 export function textColor(t: Item) {
   if (!isNode(t)) return t.color;
-  const rgb = parseInt(t.color.slice(1), 16);
   return (
     t.labelColor ??
-    (t.noFill ||
-    (t.fillOpacity ?? 1) < 0.45 ||
-    (rgb >> 16) * 0.299 + ((rgb >> 8) & 255) * 0.587 + (rgb & 255) * 0.114 > 155
-      ? ink
-      : "#ffffff")
+    (t.noFill || (t.fillOpacity ?? 1) < 0.45 ? ink : contrastingText(t.color))
   );
 }
 type Point = { x: number; y: number };

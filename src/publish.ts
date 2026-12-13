@@ -50,7 +50,7 @@ export async function saveHTML(d: Deck, container: HTMLElement) {
   doc.documentElement.lang = "ja";
   const style = doc.createElement("style");
   style.textContent =
-    (await css()) +
+    (await css(container)) +
     "\n" +
     printStyles(d) +
     "\n" +

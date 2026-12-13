@@ -40,6 +40,23 @@ for (const width of [320, 390, 640, 768, 1024, 1366]) {
   if (width === 390) await p.screenshot({ path: "/tmp/mobile-formula.png" });
   const bounds = await p.locator(".sheet").boundingBox();
   assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width);
+  await p.getByRole("tab", { name: "デザイン", exact: true }).click();
+  await p
+    .getByRole("button", { name: "テンプレート", exact: true })
+    .first()
+    .click();
+  const gallery = p.locator(".gallery");
+  await gallery
+    .getByRole("button", { name: "研究室ミーティング", exact: true })
+    .click();
+  assert.ok(
+    await gallery.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+  );
+  if (width === 390) await p.screenshot({ path: "/tmp/gallery-phone.png" });
+  await gallery
+    .getByRole("button", { name: "今週の進捗", exact: true })
+    .click();
+  await p.locator(".sheet").getByText("完了", { exact: true }).waitFor();
   await p.close();
 }
 await b.close();

@@ -401,10 +401,15 @@
 .workbench .rBand .menu {
   max-height: calc(100dvh - 182px);
 }
-.rTheme {
-  width: 56px;
-  height: 48px;
-  font-size: 20px;
+.rThemes {
+  display: grid;
+  grid-template-columns: repeat(6, 46px);
+  gap: 6px;
+}
+.rThemes .rTheme {
+  height: 26px;
+  padding: 0;
+  font-size: 14px;
   font-weight: 700;
   border: 1px solid #dfe5ef;
   border-bottom-width: 4px;

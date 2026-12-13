@@ -1,3 +1,4 @@
+import { FontOptions } from "./FontOptions";
 import {
   route,
   hit,
@@ -6,6 +7,7 @@ import {
   connect,
   edge,
   diagram,
+  contrastingText,
   textColor,
 } from "./diagram";
 import { ReplaceFonts, BulkSlides } from "./BulkTools";
@@ -30,7 +32,7 @@ import { LinkBox } from "./LinkBox";
 import * as I from "lucide-react";
 import { Ribbon } from "./Ribbon";
 import { Commands, type Command } from "./Commands";
-import { copyStyle, fonts, paragraph } from "./formatting";
+import { copyStyle, paragraph } from "./formatting";
 import { effects } from "./motion";
 import { Timeline, EffectSelect } from "./Timeline";
 import { appendMotion, setEffect, timing } from "./motion";
@@ -81,7 +83,8 @@ import { patchItem, format, segments } from "./runs";
 import { Import } from "lucide-react";
 import { Presenter, openConsole } from "./Presenter";
 import { MonitorPlay } from "lucide-react";
-import { Gallery, palettes, themed } from "./Gallery";
+import { Gallery } from "./Gallery";
+import { palettes, themed, themeNames } from "./themes";
 import { PanelsTopLeft } from "lucide-react";
 import { editablePptx, exportImage } from "./files";
 import { DataEditor, SwitchType, sample } from "./Data";
@@ -188,14 +191,6 @@ import "./simulation.css";
 
 type Snap = { d: Deck; n: number };
 type Link = { handle: FileSystemFileHandle; stamp: number };
-const themeNames = [
-  "ブルー",
-  "ティール",
-  "オレンジ",
-  "バイオレット",
-  "スレート",
-  "ローズ",
-];
 const pickerOptions: FilePickerOptions = {
   types: [
     { description: "Lamina", accept: { "application/zip": [".lamina"] } },
@@ -318,7 +313,14 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
   const [ruler, rulers] = useState(false),
     [centers, center] = useState(false),
     [rail, film] = useState(true);
-  const [nextText, defaults] = useState(() => item("text", 0, 0, 0, 0, "", 40));
+  const [baseText] = useState(() => item("text", 0, 0, 0, 0, "", 40));
+  const [textStyle, defaults] = useState<Partial<Item>>({});
+  const defaultInk = contrastingText(s.bg, palettes[d.palette ?? 0][1]);
+  const nextText = {
+    ...baseText,
+    ...textStyle,
+    color: textStyle.color ?? defaultInk,
+  };
   const [painter, paint] = useState<Item>();
   const [context, anchorAt] = useState({ x: 0, y: 0 });
   const clip = useRef<{ items?: Item[]; deck?: Deck; text?: string }>({});
@@ -347,7 +349,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     : nextText;
   function styleNow(a: Partial<Item>) {
     if (!e) {
-      defaults({ ...nextText, ...a });
+      defaults({ ...textStyle, ...a });
       return;
     }
     if (
@@ -403,7 +405,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
   }
   function theme(index: number) {
     applyPalette(index);
-    defaults({ ...nextText, color: palettes[index][1] });
+    defaults({ ...textStyle, color: undefined });
   }
   const type = "application/x-lamina-selection";
   function withConnections(items: Item[], selection: string[]) {
@@ -882,7 +884,9 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       h,
       value,
       k === "table" ? 26 : 40,
-      palettes[d.palette ?? 0][["text", "math", "table"].includes(k) ? 1 : 0],
+      k === "math"
+        ? defaultInk
+        : palettes[d.palette ?? 0][k === "table" ? 1 : 0],
     );
     if (k === "text") Object.assign(obj, copyStyle(nextText));
     if (isNode(obj)) Object.assign(obj, { align: "center", size: 32 });
@@ -901,7 +905,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     setMaster("");
     paint(undefined);
     setTab("ホーム");
-    defaults(item("text", 0, 0, 0, 0, "", 40));
+    defaults({});
     writer.current = new Writer(existing);
     session.current++;
     dataSources.current.clear();
@@ -3384,11 +3388,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                             value={e.font}
                             onChange={(a) => modify({ font: a.target.value })}
                           >
-                            {Object.entries(fonts).map(([v, label]) => (
-                              <option key={v} value={v}>
-                                {label}
-                              </option>
-                            ))}
+                            <FontOptions />
                           </select>
                         )}
                         {num("size", "文字サイズ")}

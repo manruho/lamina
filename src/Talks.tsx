@@ -4,7 +4,7 @@ import { type Deck, type Slide, slideHeading } from "./model";
 import { renumber, citationOrder } from "./numbering";
 import { bibliography } from "./bibliography";
 import { background } from "./masters";
-import { palettes } from "./Gallery";
+import { palettes } from "./themes";
 
 export const lengths = [5, 15, 30];
 export function mainSlide(s: Slide, minutes?: number) {

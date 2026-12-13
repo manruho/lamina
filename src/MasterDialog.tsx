@@ -13,7 +13,7 @@ import { type Slide, type Deck, slide, item, uid } from "./model";
 import { cloneSet } from "./geometry";
 import { field } from "./masters";
 import { Render } from "./Visual";
-import { palettes } from "./Gallery";
+import { palettes } from "./themes";
 import "./masters.css";
 
 export function masterFields(d: Deck) {
