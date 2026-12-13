@@ -68,9 +68,24 @@ export function Sorter({ deck, page, change, close, undo, redo }: Props) {
   }
   function place(at: number, copy = false) {
     const list = copy ? slides.slice() : rest.slice();
-    const group = copy
-      ? selected.map((s) => ({ ...s, id: uid(), items: cloneSet(s.items) }))
-      : selected;
+    let group = selected;
+    if (copy) {
+      const pages = new Map(selected.map((s) => [s.id, uid()]));
+      const targets = new Map(
+        selected.flatMap((s) => s.items.map((t) => [t.id, uid()] as const)),
+      );
+      group = selected.map((s) => ({
+        ...s,
+        id: pages.get(s.id)!,
+        questions: s.questions?.map((q) => ({
+          ...q,
+          appendix: q.appendix
+            ? (pages.get(q.appendix) ?? q.appendix)
+            : undefined,
+        })),
+        items: cloneSet(s.items, targets),
+      }));
+    }
     list.splice(at, 0, ...group);
     if (list.length === slides.length && list.every((s, i) => s === slides[i]))
       return;

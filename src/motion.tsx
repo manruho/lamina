@@ -1,3 +1,4 @@
+import { derivationRows, rowRevealMs } from "./Derivation";
 import { useLayoutEffect, useRef, type CSSProperties } from "react";
 import "./effects.css";
 import { actions, jumpAction } from "./navigation";
@@ -70,8 +71,24 @@ export function timing(s: Slide) {
     return { click, start, duration, preview: base + start };
   }
   const cues = list.map((t, index) => {
+    let derivationStart = 0;
     const parts = track(t).map((fx, i) => {
+      // A standalone automatic exit is timed relative to the slide or
+      // preceding object, independent of the equation's click sequence.
+      const manual = (fx.trigger ?? "click") === "click";
+      if (t.derivation && fx.exit && (manual || i > 0)) {
+        // A chained exit follows the final row. Schedule any rows still to
+        // come so an automatic exit also waits for the last reveal to finish.
+        const lastRow = derivationStart + derivationRows(t.value).length - 1;
+        const reveal = rowRevealMs / 1000;
+        while (click < lastRow)
+          schedule({ trigger: "click", duration: reveal });
+        // A preceding emphasis effect can share the last row's click.
+        if (click === lastRow && fx.trigger === "after")
+          end = Math.max(end, reveal);
+      }
       const first = schedule(fx);
+      if (i === 0 && enters(fx)) derivationStart = first.click;
       const ranges =
         i === 0 && fx.byParagraph && enters(fx) ? paragraphs(t) : [];
       const lines = ranges.map((range, j) => ({
@@ -86,7 +103,7 @@ export function timing(s: Slide) {
         duration: last.preview + last.duration - first.preview,
       };
     });
-    return { t, index, click: parts[0].click, parts };
+    return { t, index, click: parts[0].click, parts, derivationStart };
   });
   const byId = new Map(cues.map((c) => [c.t.id, c]));
   return {
@@ -94,7 +111,14 @@ export function timing(s: Slide) {
     steps: s.items.reduce(
       (max, t) =>
         t.kind === "math" && !t.hidden && !track(t).at(-1)?.exit
-          ? Math.max(max, lastMark(t.value))
+          ? Math.max(
+              max,
+              t.derivation
+                ? (byId.get(t.id)?.derivationStart ?? 0) +
+                    derivationRows(t.value).length -
+                    1
+                : lastMark(t.value),
+            )
           : max,
       click,
     ),
@@ -208,7 +232,13 @@ function AnimatedItem({
         }
       }}
     >
-      <StageContext value={step}>
+      <StageContext
+        value={
+          t.derivation && step !== undefined
+            ? Math.max(0, step - (first && enters(first.fx) ? first.click : 0))
+            : step
+        }
+      >
         {first?.lines.length ? (
           first.lines.map(({ range, click, start, preview }) => {
             if (step !== undefined && click > step) return null;

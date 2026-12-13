@@ -44,6 +44,7 @@
     "katex": "^0.19.1",
     "lucide-react": "^1.90.0",
     "papaparse": "^5.7.1",
+    "pdfjs-dist": "5.4.624",
     "pptxgenjs": "4.0.0",
     "quickjs-emscripten-core": "0.31.0",
     "react": "^19.3.1",

@@ -39,6 +39,7 @@ jobs:
           node test-research.mjs
           node test-academic.mjs
           node test-tex.mjs
+          node test-lab.mjs
           node test-workbench.mjs
           node test-picture.mjs
           node test-ribbon-edit.mjs

@@ -84,6 +84,13 @@ export function cloneSet(items: Item[], targets?: Map<string, string>) {
       ...t,
       group: t.group ? groups.get(t.group) : undefined,
       id: ids.get(t.id)!,
+      cellLink: t.cellLink && {
+        ...t.cellLink,
+        source:
+          ids.get(t.cellLink.source) ??
+          targets?.get(t.cellLink.source) ??
+          t.cellLink.source,
+      },
       xref: t.xref
         ? (ids.get(t.xref) ?? targets?.get(t.xref) ?? t.xref)
         : undefined,

@@ -1,3 +1,8 @@
+import { Questions } from "./DeskTools";
+import { CompareImages } from "./CompareImages";
+import { Derivation } from "./Derivation";
+import { Notebook } from "./Notebook";
+import { CellDiff, CellDialog, refreshCells } from "./CellLinks";
 import { FontOptions } from "./FontOptions";
 import {
   route,
@@ -82,6 +87,8 @@ import {
 } from "./publish";
 import { Figure } from "./Figure";
 import { MacroEditor } from "./MacroEditor";
+import { PaperImport } from "./PaperImport";
+import "./lab.css";
 import { TexEntry } from "./TexEntry";
 import {
   MacroContext,
@@ -639,7 +646,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     if (newD.shows && newD.slides.length < d.slides.length) {
       newD = { ...newD, shows: selectedShows(newD, newD.slides) };
     }
-    update({ d: renumber(newD), n: index });
+    update({ d: renumber(refreshCells(newD, d)), n: index });
   }
   function clear() {
     drawWire(undefined);
@@ -895,6 +902,21 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       return;
     }
     say("周囲に図形を追加できる余白がありません");
+  }
+  function fitsResearchImages(entries: Item[] | Slide[], replaced?: Item) {
+    const bytes = (value: Deck | Item | Slide) =>
+      new Blob([JSON.stringify(value)]).size;
+    let size = bytes(d) - (replaced ? bytes(replaced) : 0);
+    for (const entry of entries) {
+      size += bytes(entry) + 1;
+      if (size > 265000000) {
+        say(
+          "資料が保存できる容量を超えます。画像の枚数やサイズを減らしてください",
+        );
+        return false;
+      }
+    }
+    return true;
   }
   function placeObjects(...items: Item[]) {
     add(...placeInSpace(items, s.items, W));
@@ -1493,7 +1515,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       if (k === "f2" && e?.kind === "math" && !locked(e)) {
         ev.preventDefault();
         select([e.id]);
-        show("editTex");
+        show(e.derivation ? "derivation" : "editTex");
         return;
       }
       if (k === "f2" && e && !e.xref && !e.numbered && hasText(e)) {
@@ -2013,6 +2035,13 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       "",
       !!e?.diagramSource && locked(e),
     ),
+    questions: cmd(
+      "想定質問",
+      I.MessageCircleQuestionMark,
+      () => show("questions"),
+      "",
+      !!master,
+    ),
     talks: cmd("発表プラン", I.ListChecks, () => show("talks")),
     practice: cmd("リハーサル", I.Timer, () => start(false, true, "practice")),
     theorem: cmd(
@@ -2307,6 +2336,37 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
     chart: cmd("グラフ", ChartColumn, () => insert("chart", sample)),
     image: cmd("画像", Picture, () => pic.current?.click()),
     text: cmd("テキスト", Type, () => insert("text", "テキスト")),
+    derivation: cmd(
+      "式変形ステップ",
+      I.SquareSigma,
+      () => show("derivation"),
+      "",
+      !!e && locked(e),
+    ),
+    notebook: cmd(
+      "Jupyter",
+      I.NotebookTabs,
+      () => show("notebook"),
+      "",
+      !!e && locked(e),
+    ),
+    cellLink: cmd(
+      "数値連携",
+      I.Sheet,
+      () => show("cellLink"),
+      "",
+      !!master || (!!e && locked(e)),
+    ),
+    compareImages: cmd("画像比較", I.GalleryHorizontal, () =>
+      show("compareImages"),
+    ),
+    paperFigure: cmd(
+      "論文PDF",
+      I.FileScan,
+      () => show("paperFigure"),
+      "",
+      !!master,
+    ),
     tex: cmd("TeX 入力", I.SquareFunction, () => show("tex"), "Alt+="),
     math: cmd("数式", Sigma, () => insert("math", "E = mc^2")),
     matrix: cmd("行列", Grid2X2, () =>
@@ -3011,7 +3071,7 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                             edit(t.id);
                           } else if (t.kind === "math") {
                             select([t.id]);
-                            show("editTex");
+                            show(t.derivation ? "derivation" : "editTex");
                           } else if (t.kind === "simulation") {
                             select([t.id]);
                             show("editSimulation");
@@ -3457,7 +3517,11 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
                     !e.numbered &&
                     (hasText(e) || e.kind === "math") && (
                       <article>
-                        {e.kind === "math" ? (
+                        {e.derivation ? (
+                          <button onClick={() => show("derivation")}>
+                            式変形を編集
+                          </button>
+                        ) : e.kind === "math" ? (
                           <FormulaEditor
                             key={e.id}
                             value={e.value}
@@ -3896,6 +3960,58 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
           }}
         />
       )}
+      {modal === "compareImages" && (
+        <CompareImages
+          width={W}
+          color={defaultInk}
+          close={() => show("")}
+          save={(items) => {
+            if (!fitsResearchImages(items)) return;
+            placeObjects(...items);
+            show("");
+          }}
+        />
+      )}
+      {modal === "paperFigure" && (
+        <PaperImport
+          width={W}
+          color={defaultInk}
+          references={d.references ?? []}
+          close={() => show("")}
+          insert={(items) => {
+            if (!fitsResearchImages(items)) return;
+            placeObjects(...items);
+            show("");
+          }}
+          create={(pages) => {
+            if (!fitsResearchImages(pages)) return;
+            commit(
+              {
+                ...d,
+                slides: [
+                  ...d.slides.slice(0, n + 1),
+                  ...pages,
+                  ...d.slides.slice(n + 1),
+                ],
+              },
+              n + 1,
+            );
+            clear();
+            show("");
+          }}
+        />
+      )}
+      {modal === "questions" && (
+        <Questions
+          page={page}
+          slides={d.slides}
+          close={() => show("")}
+          save={(questions) => {
+            change({ questions });
+            show("");
+          }}
+        />
+      )}
       {modal === "talks" && (
         <Talks
           deck={d}
@@ -4146,8 +4262,55 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
           }}
         />
       )}
+      {modal === "derivation" && (
+        <Derivation
+          width={W}
+          target={ids.length === 1 && e?.kind === "math" ? e : undefined}
+          close={() => show("")}
+          save={(t) => {
+            if (t.id === e?.id) modify(t);
+            else add(placeWithInk(t));
+            show("");
+          }}
+        />
+      )}
+      {modal === "notebook" && (
+        <Notebook
+          width={W}
+          target={
+            ids.length === 1 &&
+            e?.kind === "image" &&
+            !e.diagramSource &&
+            !e.paperSource
+              ? e
+              : undefined
+          }
+          close={() => show("")}
+          save={(t) => {
+            if (!fitsResearchImages([t], t.id === e?.id ? e : undefined))
+              return;
+            if (t.id === e?.id) modify(t);
+            else placeObjects(t);
+            show("");
+          }}
+        />
+      )}
+      {modal === "cellLink" && (
+        <CellDialog
+          deck={d}
+          selected={ids.length === 1 ? e : undefined}
+          color={defaultInk}
+          close={() => show("")}
+          save={(t) => {
+            if (t.id === e?.id) modify(t);
+            else add(placeWithInk(t));
+            show("");
+          }}
+        />
+      )}
       {modal === "data" && e && (
         <DataEditor
+          changes={(source) => <CellDiff deck={d} source={source} />}
           sources={dataSources.current}
           initial={e}
           close={() => show("")}

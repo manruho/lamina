@@ -8,6 +8,8 @@ import { decodePhoto, photoCanvas } from "./PhotoLab";
 
 const options = {
   notes: "発表者ノート",
+  questions: "想定質問と回答メモ",
+  snapshots: "論文の元ページ画像（切り抜きと出典は保持）",
   comments: "コメント",
   skipped: "非表示スライド",
   hidden: "非表示オブジェクト",
@@ -45,6 +47,8 @@ export function ShareCopy({ deck, close }: { deck: Deck; close: () => void }) {
   const objects = pages.flatMap((s) => s.items);
   const [omit, toggle] = useState<Record<Option, boolean>>({
     notes: true,
+    questions: true,
+    snapshots: true,
     comments: true,
     skipped: true,
     hidden: true,
@@ -55,6 +59,8 @@ export function ShareCopy({ deck, close }: { deck: Deck; close: () => void }) {
   const kept = deck.slides.filter((s) => !omit.skipped || !s.skip);
   const used = new Set(kept.map((s) => s.masterId));
   const counts = {
+    questions: pages.reduce((n, s) => n + (s.questions?.length ?? 0), 0),
+    snapshots: objects.filter((t) => t.paperSource).length,
     notes: pages.filter((s) => s.notes).length,
     comments: pages.reduce((n, s) => n + (s.comments?.length ?? 0), 0),
     skipped: deck.slides.filter((s) => s.skip).length,
@@ -77,6 +83,7 @@ export function ShareCopy({ deck, close }: { deck: Deck; close: () => void }) {
         .filter((t) => !omit.hidden || !t.hidden)
         .map((t) => ({
           ...t,
+          paperSource: omit.snapshots ? undefined : t.paperSource,
           link:
             t.link?.startsWith("#") && !visible.has(t.link)
               ? undefined
@@ -94,6 +101,7 @@ export function ShareCopy({ deck, close }: { deck: Deck; close: () => void }) {
         ...s,
         items,
         notes: omit.notes ? "" : s.notes,
+        questions: omit.questions ? undefined : s.questions,
         comments: omit.comments ? undefined : s.comments,
         practice: omit.practice ? undefined : s.practice,
       };

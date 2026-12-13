@@ -41,6 +41,40 @@ export function valid(d: Deck) {
     return (
       typeof e.id === "string" &&
       validMarks(e) &&
+      (e.derivation === undefined ||
+        (e.kind === "math" &&
+          Array.isArray(e.derivation) &&
+          e.derivation.every((v) => typeof v === "string"))) &&
+      (e.cellLink === undefined ||
+        (e.kind === "text" &&
+          typeof e.cellLink?.source === "string" &&
+          Number.isSafeInteger(e.cellLink.row) &&
+          e.cellLink.row >= 0 &&
+          Number.isSafeInteger(e.cellLink.column) &&
+          e.cellLink.column >= 0 &&
+          typeof e.cellLink.before === "string" &&
+          typeof e.cellLink.after === "string")) &&
+      (e.paperSource === undefined ||
+        (e.kind === "image" &&
+          typeof e.paperSource?.name === "string" &&
+          typeof e.paperSource.figure === "string" &&
+          Number.isSafeInteger(e.paperSource.page) &&
+          e.paperSource.page > 0 &&
+          typeof e.paperSource.snapshot === "string" &&
+          /^data:image\/jpeg;base64,/.test(e.paperSource.snapshot) &&
+          (["x", "y", "w", "h"] as const).every((key) => {
+            const value = e.paperSource?.region?.[key];
+            return (
+              value !== undefined &&
+              Number.isFinite(value) &&
+              value >= 0 &&
+              value <= 1
+            );
+          }) &&
+          e.paperSource.region.w > 0 &&
+          e.paperSource.region.h > 0 &&
+          e.paperSource.region.x + e.paperSource.region.w <= 1.000001 &&
+          e.paperSource.region.y + e.paperSource.region.h <= 1.000001)) &&
       (e.spacing === undefined ||
         (Number.isFinite(e.spacing) && e.spacing >= -5 && e.spacing <= 50)) &&
       (e.tableHeader === undefined || color(e.tableHeader)) &&
@@ -264,6 +298,14 @@ export function valid(d: Deck) {
           (Number.isFinite(s.transitionDuration) &&
             s.transitionDuration >= 0.1 &&
             s.transitionDuration <= 10)) &&
+        (s.questions === undefined ||
+          (Array.isArray(s.questions) &&
+            s.questions.every(
+              (q) =>
+                typeof q?.question === "string" &&
+                typeof q.answer === "string" &&
+                (q.appendix === undefined || typeof q.appendix === "string"),
+            ))) &&
         (s.comments === undefined ||
           (Array.isArray(s.comments) &&
             s.comments.every(
