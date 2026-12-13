@@ -198,11 +198,14 @@ export const slide = (items: Item[] = []): Slide => ({
   transition: "なし",
   notes: "",
 });
-export function slideHeading(s: Slide) {
+export function headingItem(s: Slide) {
   const text = s.items.filter(
     (t) => t.kind === "text" && !t.hidden && t.value.trim(),
   );
-  const first = text.sort((a, b) => b.size - a.size || a.y - b.y)[0];
+  return text.sort((a, b) => b.size - a.size || a.y - b.y)[0];
+}
+export function slideHeading(s: Slide) {
+  const first = headingItem(s);
   return first?.value.trim().split("\n")[0] || s.name || "無題のスライド";
 }
 export const blank = (): Deck => ({

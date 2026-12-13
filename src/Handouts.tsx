@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Printer } from "lucide-react";
 import { Dialog } from "./DeckTools";
-import { type Deck, slideHeading } from "./model";
+import { type Deck, headingItem, slideHeading } from "./model";
 import { compose } from "./masters";
 import { Render } from "./Visual";
 import { download } from "./files";
@@ -73,8 +73,9 @@ export function Handouts({
     const text = pages
       .map((i) => {
         const s = deck.slides[i];
+        const heading = headingItem(s);
         return [
-          String(i + 1) + ". " + slideHeading(s),
+          String(i + 1) + ". " + (heading?.value.trim() || slideHeading(s)),
           ...s.items
             .filter(
               (t) =>
@@ -82,7 +83,7 @@ export function Handouts({
                 ["text", "math", "rect", "ellipse", "chart", "table"].includes(
                   t.kind,
                 ) &&
-                t.value !== slideHeading(s),
+                t !== heading,
             )
             .map((t) => t.value),
           s.notes && "発表者ノート\n" + s.notes,
