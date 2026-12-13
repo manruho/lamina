@@ -49,6 +49,9 @@ await page.keyboard.press("Escape");
 await click("文献・引用");
 await click("文献を編集");
 await dialog.getByLabel("出版年").fill("2025");
+await dialog
+  .getByLabel("掲載誌・会議名")
+  .fill("Journal of Experimental Physics ".repeat(7));
 await click("文献を更新");
 await click("末尾に参考文献を追加");
 assert.match(await sheet.textContent(), /参考文献.*Wave A/);
@@ -63,6 +66,8 @@ const data = JSON.parse(
   strFromU8(unzipSync(await readFile(file))["presentation.json"]),
 );
 assert.equal(data.slides[0].items[0].link, "https://doi.org/10.1234/ab");
+const citation = data.slides[0].items[0];
+assert.ok(citation.h > 40 && citation.y + citation.h <= 696);
 await page.locator('input[accept*=".lamina"]').setInputFiles(file);
 await page.getByText("保存済み", { exact: true }).waitFor();
 await page.reload();

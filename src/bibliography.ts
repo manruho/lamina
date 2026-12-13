@@ -70,12 +70,19 @@ export function updateReference(
     items: page.items.map((t) => {
       if (!t.citation || referenceKey(t.citation) !== referenceKey(before))
         return t;
-      return patchItem(t, {
+      const revised = patchItem(t, {
         citation: next,
         value:
           t.value === citationText(t.citation) ? citationText(next) : t.value,
         link: t.link === link(t.citation) ? link(next) : t.link,
       });
+      if (t.value !== revised.value) {
+        fitText(revised, Math.max(160, t.h));
+        // Keep a footer's bottom edge in place when the citation wraps.
+        revised.h = Math.max(t.h, revised.h);
+        revised.y = Math.max(0, t.y + t.h - revised.h);
+      }
+      return revised;
     }),
   });
   return {
@@ -90,10 +97,12 @@ function fitText(t: Item, limit: number) {
   const node = document.createElement("div");
   node.className = "element";
   node.textContent = t.value;
-  node.style.cssText =
-    "visibility:hidden;left:-20000px;font-family:sans-serif;width:" +
-    t.w +
-    "px";
+  node.style.cssText = "visibility:hidden;left:-20000px";
+  node.style.width = t.w + "px";
+  if (t.font) node.style.fontFamily = t.font;
+  if (t.bold) node.style.fontWeight = "700";
+  if (t.italic) node.style.fontStyle = "italic";
+  if (t.lineHeight) node.style.lineHeight = String(t.lineHeight);
   document.body.append(node);
   try {
     do {

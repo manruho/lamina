@@ -92,7 +92,12 @@ export function References({
       refs.some((v) => v !== editing && referenceKey(v) === referenceKey(ref))
     )
       return warn("登録済みの文献です。");
-    const next = editing ? updateReference(deck, editing, ref) : deck;
+    let next = deck;
+    try {
+      if (editing) next = updateReference(deck, editing, ref);
+    } catch (err) {
+      return warn(err instanceof Error ? err.message : String(err));
+    }
     save({
       ...next,
       references: editing
