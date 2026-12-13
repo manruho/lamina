@@ -107,13 +107,13 @@ function Paper({
       className="paper"
       style={{
         width,
-        background: s.bg,
         transform: "scale(calc(100cqw / " + width + "px))",
       }}
     >
       <div
         key={s.id}
         style={{
+          background: s.bg,
           animationName:
             effect && !Object.hasOwn(classic, effect)
               ? keyframes(effect)

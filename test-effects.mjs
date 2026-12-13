@@ -99,6 +99,14 @@ try {
   await p.keyboard.press("F5");
   const stage = p.locator(".present");
   await stage.locator(".transitionSheet.wipeUp").waitFor();
+  assert.equal(
+    await stage.locator(".transitionSheet").evaluate((el) => el.style.background),
+    await p.evaluate((bg) => {
+      const layer = document.createElement("div");
+      layer.style.background = bg;
+      return layer.style.background;
+    }, deck.slides[0].bg),
+  );
   const target = stage.locator(".element").filter({ hasText: title });
   assert.equal(await target.count(), 0);
   await p.keyboard.press("ArrowRight");
