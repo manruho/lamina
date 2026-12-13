@@ -30,7 +30,7 @@ export function Questions({
   return (
     <Dialog title="想定質問と回答メモ" close={close}>
       <p>{slideHeading(page)} · 発表者ツールで確認できます。</p>
-      <div className="labActions">
+      <div className="dialogTabs">
         {list.map((q, i) => (
           <button
             key={i}
@@ -101,7 +101,7 @@ export function Questions({
           </button>
         </div>
       )}
-      <div className="labActions">
+      <div className="dialogActions">
         <button
           className="primary"
           disabled={list.some((v) => !v.question.trim())}

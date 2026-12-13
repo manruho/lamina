@@ -4,21 +4,172 @@
   top: 15px;
   right: 15px;
   padding: 8px 16px;
-  border-radius: 8px;
+  border-radius: var(--panel-radius);
   color: white;
-  background: #151b2dd9;
+  background: #242528ee;
   font-size: 24px;
 }
 .recordClock button {
   display: none;
 }
-.present .controls {
-  max-width: 98vw;
-  flex-wrap: wrap;
-  justify-content: center;
+.present {
+  grid-template-rows: minmax(0, 1fr) auto;
 }
-.present .controls select {
-  color: #172543;
+.slideViewport {
+  place-self: stretch;
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+/* Keep even bottom-edge links clickable throughout an animated slide. */
+.linkedSlide .controls {
+  position: relative;
+  justify-self: end;
+  inset: auto;
+  margin: 0 max(8px, env(safe-area-inset-right))
+    max(8px, env(safe-area-inset-bottom)) 0;
+}
+.controls,
+.penTools,
+.showMenu {
+  position: absolute;
+  display: flex;
+  padding: 3px;
+  border-radius: var(--panel-radius);
+  box-shadow: var(--floating-shadow);
+  font-size: 13px;
+}
+.controls,
+.penTools {
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  background: #252628ed;
+  color: white;
+  border: 1px solid #ffffff38;
+}
+.controls {
+  right: max(8px, env(safe-area-inset-right));
+  bottom: max(8px, env(safe-area-inset-bottom));
+  max-width: calc(100vw - 16px);
+  font-variant-numeric: tabular-nums;
+}
+.controls > i {
+  height: 20px;
+  width: 1px;
+  margin: 0 4px;
+  background: #ffffff40;
+}
+.controls button,
+.deskNav button {
+  min-height: 34px;
+  min-width: 34px;
+  gap: 5px;
+  padding: 4px 8px;
+}
+.controls button:enabled:hover,
+.desk button:enabled:hover {
+  background: #ffffff25;
+}
+:is(.controls, .deskNav)
+  button:is([aria-pressed="true"], [aria-expanded="true"]) {
+  background: #325f99;
+  box-shadow: inset 0 0 0 1px #91b9eb;
+}
+:is(.controls, .deskNav) .endShow:hover {
+  background: #b32920;
+}
+:is(.controls, .desk) button:focus-visible {
+  outline: 2px solid #9dc4ff;
+  outline-offset: -2px;
+}
+.controls .pageCount {
+  flex-direction: column;
+  gap: 1px;
+  line-height: 1.1;
+  min-width: 52px;
+}
+.controls small {
+  color: #d5d7da;
+}
+.penTools,
+.showMenu {
+  right: 0;
+  bottom: calc(100% + 5px);
+  width: max-content;
+  max-width: calc(100vw - 18px);
+  max-height: calc(100dvh - 100% - 24px);
+  overflow: auto;
+}
+.penTools :is(select, input) {
+  height: 30px;
+  margin: 0 3px;
+  background: white;
+  color: #24272d;
+  border-radius: var(--control-radius);
+}
+.penTools input {
+  width: 32px;
+}
+.showMenu {
+  flex-direction: column;
+  background: white;
+  color: #24272d;
+  border: 1px solid var(--field-edge);
+}
+.showMenu button {
+  justify-content: flex-start;
+  gap: 10px;
+  padding-inline: 11px;
+}
+.controls .showMenu button:enabled:hover,
+.controls .showMenu button[aria-pressed="true"] {
+  background: var(--selected);
+  color: var(--primary);
+  box-shadow: none;
+}
+.showMenu kbd {
+  font: inherit;
+  color: var(--muted);
+  margin-left: auto;
+  padding-left: 16px;
+}
+.showMenu hr {
+  border: 0;
+  border-top: 1px solid var(--edge);
+  margin: 4px 5px;
+}
+/* Blend the idle icons with the slide, including after a mouse click. */
+.controls:not(:hover, :active, :has(:focus-visible, .showMenu)) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  mix-blend-mode: difference;
+  opacity: 0.24;
+}
+.controls:not(:hover, :active, :has(:focus-visible, .showMenu))
+  > button[aria-pressed="true"] {
+  background: transparent;
+  box-shadow: inset 0 -2px currentColor;
+}
+@media (hover: hover) and (pointer: fine) {
+  .blackout ~ .controls:not(:hover, :active, :has(:focus-visible, .showMenu)) {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .controls {
+    transition: opacity 120ms;
+  }
+}
+@media (max-width: 500px) {
+  .controls > button > span,
+  .controls > i {
+    display: none;
+  }
+  .controls > button {
+    padding-inline: 5px;
+  }
 }
 .screen {
   position: relative;
@@ -40,72 +191,129 @@
 .pen {
   cursor: crosshair;
 }
-.laser {
+.laser,
+.laser * {
+  touch-action: none;
   cursor: none;
 }
 .redDot {
   position: absolute;
   pointer-events: none;
   translate: -50% -50%;
-  width: 13px;
-  height: 13px;
-  background: #ff2d49;
-  border: 2px solid white;
-  box-shadow: 0 0 13px 4px #e00a;
+  width: 14px;
+  height: 14px;
+  background: radial-gradient(white 8%, #ff3333 40%, #db0000 75%);
+  border: 1px solid white;
+  box-shadow: 0 0 8px 3px #ff0000a8;
   border-radius: 50%;
-  display: none;
-}
-.ink:hover + .redDot {
-  display: block;
 }
 .blackout {
   background: black;
 }
 .overview {
   display: grid;
-  gap: 18px;
+  gap: 14px;
   align-content: start;
-  padding: 4vw;
+  padding: 0 3vw 3vw;
+  scroll-padding-top: 64px;
   grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
-  background: #101725;
+  background: #222325;
+  color: #fafafa;
   overflow: auto;
 }
-.overview button {
+.overview > button {
   display: block;
-  text-align: left;
-  color: white;
-  font-size: 16px;
+  padding: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.overview .screen {
+  margin-bottom: 6px;
 }
 .overview button:hover,
+.overview button:focus-visible {
+  background: #414246;
+}
 .overview button.active {
-  background: #265dea;
+  background: #324660;
+  box-shadow: inset 0 0 0 2px #8ebaff;
   color: white;
 }
-.controls small {
-  padding: 0 5px;
-  color: #c5c8d8;
+.overviewSearch {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 10px;
+  background: #222325;
+  border-bottom: 1px solid #515256;
+}
+.overviewSearch label {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: #fff;
+  color: var(--muted);
+  padding: 0 8px;
+  border-radius: var(--control-radius);
+  width: min(320px, 42vw);
+}
+.overviewSearch input {
+  min-width: 0;
+  width: 100%;
+  padding-block: 6px;
+  color: #24272d;
+}
+.overviewSearch label:focus-within {
+  outline: 2px solid #8ebaff;
+}
+.overviewSearch input:focus-visible {
+  outline: none;
 }
 .desk {
-  background: #121928;
-  color: #f7f8ff;
+  background: #212224;
+  color: #fafafa;
   display: flex;
   flex-direction: column;
-  padding: 25px;
+  padding: 0 18px 18px;
   height: 100vh;
-  gap: 20px;
+  gap: 14px;
   overflow: auto;
+}
+.deskHeader,
+.deskNav,
+.desk .clock {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.deskHeader {
+  padding-block: 8px;
+  border-bottom: 1px solid #505155;
+}
+.deskNav {
+  font-variant-numeric: tabular-nums;
+}
+.deskNav kbd {
+  display: none;
 }
 .deskGrid {
   display: grid;
-  grid-template-columns: 2fr 1fr;
-  gap: 25px;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 18px;
 }
-.desk button:hover {
-  background: #39435b;
+.deskGrid h3 {
+  font-size: 14px;
+  margin: 0 0 8px;
+  color: #dedfe1;
+}
+.desk .laser > .paper {
+  pointer-events: none;
 }
 .desk small {
-  color: #bec5d3;
-  margin: 0 12px;
+  color: #cccdd1;
 }
 .clock {
   display: flex;
@@ -115,8 +323,9 @@
   font-variant-numeric: tabular-nums;
 }
 .speakerNotes {
-  background: #212b40;
-  padding: 24px;
+  background: #303134;
+  border: 1px solid #4a4b4e;
+  padding: 14px 18px;
   white-space: pre-wrap;
   overflow: auto;
   min-height: 130px;
@@ -140,13 +349,6 @@
     animation: none;
   }
 }
-@media (pointer: coarse) {
-  .controls {
-    opacity: 0.65;
-    max-width: 100%;
-    flex-wrap: wrap;
-  }
-}
 .animationOrder {
   position: absolute;
   top: 0;
@@ -158,19 +360,6 @@
   border-radius: 4px;
   font: 600 17px Arial;
   pointer-events: none;
-}
-.overviewSearch {
-  grid-column: 1/-1;
-  display: flex;
-  gap: 10px;
-}
-.overviewSearch input {
-  background: #ffffff;
-  color: #182338;
-  padding: 9px 14px;
-  border-radius: var(--control-radius);
-  min-width: 0;
-  flex: 1;
 }
 .clock small {
   font-size: 16px;

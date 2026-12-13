@@ -11,7 +11,7 @@
   overscroll-behavior: contain;
   scroll-padding-block: 54px 12px;
 }
-.editorDialog > :not(.researchList, .dataBody, .fxGrid) {
+.editorDialog > :not(.researchList, .dataBody, .fxGrid, .labGrid) {
   flex-shrink: 0;
 }
 .saveDialog p {
@@ -108,6 +108,10 @@
 }
 .dialogActions {
   margin: 2px calc(-1 * var(--inset)) -14px;
+}
+.dialogActions > small {
+  margin-right: auto;
+  color: var(--muted);
 }
 .overlay :is(.dialogActions, .dialogButton, .primary) svg.lucide {
   width: 16px;

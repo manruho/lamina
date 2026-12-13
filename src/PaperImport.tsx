@@ -292,7 +292,7 @@ export function PaperImport({
           ))}
         </div>
       </div>
-      <div className="labActions">
+      <div className="dialogActions">
         <small>端末内で処理します</small>
         {queue.length ? (
           <button className="primary" onClick={() => create(queue)}>
