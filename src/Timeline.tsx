@@ -1,6 +1,5 @@
 import { hasText } from "./diagram";
 import { locked } from "./geometry";
-import { applyMotion, ordered } from "./motion";
 import { useState, useEffect } from "react";
 import {
   ArrowUp,
@@ -16,7 +15,29 @@ import {
   Sparkles,
 } from "lucide-react";
 import { type Item, type Slide } from "./model";
-import { Motion, effects, timing, sequence, setEffect } from "./motion";
+import {
+  applyMotion,
+  ordered,
+  Motion,
+  timing,
+  sequence,
+  setEffect,
+  replaceTrack,
+  track,
+  paragraphs,
+} from "./motion";
+import {
+  effects,
+  entrances,
+  exits,
+  emphasis,
+  paths,
+  curve,
+  easing,
+  type MotionEffect,
+  type Effect,
+} from "./effects";
+import { category } from "./EffectGallery";
 import { Render, Visual, style } from "./Visual";
 import "./timeline.css";
 type Props = {
@@ -27,12 +48,25 @@ type Props = {
   close: () => void;
   apply: (items: Item[]) => void;
 };
+function options(group: Partial<typeof effects>, name: string) {
+  return (
+    <optgroup label={name}>
+      {Object.entries(group).map(([key, label]) => (
+        <option value={key} key={key}>
+          {label}
+        </option>
+      ))}
+    </optgroup>
+  );
+}
 export function EffectSelect({
   value,
   set,
+  exit,
 }: {
   value: Item["animation"];
   set: (a: Item["animation"]) => void;
+  exit?: boolean;
 }) {
   return (
     <select
@@ -43,11 +77,9 @@ export function EffectSelect({
       }
     >
       <option value="">なし</option>
-      {Object.entries(effects).map(([key, label]) => (
-        <option value={key} key={key}>
-          {label}
-        </option>
-      ))}
+      {options(exit ? exits : entrances, exit ? "終了" : "開始")}
+      {options(emphasis, "強調")}
+      {options(paths, "移動経路")}
     </select>
   );
 }
@@ -77,21 +109,58 @@ export function Timeline({ s, width, behind, focus, close, apply }: Props) {
   const page = { ...s, items };
   const plan = timing(page);
   const visible = items.filter((t) => !t.hidden);
-  const [id, pick] = useState(focus ?? plan.cues[0]?.t.id ?? visible[0]?.id);
+  const [id, selectTarget] = useState(
+    focus ?? plan.cues[0]?.t.id ?? visible[0]?.id,
+  );
   const editable = visible.filter((v) => !locked(v));
   const t = editable.find((v) => v.id === id) ?? editable[0];
   const index = t ? (plan.byId.get(t.id)?.index ?? -1) : -1;
+  const [selected, selectPart] = useState(0);
+  const parts = t ? track(t) : [];
+  const part = Math.min(selected, Math.max(0, parts.length - 1));
+  const fx = parts[part];
+  function pick(id: string, pos = 0) {
+    play(false);
+    selectTarget(id);
+    selectPart(pos);
+  }
   const [playing, play] = useState(false);
   useEffect(() => {
     if (!playing) return;
     const timer = setTimeout(() => play(false), (plan.length + 0.7) * 1000);
     return () => clearTimeout(timer);
   }, [playing, plan.length]);
-  function patch(a: Partial<Item>) {
+  function saveTrack(next: MotionEffect[], pos = part) {
     play(false);
-    update(items.map((v) => (v === t ? { ...v, ...a } : v)));
+    selectPart(pos);
+    update(items.map((v) => (v === t ? replaceTrack(v, next) : v)));
+  }
+  function patch(a: Partial<MotionEffect>) {
+    saveTrack(parts.map((p, i) => (i === part ? { ...p, ...a } : p)));
+  }
+  function remove() {
+    saveTrack(
+      parts.filter((_, i) => i !== part),
+      Math.max(0, part - 1),
+    );
+  }
+  function changeEffect(animation: Effect | undefined) {
+    if (!animation) return remove();
+    if (!fx) {
+      play(false);
+      update(setEffect(items, [t.id], animation));
+      return;
+    }
+    const exit = Object.hasOwn(entrances, animation) && (!!fx.exit || part > 0);
+    patch({ animation, exit });
   }
   function move(offset: number) {
+    if (part > 0) {
+      const next = parts.slice();
+      next.splice(part + offset, 0, ...next.splice(part, 1));
+      saveTrack(next, part + offset);
+      return;
+    }
     const order = plan.cues.map((c) => c.t.id);
     order.splice(index + offset, 0, ...order.splice(index, 1));
     play(false);
@@ -181,7 +250,6 @@ export function Timeline({ s, width, behind, focus, close, apply }: Props) {
                   aria-label="対象オブジェクト"
                   value={t.id}
                   onChange={(ev) => {
-                    play(false);
                     pick(ev.target.value);
                   }}
                 >
@@ -192,45 +260,162 @@ export function Timeline({ s, width, behind, focus, close, apply }: Props) {
                   ))}
                 </select>
                 <div className="motionPair">
-                  <EffectSelect
-                    value={t.animation}
-                    set={(animation) => {
-                      play(false);
-                      update(setEffect(items, [t.id], animation));
-                    }}
-                  />
+                  {part > 0 ? (
+                    <select
+                      aria-label="アニメーション"
+                      value={fx.animation}
+                      onChange={(ev) => changeEffect(ev.target.value as Effect)}
+                    >
+                      {options(emphasis, "強調")}
+                      {options(paths, "移動経路")}
+                      {part === parts.length - 1 && options(exits, "終了")}
+                    </select>
+                  ) : (
+                    <EffectSelect
+                      value={fx?.animation}
+                      exit={fx?.exit}
+                      set={changeEffect}
+                    />
+                  )}
                   <select
                     aria-label="動作"
-                    value={t.exit ? "out" : "in"}
+                    value={fx?.exit ? "out" : "in"}
+                    disabled={
+                      !fx ||
+                      part > 0 ||
+                      parts.length > 1 ||
+                      !Object.hasOwn(entrances, fx.animation!)
+                    }
                     onChange={(ev) =>
                       patch({ exit: ev.target.value === "out" })
                     }
-                    disabled={!t.animation}
                   >
-                    <option value="in">開始</option>
+                    <option value="in">
+                      {fx && !fx.exit ? category(fx) : "開始"}
+                    </option>
                     <option value="out">終了</option>
                   </select>
                 </div>
-                {t.animation && (
+                {fx && (
                   <>
+                    {part === 0 &&
+                      category(fx) === "開始" &&
+                      paragraphs(t).length > 0 && (
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={!!fx.byParagraph}
+                            onChange={(ev) =>
+                              patch({ byParagraph: ev.target.checked })
+                            }
+                          />
+                          段落ごとに表示
+                        </label>
+                      )}
+                    {category(fx) === "移動経路" && (
+                      <label>
+                        移動幅
+                        <input
+                          type="range"
+                          aria-label="移動幅"
+                          min={10}
+                          max={720}
+                          step={10}
+                          value={t.pathDistance ?? 120}
+                          onChange={(ev) => {
+                            play(false);
+                            update(
+                              items.map((v) =>
+                                v === t
+                                  ? {
+                                      ...v,
+                                      pathDistance: Number(ev.target.value),
+                                    }
+                                  : v,
+                              ),
+                            );
+                          }}
+                        />
+                        <output>{t.pathDistance ?? 120} px</output>
+                      </label>
+                    )}
+                    {!parts.at(-1)?.exit && (
+                      <select
+                        aria-label="効果を追加"
+                        value=""
+                        onChange={(ev) => {
+                          const animation = ev.target.value as Effect;
+                          saveTrack(
+                            [
+                              ...parts,
+                              {
+                                animation,
+                                trigger: "after",
+                                exit: Object.hasOwn(entrances, animation),
+                              },
+                            ],
+                            parts.length,
+                          );
+                        }}
+                      >
+                        <option value="" disabled>
+                          ＋ 効果を追加
+                        </option>
+                        {options(emphasis, "強調")}
+                        {options(paths, "移動経路")}
+                        {options(exits, "終了")}
+                      </select>
+                    )}
                     <select
                       aria-label="開始タイミング"
-                      value={t.trigger ?? "click"}
+                      value={fx.trigger ?? "click"}
                       onChange={(ev) =>
                         patch({ trigger: ev.target.value as Item["trigger"] })
                       }
                     >
                       <option value="click">クリック時</option>
-                      <option value="with">
-                        {index ? "直前と同時" : "スライド表示時"}
-                      </option>
+                      {part === 0 && (
+                        <option value="with">
+                          {index ? "直前と同時" : "スライド表示時"}
+                        </option>
+                      )}
                       <option value="after">
-                        {index ? "直前の後" : "スライド表示後"}
+                        {index || part ? "直前の後" : "スライド表示後"}
                       </option>
                     </select>
+                    <div className="motionPair">
+                      <select
+                        aria-label="速度の変化"
+                        value={curve(fx)}
+                        onChange={(ev) =>
+                          patch({
+                            easing: ev.target.value as MotionEffect["easing"],
+                          })
+                        }
+                      >
+                        {Object.entries(easing).map(([key, label]) => (
+                          <option key={key} value={key}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        aria-label="繰り返し"
+                        value={fx.iterations ?? 1}
+                        onChange={(ev) =>
+                          patch({ iterations: Number(ev.target.value) })
+                        }
+                      >
+                        {Array.from({ length: 10 }, (_, i) => (
+                          <option key={i} value={i + 1}>
+                            {i + 1} 回
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                     {(["duration", "delay"] as const).map((k) => {
                       const label = k === "duration" ? "継続時間" : "遅延",
-                        v = t[k] ?? (k === "duration" ? 0.45 : 0);
+                        v = fx[k] ?? (k === "duration" ? 0.45 : 0);
                       return (
                         <label key={k}>
                           {label}
@@ -257,71 +442,72 @@ export function Timeline({ s, width, behind, focus, close, apply }: Props) {
               再生順
               <b />
               <button
-                title="順序を上げる"
-                disabled={index <= 0 || locked(plan.cues[index - 1].t)}
+                title={part ? "効果の順序を上げる" : "順序を上げる"}
+                disabled={
+                  part
+                    ? part === 1 || fx.exit
+                    : index <= 0 || locked(plan.cues[index - 1].t)
+                }
                 onClick={() => move(-1)}
               >
                 <ArrowUp />
               </button>
               <button
-                title="順序を下げる"
+                title={part ? "効果の順序を下げる" : "順序を下げる"}
                 disabled={
-                  index < 0 ||
-                  index === plan.cues.length - 1 ||
-                  locked(plan.cues[index + 1].t)
+                  part
+                    ? part === parts.length - 1 || parts[part + 1].exit
+                    : index < 0 ||
+                      index === plan.cues.length - 1 ||
+                      locked(plan.cues[index + 1].t)
                 }
                 onClick={() => move(1)}
               >
                 <ArrowDown />
               </button>
-              <button
-                title="効果を解除"
-                disabled={index < 0}
-                onClick={() =>
-                  patch({
-                    animation: undefined,
-                    cue: undefined,
-                    trigger: undefined,
-                    delay: undefined,
-                    duration: undefined,
-                    exit: undefined,
-                  })
-                }
-              >
+              <button title="効果を解除" disabled={index < 0} onClick={remove}>
                 <Trash2 />
               </button>
             </div>
             <div className="motionList">
-              {plan.cues.map((c) => (
-                <button
-                  key={c.t.id}
-                  disabled={locked(c.t)}
-                  className={c.t === t ? "active" : ""}
-                  onClick={() => {
-                    play(false);
-                    pick(c.t.id);
-                  }}
-                >
-                  <strong>{c.click || "▶"}</strong>
-                  {c.t.trigger === "after" ? (
-                    <Timer />
-                  ) : c.t.trigger === "with" ? (
-                    <Link2 />
-                  ) : (
-                    <MousePointerClick />
-                  )}
-                  <span>{name(c.t)}</span>
-                  <small className={c.t.exit ? "out" : ""}>
-                    {effects[c.t.animation!]}
-                  </small>
-                  <i
-                    style={{
-                      left: (100 * c.preview) / plan.length + "%",
-                      width: (100 * c.duration) / plan.length + "%",
-                    }}
-                  />
-                </button>
-              ))}
+              {plan.cues.map((c) =>
+                c.parts.map((p, i) => (
+                  <button
+                    key={c.t.id + ":" + i}
+                    disabled={locked(c.t)}
+                    className={
+                      (c.t === t && i === part ? "active " : "") +
+                      (i ? "followUp" : "")
+                    }
+                    onClick={() => pick(c.t.id, i)}
+                  >
+                    <strong>
+                      {p.click || "▶"}
+                      {p.lines.length > 0 && "–" + p.lines.at(-1)!.click}
+                    </strong>
+                    {p.fx.trigger === "after" ? (
+                      <Timer />
+                    ) : p.fx.trigger === "with" ? (
+                      <Link2 />
+                    ) : (
+                      <MousePointerClick />
+                    )}
+                    <span>{name(c.t)}</span>
+                    <small className={p.fx.exit ? "out" : ""}>
+                      {category(p.fx)}・
+                      {p.fx.exit
+                        ? exits[p.fx.animation as keyof typeof exits]
+                        : effects[p.fx.animation!]}
+                    </small>
+                    <i
+                      style={{
+                        left: (100 * p.preview) / plan.length + "%",
+                        width: (100 * p.duration) / plan.length + "%",
+                      }}
+                    />
+                  </button>
+                )),
+              )}
               {!plan.cues.length && <small>効果なし</small>}
             </div>
           </div>

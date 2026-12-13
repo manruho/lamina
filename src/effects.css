@@ -1,0 +1,453 @@
+/* Individual transforms preserve the object's own rotation and opacity. */
+@keyframes lm-appear {
+  from {
+    visibility: hidden;
+  }
+}
+@keyframes lm-flyLeft {
+  from {
+    translate: calc(-1 * var(--fly-distance, 1800px));
+    opacity: 0;
+  }
+}
+@keyframes lm-flyUp {
+  from {
+    translate: 0 var(--fly-distance, 900px);
+    opacity: 0;
+  }
+}
+@keyframes lm-flyDown {
+  from {
+    translate: 0 calc(-1 * var(--fly-distance, 900px));
+    opacity: 0;
+  }
+}
+@keyframes lm-wipeLeft {
+  from {
+    clip-path: inset(0 0 0 100%);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes lm-wipeUp {
+  from {
+    clip-path: inset(100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes lm-wipeDown {
+  from {
+    clip-path: inset(0 0 100%);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes lm-splitH {
+  from {
+    clip-path: inset(0 50%);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes lm-splitV {
+  from {
+    clip-path: inset(50% 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes lm-box {
+  from {
+    clip-path: inset(50%);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes lm-diamond {
+  from {
+    clip-path: polygon(50% 50%, 50% 50%, 50% 50%, 50% 50%);
+  }
+  to {
+    clip-path: polygon(50% -50%, 150% 50%, 50% 150%, -50% 50%);
+  }
+}
+@keyframes lm-cross {
+  from {
+    clip-path: polygon(
+      50% 0,
+      50% 0,
+      50% 50%,
+      100% 50%,
+      100% 50%,
+      50% 50%,
+      50% 100%,
+      50% 100%,
+      50% 50%,
+      0 50%,
+      0 50%,
+      50% 50%
+    );
+  }
+  to {
+    clip-path: polygon(
+      0 0,
+      100% 0,
+      100% 0,
+      100% 0,
+      100% 100%,
+      100% 100%,
+      100% 100%,
+      0 100%,
+      0 100%,
+      0 100%,
+      0 0,
+      0 0
+    );
+  }
+}
+@property --lm-reveal {
+  syntax: "<percentage>";
+  initial-value: 0%;
+  inherits: false;
+}
+@keyframes lm-blinds {
+  from,
+  to {
+    mask-image: linear-gradient(black var(--lm-reveal), transparent 0);
+    mask-size: 100% 12.5%;
+  }
+  to {
+    --lm-reveal: 100%;
+  }
+}
+@keyframes lm-wedge {
+  from,
+  to {
+    mask-image: conic-gradient(black var(--lm-reveal), transparent 0);
+  }
+  to {
+    --lm-reveal: 100%;
+  }
+}
+@keyframes lm-wheel {
+  from,
+  to {
+    mask-image: repeating-conic-gradient(
+      black 0 calc(var(--lm-reveal) / 4),
+      transparent 0 25%
+    );
+  }
+  to {
+    --lm-reveal: 100%;
+  }
+}
+@keyframes lm-bounce {
+  from {
+    translate: 0 -120%;
+    opacity: 0;
+  }
+  45%,
+  75%,
+  100% {
+    translate: 0 0;
+  }
+  60% {
+    translate: 0 -36%;
+  }
+  88% {
+    translate: 0 -12%;
+  }
+}
+@keyframes lm-stretch {
+  from {
+    scale: 0 1;
+  }
+  75% {
+    scale: 1.12 1;
+  }
+}
+@keyframes lm-fold {
+  from {
+    rotate: x -90deg;
+    transform-origin: top;
+    opacity: 0;
+  }
+  to {
+    rotate: x 0deg;
+    transform-origin: top;
+  }
+}
+@keyframes lm-roll {
+  from {
+    translate: -130%;
+    rotate: -270deg;
+    opacity: 0;
+  }
+}
+@keyframes lm-swingIn {
+  from {
+    rotate: -80deg;
+    opacity: 0;
+  }
+  55% {
+    rotate: 15deg;
+  }
+  78% {
+    rotate: -6deg;
+  }
+  from,
+  to {
+    transform-origin: top center;
+  }
+}
+@keyframes lm-focusIn {
+  from {
+    filter: blur(24px);
+    opacity: 0;
+  }
+}
+@keyframes lm-shrinkIn {
+  from {
+    scale: 2.4;
+    opacity: 0;
+  }
+}
+
+@keyframes lm-pulse {
+  25%,
+  75% {
+    scale: 1.12;
+  }
+  50% {
+    scale: 1;
+  }
+}
+@keyframes lm-grow {
+  50% {
+    scale: 1.3;
+  }
+}
+@keyframes lm-dip {
+  50% {
+    scale: 0.7;
+  }
+}
+@keyframes lm-spin {
+  from {
+    rotate: 0deg;
+  }
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes lm-seesaw {
+  25% {
+    rotate: -12deg;
+  }
+  75% {
+    rotate: 12deg;
+  }
+}
+@keyframes lm-teeter {
+  10%,
+  50%,
+  90% {
+    rotate: -4deg;
+  }
+  30%,
+  70% {
+    rotate: 4deg;
+  }
+}
+@keyframes lm-shake {
+  10%,
+  50%,
+  90% {
+    translate: -12px;
+  }
+  30%,
+  70% {
+    translate: 12px;
+  }
+}
+@keyframes lm-hop {
+  40% {
+    translate: 0 -40px;
+  }
+  80% {
+    translate: 0 0;
+    scale: 1.1 0.88;
+  }
+}
+@keyframes lm-jelly {
+  25% {
+    scale: 1.25 0.75;
+  }
+  50% {
+    scale: 0.8 1.2;
+  }
+  75% {
+    scale: 1.08 0.92;
+  }
+}
+@keyframes lm-blink {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes lm-light {
+  50% {
+    filter: brightness(1.7) saturate(1.4);
+  }
+}
+@keyframes lm-shade {
+  50% {
+    filter: brightness(0.45);
+  }
+}
+@keyframes lm-grayscale {
+  30%,
+  70% {
+    filter: grayscale(1);
+  }
+}
+@keyframes lm-glow {
+  50% {
+    filter: drop-shadow(0 0 8px #ffa300) drop-shadow(0 0 4px #ffc42c);
+  }
+}
+@keyframes lm-shadowPulse {
+  50% {
+    filter: drop-shadow(6px 12px 6px #19253f99);
+  }
+}
+@keyframes lm-lift {
+  50% {
+    translate: 0 -20px;
+    filter: drop-shadow(0 14px 8px #19253f66);
+  }
+}
+
+/* The gallery uses a shorter travel distance than a full-size slide. */
+@keyframes lm-right {
+  50% {
+    translate: var(--travel);
+  }
+}
+@keyframes lm-left {
+  50% {
+    translate: calc(-1 * var(--travel));
+  }
+}
+@keyframes lm-up {
+  50% {
+    translate: 0 calc(-1 * var(--travel));
+  }
+}
+@keyframes lm-down {
+  50% {
+    translate: 0 var(--travel);
+  }
+}
+@keyframes lm-diagonal {
+  50% {
+    translate: var(--travel) calc(-1 * var(--travel));
+  }
+}
+@property --lm-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes lm-orbit {
+  from,
+  to {
+    translate: calc(sin(var(--lm-angle)) * var(--travel) / 2)
+      calc((1 - cos(var(--lm-angle))) * var(--travel) / 2);
+  }
+  to {
+    --lm-angle: 360deg;
+  }
+}
+@keyframes lm-rectangle {
+  25% {
+    translate: var(--travel) 0;
+  }
+  50% {
+    translate: var(--travel) var(--travel);
+  }
+  75% {
+    translate: 0 var(--travel);
+  }
+}
+@keyframes lm-triangle {
+  33% {
+    translate: calc(var(--travel) / 2) calc(-1 * var(--travel));
+  }
+  67% {
+    translate: var(--travel) 0;
+  }
+}
+@keyframes lm-zigzag {
+  16%,
+  83% {
+    translate: calc(var(--travel) / 3) calc(-0.5 * var(--travel));
+  }
+  33%,
+  67% {
+    translate: calc(2 * var(--travel) / 3) 0;
+  }
+  50% {
+    translate: var(--travel) calc(-0.5 * var(--travel));
+  }
+}
+@property --lm-phase {
+  syntax: "<number>";
+  initial-value: 0;
+  inherits: false;
+}
+@keyframes lm-wavePath {
+  from,
+  to {
+    translate: calc(var(--lm-phase) * var(--travel))
+      calc(-0.25 * sin(var(--lm-phase) * 360deg) * var(--travel));
+  }
+  50% {
+    --lm-phase: 1;
+  }
+}
+@keyframes lm-arc {
+  from,
+  to {
+    translate: calc((1 - cos(var(--lm-angle))) * var(--travel) / 2)
+      calc(-0.5 * sin(var(--lm-angle)) * var(--travel));
+  }
+  50% {
+    --lm-angle: 180deg;
+  }
+}
+@keyframes lm-figureEight {
+  from,
+  to {
+    translate: calc(sin(var(--lm-angle)) * var(--travel))
+      calc(-0.5 * sin(2 * var(--lm-angle)) * var(--travel));
+  }
+  to {
+    --lm-angle: 360deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animatedItem,
+  .motionParagraph,
+  .transitionSheet,
+  .fxDemo {
+    animation: none !important;
+  }
+}

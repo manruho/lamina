@@ -28,6 +28,7 @@
   outline-offset: 3px;
 }
 .motionEditor {
+  overflow: auto;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -36,8 +37,9 @@
 }
 .motionSettings {
   display: grid;
-  gap: 10px;
-  padding: 18px;
+  gap: 7px;
+  padding: 12px 16px;
+  grid-template-columns: minmax(0, 1fr);
 }
 .motionPair {
   display: grid;
@@ -71,7 +73,7 @@
 .motionList {
   overflow: auto;
   padding: 0 12px 14px;
-  min-height: 0;
+  min-height: 125px;
 }
 .motionList button {
   position: relative;
@@ -222,7 +224,7 @@
 }
 @keyframes motionSlide {
   from {
-    translate: 1280px 0;
+    translate: var(--fly-distance, 1280px) 0;
     opacity: 0;
   }
 }
@@ -230,4 +232,11 @@
   .element.slide {
     animation-name: none;
   }
+}
+.motionList .followUp {
+  margin-left: 14px;
+  width: calc(100% - 14px);
+}
+.motionList small {
+  flex-shrink: 0;
 }

@@ -23,7 +23,8 @@ import {
   Grid2X2,
 } from "lucide-react";
 import { type Deck, type Slide } from "./model";
-import { Motion, timing, effects } from "./motion";
+import { Motion, timing } from "./motion";
+import { classic, keyframes, transitionKey } from "./effects";
 import { clock } from "./Talks";
 import { ZoomIn } from "lucide-react";
 import { Render } from "./Visual";
@@ -100,6 +101,7 @@ function Paper({
   step?: number;
   still?: boolean;
 }) {
+  const effect = step === undefined ? undefined : transitionKey(s.transition);
   return (
     <div
       className="paper"
@@ -112,18 +114,15 @@ function Paper({
       <div
         key={s.id}
         style={{
+          animationName:
+            effect && !Object.hasOwn(classic, effect)
+              ? keyframes(effect)
+              : undefined,
           animationDuration: s.transitionDuration
             ? s.transitionDuration + "s"
             : undefined,
         }}
-        className={
-          "transitionSheet " +
-          (step === undefined
-            ? ""
-            : (Object.entries(effects).find(
-                ([, v]) => v === s.transition,
-              )?.[0] ?? ""))
-        }
+        className={"transitionSheet " + (effect ?? "")}
       >
         {step === undefined ? (
           <Render s={s} />
