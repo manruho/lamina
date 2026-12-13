@@ -83,6 +83,12 @@ await laser.click();
 await p.mouse.move(x, y);
 await dot.waitFor();
 await p.screenshot({ path: "/tmp/lamina-laser.png", animations: "disabled" });
+const barOpacity = () =>
+  controls.evaluate((el) => Number(getComputedStyle(el).opacity));
+assert.ok((await barOpacity()) < 0.35);
+await laser.hover();
+await p.screenshot({ path: "/tmp/lamina-toolbar.png", animations: "disabled" });
+assert.equal(await barOpacity(), 1);
 await laser.click();
 await p.keyboard.press("Home");
 await consolePage.keyboard.press("ArrowRight");
@@ -118,6 +124,11 @@ await p.screenshot({
 });
 await p.locator(".overview > button").nth(3).click();
 await p.waitForSelector(".present .katex");
+await p.keyboard.press("p");
+await previous.click();
+await p.mouse.move(200, 150);
+await p.screenshot({ path: "/tmp/lamina-light.png", animations: "disabled" });
+assert.ok((await barOpacity()) < 0.35);
 await p.keyboard.press("Escape");
 await p.waitForSelector(".present", { state: "detached" });
 await p.setViewportSize({ width: 320, height: 640 });
