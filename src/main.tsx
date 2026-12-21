@@ -15,6 +15,7 @@ import {
   diagram,
   textColor,
 } from "./diagram";
+import { Outline, Graphics, ColorReplace } from "./OfficeTools";
 import { ReplaceFonts, BulkSlides } from "./BulkTools";
 import { Handouts } from "./Handouts";
 import { InkDialog, inkImage } from "./Ink";
@@ -2034,6 +2035,21 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
       "サムネイル目次",
       I.GalleryHorizontalEnd,
       () => show("thumbnailIndex"),
+      "",
+      !!master,
+    ),
+    outlineView: cmd(
+      "アウトライン",
+      I.ListTree,
+      () => show("outlineView"),
+      "",
+      !!master,
+    ),
+    graphics: cmd("図解の作成", I.LayoutDashboard, () => show("graphics")),
+    colorReplace: cmd(
+      "色の置換",
+      I.Pipette,
+      () => show("colorReplace"),
       "",
       !!master,
     ),
@@ -4229,6 +4245,21 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         />
       )}
       {modal === "thumbnailIndex" && <ThumbnailIndex {...deckTools} />}
+      {modal === "outlineView" && <Outline {...deckTools} />}
+      {modal === "colorReplace" && <ColorReplace {...deckTools} />}
+      {modal === "graphics" && (
+        <Graphics
+          width={W}
+          bg={s.bg}
+          source={e && hasText(e) ? e.value : ""}
+          palette={d.palette ?? 0}
+          close={deckTools.close}
+          insert={(items) => {
+            add(...items);
+            show("");
+          }}
+        />
+      )}
       {modal === "bulk" && <BulkSlides {...deckTools} />}
       {modal === "fontReplace" && <ReplaceFonts {...deckTools} />}
       {modal === "sections" && <Sections {...deckTools} />}

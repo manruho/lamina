@@ -1,0 +1,83 @@
+.officePreview {
+  container-type: inline-size;
+  position: relative;
+  overflow: hidden;
+  pointer-events: none;
+  outline: 1px solid var(--edge);
+  width: 100%;
+  min-width: 0;
+}
+.overlay .deckTools:has(.outlineGrid) {
+  width: min(900px, 96vw);
+}
+.outlineGrid,
+.graphicGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 16px;
+}
+.outlineGrid {
+  height: 60dvh;
+}
+.outlinePages,
+.outlineFields,
+.officeSwatches {
+  overflow: auto;
+  padding: 4px;
+}
+.outlinePages button {
+  width: 100%;
+  text-align: left;
+  justify-content: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 10px;
+  line-height: 1.5;
+  height: auto;
+}
+.outlinePages button[aria-pressed="true"],
+.deckTools:has(.graphicGrid) button[aria-pressed="true"] {
+  background: var(--primary);
+  color: white;
+}
+.outlinePages button ~ p {
+  display: none;
+}
+.outlineFields label {
+  margin-top: 12px;
+}
+.outlineFields textarea,
+.graphicGrid textarea {
+  min-width: 0;
+  width: 100%;
+  flex-basis: 100%;
+  resize: vertical;
+  line-height: 1.5;
+}
+.officeSwatches {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  max-height: 104px;
+}
+.officeSwatches button {
+  width: 30px;
+  height: 30px;
+  border: 1px solid #0002;
+}
+.officeSwatches button[aria-pressed="true"] {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+@media (max-width: 580px) {
+  .graphicGrid,
+  .outlineGrid {
+    grid-template-columns: 100%;
+  }
+  .outlineGrid {
+    grid-template-rows: 25% 1fr;
+  }
+  .graphicGrid textarea {
+    height: 100px;
+  }
+}

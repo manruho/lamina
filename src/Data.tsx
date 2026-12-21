@@ -572,6 +572,24 @@ export function DataEditor({
   };
   const row = Math.min(focus[0], rows.length - 1);
   const col = Math.min(focus[1], w - 1);
+  function rearrange(axis: "row" | "col", offset: number) {
+    const index = axis === "row" ? row : col;
+    const destination = index + (offset || 1);
+    function move<T>(values: T[]) {
+      const next = values.slice();
+      if (offset) next.splice(index, 1);
+      next.splice(destination, 0, values[index]);
+      return next;
+    }
+    const next =
+      axis === "row"
+        ? move(rows)
+        : rows.map((r) =>
+            move(Array.from({ length: w }, (_, j) => r[j] ?? "")),
+          );
+    if (replace(next))
+      selectCell(axis === "row" ? [destination, col] : [row, destination]);
+  }
   function sort(direction: number) {
     const compare = new Intl.Collator("ja", { numeric: true });
     const body = rows.slice(1).sort((a, b) => {
@@ -727,6 +745,30 @@ export function DataEditor({
           }
         >
           選択列を削除
+        </button>
+        <button
+          disabled={rows.length >= 1000}
+          onClick={() => rearrange("row", 0)}
+        >
+          行を複製
+        </button>
+        <button disabled={w >= 50} onClick={() => rearrange("col", 0)}>
+          列を複製
+        </button>
+        <button disabled={!row} onClick={() => rearrange("row", -1)}>
+          行を上へ
+        </button>
+        <button
+          disabled={row >= rows.length - 1}
+          onClick={() => rearrange("row", 1)}
+        >
+          行を下へ
+        </button>
+        <button disabled={!col} onClick={() => rearrange("col", -1)}>
+          列を左へ
+        </button>
+        <button disabled={col >= w - 1} onClick={() => rearrange("col", 1)}>
+          列を右へ
         </button>
         <button title="見出しを除いて選択列で並べ替え" onClick={() => sort(1)}>
           昇順

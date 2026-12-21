@@ -785,6 +785,7 @@ export function Ribbon({
             <Group name="移動">{pair("thumbnailIndex actionButton")}</Group>
             <Group name="メディア">{large("media simulation ink")}</Group>
             <Group name="ダイアグラム">
+              {large("graphics")}
               {pair("process tree")}
               {pair("cycle decision")}
             </Group>
@@ -851,7 +852,7 @@ export function Ribbon({
                 apply={(bg) => slideChange({ bg })}
               />
               {pair("background size")}
-              {large("fontReplace")}
+              {pair("fontReplace colorReplace")}
             </Group>
           </>
         ) : active === "画面切り替え" ? (
@@ -922,7 +923,7 @@ export function Ribbon({
         ) : active === "表示" ? (
           <>
             <Group name="表示モード">
-              {large("sorter master notes handouts")}
+              {large("sorter outlineView master notes handouts")}
             </Group>
             <Group name="表示">
               {pair("ruler grid")}
