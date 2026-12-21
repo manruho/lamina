@@ -1,0 +1,418 @@
+.office {
+  --chrome: #f3f3f3;
+  --primary: #b7472a;
+  --edge: #dedede;
+  --field-edge: #c8c8c8;
+  --control-radius: 4px;
+  font-family: "Segoe UI", "Yu Gothic UI", "Meiryo", sans-serif;
+}
+.office > header,
+.office .rTop {
+  background: #f3f3f3;
+}
+.office .brand img {
+  filter: hue-rotate(149deg) saturate(0.78);
+}
+.office .brand {
+  color: #a3361c;
+  font-weight: 600;
+}
+.office .quickAccess .lucide-save {
+  color: #7551a4;
+}
+.office header .commandSearch {
+  border-color: #ddd;
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: 0 1px 2px #00000008;
+}
+.office header > .primary {
+  background: #b7472a;
+  color: white;
+}
+.office header > .primary:hover {
+  background: #963b22;
+}
+.office .workbench {
+  background: var(--chrome);
+  box-shadow: none;
+  padding-bottom: 4px;
+  color: #242424;
+}
+.office .rTop {
+  border: 0;
+  gap: 2px;
+}
+.office .rTabs button[aria-selected="true"] {
+  color: #242424;
+  font-weight: 600;
+}
+.office .rTabs button[aria-selected="true"]::after {
+  background: #c43e1c;
+  border-radius: 3px;
+  bottom: 0;
+  height: 3px;
+}
+.office .rTabs button:hover,
+.office .rTop > button:hover {
+  background: #e6e6e6;
+}
+.office .rBand {
+  background: white;
+  border-radius: 9px;
+  margin: 0 7px;
+  box-shadow:
+    0 1px 3px #0002,
+    0 0 0 1px #00000009;
+}
+.office .rGroup {
+  position: relative;
+  border-color: #dedede;
+}
+.office .rGroup > small {
+  color: #484848;
+  font-size: 12px;
+}
+.office .rBand button:enabled:hover,
+.office .quickColor:hover {
+  background-color: #eeeeee;
+  color: #202020;
+}
+.office .rBand button.active,
+.office .rBand button[aria-pressed="true"] {
+  background-color: #f9e1d8;
+  color: #722a14;
+  box-shadow: inset 0 0 0 1px #eac5b8;
+}
+.office .rBand button:focus-visible,
+.office .rTabs button:focus-visible {
+  outline: 2px solid #b7472a;
+  outline-offset: -2px;
+}
+.office .rBand select,
+.office .rSize {
+  border-radius: 3px;
+  border-color: #c9c9c9;
+  color: #252525;
+  background-color: white;
+}
+.office .rBand :is(input, select):focus {
+  outline: 0;
+  border-color: #b7472a;
+  box-shadow: inset 0 -1px #b7472a;
+}
+.officeTriple {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.office .rBand .officeTriple button:not(.menu button) {
+  font-size: 12px;
+  line-height: 18px;
+  height: 23px;
+  min-height: 23px;
+  padding: 1px 4px;
+  justify-content: flex-start;
+  gap: 5px;
+}
+.office .officeTriple .dropdown > button {
+  width: 100%;
+}
+.office .rBand .officeTriple svg.lucide {
+  width: 16px;
+  height: 16px;
+}
+.office .rBand .rBig[aria-label="新しいスライド"] span {
+  white-space: normal;
+  width: 55px;
+  line-height: 16px;
+}
+.office .rBand .rBig[aria-label="新しいスライド"] {
+  height: 72px;
+  gap: 3px;
+}
+.office .rBand .rBig svg.lucide {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+}
+.rBand
+  :is(
+    .lucide-clipboard-paste,
+    .lucide-paintbrush,
+    .lucide-highlighter,
+    .lucide-folder-open
+  ) {
+  color: #a56b07;
+  fill: #ffebba;
+}
+.rBand
+  :is(
+    .lucide-panel-top,
+    .lucide-panels-top-left,
+    .lucide-copy-plus,
+    .lucide-table-2,
+    .lucide-image,
+    .lucide-copy,
+    .lucide-shapes,
+    .lucide-layout-template
+  ) {
+  color: #33668c;
+  fill: #e2f1fc;
+}
+.rBand
+  :is(
+    .lucide-chart-column,
+    .lucide-presentation,
+    .lucide-book-open,
+    .lucide-text-search,
+    .lucide-list-ordered,
+    .lucide-scissors,
+    .lucide-list,
+    .lucide-indent-increase,
+    .lucide-indent-decrease
+  ) {
+  color: #286da9;
+}
+.rBand
+  :is(.lucide-panel-top, .lucide-chart-column, .lucide-panels-top-left)
+  path:last-child {
+  stroke: #ce572e;
+}
+.rBand .lucide-clipboard-paste path:last-child {
+  fill: white;
+  stroke: #526879;
+}
+.rBand .lucide-remove-formatting path:last-child {
+  stroke: #c13b38;
+}
+.rBand button:disabled svg {
+  filter: grayscale(1);
+}
+.drawingGallery {
+  display: grid;
+  grid-template-columns: repeat(4, 23px);
+  border: 1px solid #d3d3d3;
+  border-radius: 3px;
+  padding: 1px;
+}
+.office .rBand .drawingGallery button {
+  height: 21px;
+  min-height: 0;
+  padding: 2px;
+}
+.drawingGallery svg {
+  width: 17px;
+  height: 17px;
+  fill: #c8def4;
+  stroke: #315d83;
+  stroke-width: 6;
+  overflow: visible;
+}
+.colorSplit {
+  display: flex;
+  align-items: center;
+}
+.office .rBand .flyTrigger.splitArrow {
+  padding: 0;
+  min-width: 12px;
+  margin-left: -2px;
+}
+.office .rBand .splitArrow svg.lucide {
+  width: 12px;
+  height: 12px;
+}
+.spacingGlyph {
+  font: 600 13px Georgia;
+  border-bottom: 1px solid;
+}
+.office .rBand .launcher {
+  position: absolute;
+  right: 3px;
+  bottom: 0;
+  padding: 0;
+  min-height: 15px;
+  width: 16px;
+  color: #555;
+}
+.office .rBand .launcher svg.lucide {
+  height: 13px;
+  width: 13px;
+}
+.rFlyout {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  max-width: calc(100vw - 12px);
+  padding: 9px;
+  background: white;
+  border: 1px solid #ccc;
+  color: #222;
+  box-shadow: 0 6px 22px #0003;
+  border-radius: 6px;
+  overflow: auto;
+  font-size: 13px;
+}
+.rFlyout strong {
+  display: block;
+  font-size: 12px;
+  padding: 7px 2px;
+}
+.swatchRow,
+.sizeChoices {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 3px;
+}
+.office .rBand .swatchRow button {
+  min-height: 18px;
+  height: 18px;
+  border: 1px solid #0001;
+  border-radius: 0;
+  padding: 0;
+  margin: 1px 0;
+}
+.office .rBand .swatchRow button:is(:hover, [aria-pressed="true"]) {
+  outline: 2px solid #bf491b;
+  box-shadow: inset 0 0 0 1px white;
+}
+.otherColor,
+.detailFields label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.otherColor input {
+  width: 28px;
+  height: 25px;
+}
+.sizeChoices {
+  grid-template-columns: repeat(5, 1fr);
+}
+.office .rBand .spaceChoice {
+  width: 100%;
+  justify-content: flex-start;
+}
+.detailFields label:has(select, input[type="number"]) {
+  justify-content: space-between;
+}
+.detailFields label select {
+  width: 160px;
+}
+.detailFields label input[type="number"] {
+  width: 90px;
+}
+.typeSample {
+  margin: 12px 0;
+  padding: 10px;
+  border: 1px solid #ddd;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 901px) {
+  .office .rBand:not(.shortcuts) {
+    height: 111px;
+    padding: 9px 3px 7px;
+  }
+  .office .rBand:not(.shortcuts) .rContent {
+    height: 73px;
+  }
+  .office .rGroup {
+    padding: 0 clamp(6px, calc(3vw - 35px), 18px);
+  }
+  .office .rBand .rLineRow > button:not(.splitArrow) {
+    padding: 4px;
+    min-width: 26px;
+  }
+  .office .rBand .rLineRow {
+    gap: 1px;
+  }
+  .office .rFont select {
+    width: 132px;
+  }
+  .office .rBand .rFont input.rSize {
+    width: 40px;
+  }
+  .office .rBand .quickInsert {
+    grid-template-columns: repeat(3, auto);
+    grid-template-rows: repeat(3, 23px);
+    gap: 0 2px;
+  }
+  .office .rBand:not(.shortcuts) .quickInsert > button,
+  .office .rBand:not(.shortcuts) .quickInsert > .dropdown > button {
+    font-size: 12px;
+    padding: 2px 4px;
+    min-height: 23px;
+    height: 23px;
+  }
+  .office .rBand .quickInsert > button svg.lucide {
+    width: 16px;
+    height: 16px;
+  }
+  .office .rScroll {
+    height: calc(100% - 45px);
+    bottom: 4px;
+    border-radius: 4px;
+  }
+}
+@media (max-width: 1250px) {
+  .drawingGallery {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .office .rBand {
+    margin: 0;
+    border-radius: 0;
+  }
+  .office .workbench {
+    padding: 0;
+  }
+  .office .rBand:not(.shortcuts) {
+    min-height: 96px;
+  }
+  .office .rBand:not(.shortcuts) .rGroup {
+    height: 78px;
+  }
+  .office .rBand .launcher {
+    bottom: -5px;
+  }
+}
+.office .rTabs .contextTab {
+  color: #b7472a;
+  font-weight: 600;
+}
+.office .rBand .rBig[aria-label="新しいスライド"] span {
+  width: 62px;
+  word-break: keep-all;
+  overflow-wrap: normal;
+}
+.office .rBand .rBig[aria-label="新しいスライド"] {
+  min-width: 70px;
+}
+.office .rBand .rBig[aria-label="新しいスライド"] span {
+  white-space: pre-line;
+}
+.shapeQuickStyles {
+  display: grid;
+  grid-template-columns: repeat(3, 44px);
+  border: 1px solid #ddd;
+  border-radius: 3px;
+}
+.office .rBand .shapeQuickStyles button {
+  padding: 3px;
+  height: 32px;
+}
+.shapeQuickStyles span {
+  font-size: 12px;
+  border: 2px solid;
+  border-radius: 3px;
+  padding: 2px 5px;
+  line-height: 17px;
+}
+.rBand .lucide-table-2,
+.rBand .lucide-shapes,
+.rBand .lucide-image {
+  fill: none;
+}

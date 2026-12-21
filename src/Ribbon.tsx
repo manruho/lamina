@@ -1,3 +1,4 @@
+import { Flyout, Details, Palette, sizes } from "./RibbonMenus";
 import { FontOptions } from "./FontOptions";
 import { hasText, isNode, textColor } from "./diagram";
 import {
@@ -31,7 +32,8 @@ import {
   Italic,
   Underline,
   Minus,
-  Plus,
+  AArrowUp,
+  AArrowDown,
   AlignLeft,
   AlignCenter,
   AlignRight,
@@ -87,11 +89,20 @@ type Props = {
   tab: string;
   setTab: (name: string) => void;
 };
-function Group({ name, children }: { name: string; children: ReactNode }) {
+function Group({
+  name,
+  children,
+  details,
+}: {
+  name: string;
+  children: ReactNode;
+  details?: ReactNode;
+}) {
   return (
     <div className="rGroup" role="group" aria-label={name + " グループ"}>
       <div className="rContent">{children}</div>
       <small>{name}</small>
+      {details}
     </div>
   );
 }
@@ -106,7 +117,13 @@ function Tool({ c, mode = "" }: { c: Command; mode?: string }) {
       onClick={c.run}
     >
       <c.icon />
-      {mode && <span>{c.label}</span>}
+      {mode && (
+        <span>
+          {mode === "rBig" && c.label === "新しいスライド"
+            ? "新しい\nスライド"
+            : c.label}
+        </span>
+      )}
     </button>
   );
 }
@@ -122,16 +139,19 @@ function Color({
   apply: (color: string) => void;
 }) {
   return (
-    <label className="quickColor" title={title}>
-      <Icon />
-      <div style={{ background: value }} />
-      <input
-        type="color"
-        aria-label={title}
-        value={value}
-        onChange={(ev) => apply(ev.target.value)}
-      />
-    </label>
+    <div className="colorSplit">
+      <label className="quickColor" title={title}>
+        <Icon />
+        <div style={{ background: value }} />
+        <input
+          type="color"
+          aria-label={title}
+          value={value}
+          onChange={(ev) => apply(ev.target.value)}
+        />
+      </label>
+      <Palette title={title} apply={apply} value={value} />
+    </div>
   );
 }
 function TablePicker({ insert }: { insert: Props["insert"] }) {
@@ -191,16 +211,26 @@ export function Ribbon({
     query.addEventListener("change", update);
     return () => query.removeEventListener("change", update);
   }, []);
+  useLayoutEffect(() => {
+    const keyboard = (ev: KeyboardEvent) => {
+      if ((ev.ctrlKey || ev.metaKey) && ev.key === "F1") {
+        ev.preventDefault();
+        collapse((v) => !v);
+      }
+    };
+    document.addEventListener("keydown", keyboard);
+    return () => document.removeEventListener("keydown", keyboard);
+  }, []);
   const tabs = [
     "ホーム",
     "挿入",
-    "研究",
     "デザイン",
     "画面切り替え",
     "アニメーション",
     "スライドショー",
     "校閲",
     "表示",
+    "研究",
   ];
   if (t)
     tabs.push(
@@ -251,7 +281,7 @@ export function Ribbon({
   );
   const graphic = t && !["text", "math"].includes(t.kind);
   const font = (
-    <Group name="フォント">
+    <Group name="フォント" details={<Details f={f} change={change} />}>
       <div className="rStack rFont">
         <div className="rLineRow">
           <select
@@ -284,18 +314,54 @@ export function Ribbon({
               if (size >= 1 && size <= 5000) change({ size });
             }}
           />
-          <button
-            title="サイズを小さく"
-            onClick={() => change({ size: Math.max(1, f.size - 2) })}
+          <Flyout
+            title="文字サイズの一覧"
+            mode="splitArrow"
+            icon={<ChevronDown />}
           >
-            <Minus />
-          </button>
+            <div className="sizeChoices">
+              {sizes.map((size) => (
+                <button
+                  key={size}
+                  aria-pressed={f.size === size}
+                  onClick={() => change({ size })}
+                >
+                  {size}
+                </button>
+              ))}
+            </div>
+          </Flyout>
           <button
             title="サイズを大きく"
             onClick={() => change({ size: Math.min(5000, f.size + 2) })}
           >
-            <Plus />
+            <AArrowUp />
           </button>
+          <button
+            title="サイズを小さく"
+            onClick={() => change({ size: Math.max(1, f.size - 2) })}
+          >
+            <AArrowDown />
+          </button>
+          <Flyout
+            title="文字の間隔"
+            icon={<span className="spacingGlyph">AV</span>}
+          >
+            <strong>文字の間隔</strong>
+            {["より狭く", "狭く", "標準", "広く", "より広く"].map(
+              (label, i) => (
+                <button
+                  key={label}
+                  className="spaceChoice"
+                  style={{ letterSpacing: i - 2 }}
+                  aria-pressed={(f.spacing ?? 0) === i - 2}
+                  onClick={() => change({ spacing: i - 2 })}
+                >
+                  {label}
+                </button>
+              ),
+            )}
+          </Flyout>
         </div>
         <div className="rLineRow">
           {(
@@ -347,6 +413,11 @@ export function Ribbon({
           >
             <Highlighter />
           </button>
+          <Palette
+            title="蛍光ペン"
+            value={f.highlight || "#ffed84"}
+            apply={(highlight) => change({ highlight })}
+          />
           <i />
           <Color
             value={isNode(f) ? (f.labelColor ?? textColor(f)) : f.color}
@@ -384,7 +455,7 @@ export function Ribbon({
     </Group>
   );
   const paragraph = (
-    <Group name="段落">
+    <Group name="段落" details={<Details f={f} change={change} paragraph />}>
       <div className="rStack">
         <div className="rLineRow">
           {(
@@ -565,7 +636,71 @@ export function Ribbon({
       </div>
     </Group>
   ) : (
-    <Group name="スタイル">
+    <Group name="図形のスタイル">
+      {t && isNode(t) && (
+        <div className="shapeQuickStyles">
+          {[
+            "#4472c4",
+            "#ed7d31",
+            "#70ad47",
+            "#44546a",
+            "#ffc000",
+            "#5b9bd5",
+          ].map((color, i) => (
+            <button
+              key={color}
+              title={
+                [
+                  "ブルー",
+                  "オレンジ",
+                  "グリーン",
+                  "スレート",
+                  "ゴールド",
+                  "水色",
+                ][i] + "の図形スタイル"
+              }
+              onClick={() =>
+                change({
+                  color: i < 3 ? color : "#ffffff",
+                  noFill: false,
+                  fillOpacity: 1,
+                  borderColor: color,
+                  stroke: i < 3 ? 0 : 3,
+                  labelColor: i < 3 ? "#ffffff" : color,
+                  shadow: false,
+                })
+              }
+            >
+              <span
+                style={{
+                  background: i < 3 ? color : "#fff",
+                  borderColor: color,
+                  color: i < 3 ? "white" : color,
+                }}
+              >
+                Abc
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="rStack">
+        <button
+          className="rLine"
+          onClick={() => change({ noFill: !f.noFill })}
+          aria-pressed={!!f.noFill}
+        >
+          <PaintBucket />
+          塗りつぶしなし
+        </button>
+        <button
+          className="rLine"
+          onClick={() => change({ shadow: !f.shadow })}
+          aria-pressed={!!f.shadow}
+        >
+          <PanelsTopLeft />影
+        </button>
+      </div>
       <div className="rStack">
         <div className="rLineRow">
           <Color
@@ -657,12 +792,35 @@ export function Ribbon({
             <button
               key={v}
               role="tab"
+              className={t && v === tabs.at(-1) ? "contextTab" : undefined}
               aria-selected={active === v}
+              tabIndex={active === v ? 0 : -1}
+              onKeyDown={(ev) => {
+                const i = tabs.indexOf(v);
+                const next =
+                  ev.key === "ArrowRight"
+                    ? (i + 1) % tabs.length
+                    : ev.key === "ArrowLeft"
+                      ? (i + tabs.length - 1) % tabs.length
+                      : ev.key === "Home"
+                        ? 0
+                        : ev.key === "End"
+                          ? tabs.length - 1
+                          : -1;
+                if (next < 0) return;
+                ev.preventDefault();
+                ev.stopPropagation();
+                setTab(tabs[next]);
+                collapse(false);
+                ev.currentTarget.parentElement
+                  ?.querySelectorAll("button")
+                  [next]?.focus();
+              }}
               onClick={() => {
                 setTab(v);
                 collapse(false);
               }}
-              onDoubleClick={() => collapse(!compact)}
+              onDoubleClick={() => collapse(true)}
             >
               {v}
             </button>
@@ -710,16 +868,15 @@ export function Ribbon({
           <>
             <Group name="クリップボード">
               {large("paste")}
-              <div className="rStack">
-                <div className="rLineRow">{buttons("cut copy")}</div>
-                {buttons("paint", "rLine")}
+              <div className="officeTriple">
+                {buttons("cut copy paint", "rLine")}
               </div>
             </Group>
             <Group name="スライド">
               {large("newSlide")}
-              <div className="rPair">
+              <div className="officeTriple">
                 {layoutMenu}
-                {buttons("duplicateSlide", "rLine")}
+                {buttons("duplicateSlide sections", "rLine")}
               </div>
             </Group>
             {graphic ? (
@@ -748,9 +905,43 @@ export function Ribbon({
                 {paragraph}
               </>
             )}
-            <Group name="挿入">{children}</Group>
+            <Group name="図形描画">
+              <div className="drawingGallery">
+                {(
+                  [
+                    "rightArrow",
+                    "triangle",
+                    "diamond",
+                    "star5",
+                    "chevron",
+                    "hexagon",
+                    "plus",
+                    "parallelogram",
+                    "wedgeRectCallout",
+                    "downArrow",
+                    "pentagon",
+                    "trapezoid",
+                  ] as Preset[]
+                ).map((p) => (
+                  <button
+                    key={p}
+                    title={shapes[p][0] + "を挿入"}
+                    onClick={() => insert("rect", "", p)}
+                  >
+                    <svg viewBox="0 0 100 100">
+                      <polygon points={shapes[p][1]} />
+                    </svg>
+                  </button>
+                ))}
+              </div>
+              {children}
+            </Group>
+            <Group name="編集">
+              <div className="officeTriple">
+                {buttons("find replace all", "rLine")}
+              </div>
+            </Group>
             <Group name="研究">{pair("references check")}</Group>
-            <Group name="編集">{pair("find replace")}</Group>
           </>
         ) : active === "研究" ? (
           <>

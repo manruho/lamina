@@ -213,6 +213,7 @@ import "./workspace.css";
 import "./simulation.css";
 import { EditorDialog } from "./EditorDialog";
 import "./dialogs.css";
+import "./powerRibbon.css";
 import "./codeEditor.css";
 import { codeKey } from "./CodeEditor";
 
@@ -1485,7 +1486,12 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
   });
   useEffect(() => {
     function keyboard(ev: KeyboardEvent) {
-      if (ev.isComposing || busy) return;
+      if (
+        ev.isComposing ||
+        busy ||
+        document.querySelector(".rFlyout:popover-open")
+      )
+        return;
       const k = ev.key.toLowerCase(),
         cmd = ev.metaKey || ev.ctrlKey;
       if (modal) {
@@ -1510,6 +1516,34 @@ function App({ initial, source }: { initial: Deck; source?: DocumentRef }) {
         ev.preventDefault();
         show("link");
         return;
+      }
+      if (
+        cmd &&
+        e &&
+        hasText(e) &&
+        !locked(e) &&
+        !ev.altKey &&
+        (!(ev.target as Element).closest("input,textarea,select") ||
+          selectedRun)
+      ) {
+        const align = ({ l: "left", e: "center", r: "right" } as const)[
+          k as "l" | "e" | "r"
+        ];
+        if (align && !ev.shiftKey) {
+          ev.preventDefault();
+          styleNow({ align });
+          return;
+        }
+        if (ev.shiftKey && ["Period", "Comma"].includes(ev.code)) {
+          ev.preventDefault();
+          styleNow({
+            size: Math.max(
+              1,
+              Math.min(5000, current.size + (ev.code === "Period" ? 2 : -2)),
+            ),
+          });
+          return;
+        }
       }
       if (cmd && ["b", "i", "u"].includes(k) && range && selectedRun) {
         ev.preventDefault();
